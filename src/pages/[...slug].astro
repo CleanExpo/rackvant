@@ -1,0 +1,7 @@
+---
+import pages from '../data/pages.json';
+import ContentPage from '../components/ContentPage.astro';
+export function getStaticPaths() { return pages.map(page => ({ params: { slug: page.path.replace(/^\//, '').replace(/\/$/, '') }, props: { page } })); }
+const { page } = Astro.props;
+---
+<ContentPage page={page} />

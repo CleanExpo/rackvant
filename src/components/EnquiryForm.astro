@@ -1,0 +1,58 @@
+---
+import { site, enquiryOpen } from '../lib/site.js';
+---
+<section class="enquiry-box" aria-labelledby="enquiry-heading">
+  <div class="form-heading"><span class="eyebrow">Your site brief</span><h2 id="enquiry-heading">{enquiryOpen ? 'Request an inspection quote' : 'Prepare an inspection enquiry'}</h2><p>{enquiryOpen ? 'Send the details below so we can clarify the scope and availability.' : 'Online enquiries are not open yet. You can prepare and download a brief on your device. Nothing is sent to RACKVANT.'}</p></div>
+  <form id="enquiry-form" data-open={String(enquiryOpen)}>
+    <div class="form-grid">
+      <div class="field"><label for="name">Your name <span>(required)</span></label><input id="name" name="name" autocomplete="name" required maxlength="100" /></div>
+      <div class="field"><label for="email">Work email <span>(required)</span></label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254" /></div>
+      <div class="field"><label for="company">Company <span>(required)</span></label><input id="company" name="company" autocomplete="organization" required maxlength="140" /></div>
+      <div class="field"><label for="phone">Phone <span>(optional)</span></label><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40" /></div>
+      <div class="field"><label for="location">Site location & country <span>(required)</span></label><input id="location" name="location" autocomplete="off" required maxlength="180" placeholder="e.g. Perth WA 6000, Australia / Hamilton 3204, NZ" /></div>
+      <div class="field"><label for="service">What do you need? <span>(required)</span></label><select id="service" name="service" required><option value="">Choose a service</option><option>Racking inspection</option><option>Warehouse racking audit</option><option>Inspection records and reporting</option><option>Not sure — help define the scope</option></select></div>
+      <div class="field"><label for="size">Approximate rack / bay count <span>(optional)</span></label><input id="size" name="size" maxlength="80" placeholder="An estimate or “not sure” is fine" /></div>
+      <div class="field"><label for="timing">Preferred timing <span>(optional)</span></label><select id="timing" name="timing"><option value="">Choose if known</option><option>Within a month</option><option>Within three months</option><option>Planning ahead</option><option>Not sure yet</option></select></div>
+      <div class="field full"><label for="message">Tell us about the site <span>(required)</span></label><textarea id="message" name="message" rows="5" required minlength="10" maxlength="2000" aria-describedby="message-help" placeholder="Rack types, available reports, access needs and the question you want answered."></textarea><p id="message-help" class="field-help">Please omit sensitive personal information and confidential documents. This form is not an emergency response channel.</p></div>
+    </div>
+    <div class="form-honeypot" aria-hidden="true"><label for="website">Leave this field empty</label><input id="website" name="website" autocomplete="off" tabindex="-1" /></div>
+    <label class="checkbox-field"><input name="consent" type="checkbox" required /><span>{enquiryOpen ? 'I agree that RACKVANT can use these details to respond to this service enquiry.' : 'I understand this creates a local planning brief and does not send or book an inspection.'} <a href="/privacy/">Read the privacy information.</a></span></label>
+    {enquiryOpen && <><div class="cf-turnstile" data-sitekey={site.turnstile} data-action="inspection_enquiry" data-theme="light"></div><script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script></>}
+    <p id="form-status" class="form-status" role="status" aria-live="polite"></p>
+    <button class="button" id="form-submit" type="submit">{enquiryOpen ? 'Send inspection enquiry' : 'Download my site brief'}<span aria-hidden="true">↗</span></button>
+    <noscript><p class="field-help">The form needs JavaScript to prepare or send a brief. You can use the <a href="/downloads/rackvant-site-preparation-checklist.html">printable planning worksheet</a>{site.email && <> or email <a href={'mailto:' + site.email}>{site.email}</a></>}.</p></noscript>
+  </form>
+</section>
+<script>
+  const form = document.querySelector<HTMLFormElement>('#enquiry-form');
+  const status = document.querySelector<HTMLElement>('#form-status');
+  const submit = document.querySelector<HTMLButtonElement>('#form-submit');
+  const enquiryId = crypto.randomUUID();
+  const service = new URL(location.href).searchParams.get('service');
+  if (form && service) { const s = form.elements.namedItem('service') as HTMLSelectElement; if ([...s.options].some(o => o.value === service)) s.value = service; }
+  form?.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!form.reportValidity() || !submit || !status) return;
+    const data = new FormData(form);
+    const values = Object.fromEntries(data.entries());
+    if (form.dataset.open !== 'true') {
+      const labels = { name: 'Name', email: 'Work email', company: 'Company', phone: 'Phone', location: 'Site location', service: 'Service interest', size: 'Approximate size', timing: 'Timing', message: 'Site brief' };
+      const lines = ['RACKVANT — inspection planning brief', 'Prepared locally. Not submitted or booked.', '', ...Object.entries(labels).map(([key, label]) => `${label}: ${values[key] || 'Not supplied'}`)];
+      const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' }));
+      const link = document.createElement('a'); link.href = url; link.download = 'rackvant-site-brief.txt'; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status.textContent = 'Your site brief is ready to download. It has not been sent to RACKVANT. Keep it for the scope discussion.';
+      return;
+    }
+    submit.disabled = true; status.textContent = 'Sending your enquiry…';
+    try {
+      const response = await fetch('/api/enquiry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...values, consent: data.get('consent') === 'on', enquiryId, turnstileToken: data.get('cf-turnstile-response') || '' }), signal: AbortSignal.timeout(20000) });
+      const result = await response.json();
+      if (!response.ok || result.accepted !== true) throw new Error(result.message || 'The enquiry was not accepted. Please try again.');
+      window.location.assign('/thank-you/');
+    } catch (error) {
+      status.textContent = error instanceof Error && error.name !== 'TimeoutError' ? error.message : 'We could not confirm that the enquiry was sent. Please retry; your details remain in this form.';
+      const turnstile = (window as unknown as { turnstile?: { reset: () => void } }).turnstile;
+      turnstile?.reset(); submit.disabled = false;
+    }
+  });
+</script>
