@@ -1,0 +1,1939 @@
+[
+  {
+    "path": "/services/",
+    "kind": "hub",
+    "title": "Pallet racking inspection services | RACKVANT",
+    "heading": "A clear scope. A useful record.",
+    "description": "Explore RACKVANT’s pallet-racking inspection approach, warehouse audits and inspection reporting for Australia and New Zealand.",
+    "intro": "Start with the question your warehouse needs answered. We define the inspection scope, the information needed and the next step before a site visit.",
+    "sections": [
+      {
+        "title": "Pallet racking inspections",
+        "paragraphs": [
+          "For warehouse teams that need a documented view of rack condition within a clearly agreed scope."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Explore racking inspections",
+            "path": "/pallet-racking-inspections/"
+          }
+        ]
+      },
+      {
+        "title": "Warehouse racking audits",
+        "paragraphs": [
+          "For managers bringing together inspection findings, existing documents and the way actions are followed through."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Explore the audit approach",
+            "path": "/warehouse-racking-audits/"
+          }
+        ]
+      },
+      {
+        "title": "Inspection reports and asset records",
+        "paragraphs": [
+          "For teams that need to connect a finding to its exact location, supporting evidence and a responsible person."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "See what belongs in a report",
+            "path": "/inspection-reports/"
+          }
+        ]
+      },
+      {
+        "title": "Where the scope stops",
+        "paragraphs": [
+          "Repairs, installation, design calculations and load-capacity verification need their own scope and appropriate specialist involvement. They are not automatically included in a visual inspection. Tell us about altered layouts, missing design information or specialist rack types at the enquiry stage."
+        ],
+        "items": [],
+        "links": []
+      }
+    ],
+    "shortTitle": "A clear scope. A useful record.",
+    "image": "inspector",
+    "eyebrow": "The service approach"
+  },
+  {
+    "path": "/pallet-racking-inspections/",
+    "kind": "service",
+    "title": "Pallet Racking Inspections in Australia and New Zealand | RACKVANT",
+    "heading": "Pallet racking inspections, with a clearer next step.",
+    "description": "Plan a scoped pallet-racking inspection in Australia or New Zealand, with findings linked to locations and actions.",
+    "intro": "An inspection should leave your team with something useful: an understandable record of what was examined, what was found and what needs to happen next.",
+    "sections": [
+      {
+        "title": "Start with your site",
+        "paragraphs": [
+          "A small store and a busy distribution centre need different planning. Before quoting, we ask about rack type, approximate size, access, operating hours and any known incidents. Existing drawings, load information and previous reports help establish the scope.",
+          "The visit is agreed around safe access and the warehouse operation. If important parts cannot be examined, those limits belong in the report rather than disappearing from the record."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "What the agreed inspection can cover",
+        "paragraphs": [
+          "The precise scope depends on the installation and available information. A typical brief brings together visible condition, rack identification, relevant documentation and recorded findings. Specialist systems or questions about capacity may require a different technical pathway."
+        ],
+        "items": [
+          "A defined rack or site area, with location references.",
+          "Observations and photographs linked to each finding.",
+          "Information gaps and access limitations.",
+          "Actions and specialist referrals arising from the findings."
+        ],
+        "links": []
+      },
+      {
+        "title": "A record your team can act on",
+        "paragraphs": [
+          "A useful report connects each finding to a bay, aisle or asset reference. It explains the agreed scope and any exclusions, then identifies the recommended next step. Repair completion and subsequent verification are separate events and should remain traceable.",
+          "RACKVANT’s own software is being developed around this connection between inspection, evidence and follow-up. The intended workflow is described openly; a customer portal is not being sold as an already operating product."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Preparing for the visit",
+        "paragraphs": [
+          "Choose a site contact who knows the warehouse. Gather available layout drawings and previous inspection records. Note areas that may be inaccessible, unusual rack types and recent impacts or alterations. Avoid rearranging equipment merely to make a concern less visible."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Read the inspection preparation guide",
+            "path": "/guides/pallet-racking-inspections/"
+          },
+          {
+            "label": "Prepare your enquiry",
+            "path": "/request-quote/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "Pallet racking inspections",
+    "image": "inspector",
+    "eyebrow": "Service / inspections",
+    "faqs": [
+      {
+        "q": "Is this an engineering certification?",
+        "a": "A condition inspection and an engineering design or capacity assessment answer different questions. The agreed proposal must identify what is included and when engineering input is needed."
+      },
+      {
+        "q": "Can you quote without an exact bay count?",
+        "a": "An approximate size is a useful starting point. Tell us what you know, and record “not sure” where information still needs to be confirmed."
+      },
+      {
+        "q": "Can an inspection be planned around shifts?",
+        "a": "Include operating hours and access restrictions in your enquiry. Availability and arrangements are confirmed before the visit."
+      }
+    ]
+  },
+  {
+    "path": "/warehouse-racking-audits/",
+    "kind": "service",
+    "title": "Warehouse Racking Audits & Action Records | RACKVANT",
+    "heading": "Bring the inspection and the records together.",
+    "description": "Scope a warehouse racking audit around rack condition, inspection evidence, document gaps and action follow-up.",
+    "intro": "A warehouse audit is most useful when everyone understands the question it answers and the evidence it will produce.",
+    "sections": [
+      {
+        "title": "Agree the audit question",
+        "paragraphs": [
+          "Perhaps your annual inspection records are scattered across emails. Perhaps the layout has changed, or a handover has left the current action list unclear. Explain the trigger so the proposal can distinguish physical inspection, document review and action tracking.",
+          "The word “audit” alone does not define a service. The written scope should identify the areas, documents and criteria to be examined, plus the limits of the conclusions."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Make gaps visible",
+        "paragraphs": [
+          "Documents can help connect a rack to its history. Where drawings, manufacturer details or load information cannot be found, record that gap and the next person to consult. An absence of paperwork should not quietly become an assumption that everything is satisfactory."
+        ],
+        "items": [
+          "Identify the site areas and rack systems within scope.",
+          "Bring together available reports and relevant supporting information.",
+          "Separate new observations from historical findings.",
+          "Assign next steps and identify what needs specialist advice."
+        ],
+        "links": []
+      },
+      {
+        "title": "Keep follow-up connected",
+        "paragraphs": [
+          "An action list needs a location, an owner and an understandable status. A supplier invoice may show work was purchased, while photographs or specialist review may provide different evidence about the work itself. Decide what evidence is appropriate for each action.",
+          "The warehouse remains responsible for day-to-day management and responding to changes. A completed audit records a defined assessment; it does not remove that ongoing responsibility."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Plan a useful handover",
+        "paragraphs": [
+          "Tell us who will use the findings: operations, maintenance, management or an external specialist. Agree the format they need and how unresolved items will be handed over. This makes the report more useful than a document that simply stays in a folder."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Explore inspection reports",
+            "path": "/inspection-reports/"
+          },
+          {
+            "label": "Understand compliance management",
+            "path": "/guides/pallet-racking-compliance/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "Warehouse racking audits",
+    "image": "review",
+    "eyebrow": "Service / warehouse audits"
+  },
+  {
+    "path": "/inspection-reports/",
+    "kind": "service",
+    "title": "Racking Inspection Reports & Asset Records | RACKVANT",
+    "heading": "Every finding needs a place to belong.",
+    "description": "Understand RACKVANT’s approach to inspection reports, asset identification, evidence and tracked actions.",
+    "intro": "A photograph is more useful when your team can connect it to the right rack, the right finding and the next action.",
+    "sections": [
+      {
+        "title": "The report starts with its scope",
+        "paragraphs": [
+          "A report should explain the site and rack areas examined, the inspection date, the person responsible and the limits of the work. Keep unavailable information and inaccessible areas visible. The reader needs to understand what the conclusions are based on."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Make locations understandable",
+        "paragraphs": [
+          "Use references that warehouse staff can actually find. An aisle, rack, bay or asset identifier should stay connected to the photograph and observation. Decide the identification convention with the site before creating a large collection of inconsistent names."
+        ],
+        "items": [
+          "Site and scope information.",
+          "Location references linked to observations.",
+          "Supporting photographs and information reviewed.",
+          "Actions, limitations and specialist referrals.",
+          "Document version and the responsible reviewer."
+        ],
+        "links": []
+      },
+      {
+        "title": "Use labels to connect records",
+        "paragraphs": [
+          "An inspection-record sticker can help someone find the relevant asset and report. The supplied RACKVANT design includes an asset ID, inspected-on field and report reference. The example shown is marked SAMPLE.",
+          "A label is a pointer to a record. It does not prove present safety, replace a load sign or settle an unresolved engineering question."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "See the inspection-record approach",
+            "path": "/inspection-records/"
+          },
+          {
+            "label": "Inspection versus certification",
+            "path": "/guides/inspection-vs-certification/"
+          }
+        ]
+      },
+      {
+        "title": "Track the action after the report",
+        "paragraphs": [
+          "Record the person responsible for follow-up, the evidence added and any verification required. Preserve the original finding and document version so later changes have context. RACKVANT’s in-house software is being developed to support this workflow; operational access will be confirmed separately."
+        ],
+        "items": [],
+        "links": []
+      }
+    ],
+    "shortTitle": "Inspection reports",
+    "image": "sticker",
+    "eyebrow": "Service / evidence and records"
+  },
+  {
+    "path": "/service-areas/",
+    "kind": "hub",
+    "title": "Racking Inspections Australia & New Zealand | RACKVANT",
+    "heading": "Two countries. One connected approach.",
+    "description": "RACKVANT is being built for pallet-racking inspections and connected reporting across Australia and New Zealand, without regional exclusions.",
+    "intro": "From a single warehouse to a network of facilities, every site belongs in the same conversation. Our service model covers all Australian states and territories and both islands of New Zealand.",
+    "sections": [
+      {
+        "title": "Australia — every state and territory",
+        "paragraphs": [
+          "The national brief includes metropolitan, regional and remote facilities in NSW, Victoria, Queensland, South Australia, Western Australia, Tasmania, the ACT and Northern Territory. Location informs travel and scheduling; it does not exclude a site."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Explore the Australian approach",
+            "path": "/australia/"
+          }
+        ]
+      },
+      {
+        "title": "New Zealand — North and South Islands",
+        "paragraphs": [
+          "A New Zealand brief needs its own technical context. Available design, seismic, installation and consent information belongs beside the physical inspection record."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Explore the New Zealand approach",
+            "path": "/new-zealand/"
+          }
+        ]
+      },
+      {
+        "title": "One site or a complete portfolio",
+        "paragraphs": [
+          "Group sites into a consistent programme while preserving each site’s scope, system types, responsible people and jurisdiction. A head-office view should help find unresolved work without hiding local detail."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Multi-site inspection programmes",
+            "path": "/multi-site/"
+          },
+          {
+            "label": "Explore a sample portfolio",
+            "path": "/platform-demo/"
+          }
+        ]
+      },
+      {
+        "title": "A national remit with a site-specific proposal",
+        "paragraphs": [
+          "There are no regional exclusions in the RACKVANT business model. Competent personnel, specialist requirements, safe access, travel and timing are agreed in each proposal. The preview does not represent an already established contractor roster or a guaranteed response time."
+        ],
+        "items": [],
+        "links": []
+      }
+    ],
+    "shortTitle": "AU/NZ coverage",
+    "image": "hero",
+    "eyebrow": "Australia + New Zealand"
+  },
+  {
+    "path": "/industries/warehousing-logistics/",
+    "kind": "industry",
+    "title": "Warehousing & logistics Racking Inspections | RACKVANT",
+    "heading": "A report that fits the flow of the warehouse.",
+    "description": "Plan racking inspections for warehouses and logistics sites with aisle references, shift access and clear action ownership.",
+    "intro": "Start with the way your site works. The inspection brief should reflect the equipment, access and people involved.",
+    "sections": [
+      {
+        "title": "Plan for movement",
+        "paragraphs": [
+          "A warehouse changes throughout the day. Let the inspection brief explain receiving, put-away, picking and dispatch activity so safe access can be agreed. A useful plan names a site escort and identifies areas that may not be available at the same time."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Use the site’s own location language",
+        "paragraphs": [
+          "Your team may use zone, aisle, rack and bay references. Agree how findings will map to those references before a large inspection. This helps operations and maintenance find the same location without translating between different naming systems."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Connect the handover",
+        "paragraphs": [
+          "Decide who receives urgent observations, who manages the full action list and who holds supporting documents. Where several shifts are involved, make the agreed handover understandable to people who were not present at the inspection."
+        ],
+        "items": [
+          "Access windows and shift contacts.",
+          "Site or aisle references used by the team.",
+          "Prior inspection records and known impacts.",
+          "Follow-up owners across operations and maintenance."
+        ],
+        "links": []
+      },
+      {
+        "title": "Build your site brief",
+        "paragraphs": [
+          "Record what you know and mark information that still needs to be found. We confirm the proposed service and availability before scheduling."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Prepare your inspection enquiry",
+            "path": "/request-quote/"
+          },
+          {
+            "label": "Explore inspection reports",
+            "path": "/inspection-reports/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "Warehousing & logistics",
+    "image": "hero",
+    "eyebrow": "Industry / Warehousing & logistics"
+  },
+  {
+    "path": "/industries/manufacturing/",
+    "kind": "industry",
+    "title": "Manufacturing Racking Inspections | RACKVANT",
+    "heading": "Connect the rack brief to the production floor.",
+    "description": "Plan racking inspection scopes for manufacturing facilities with mixed storage, maintenance history and practical site access.",
+    "intro": "Start with the way your site works. The inspection brief should reflect the equipment, access and people involved.",
+    "sections": [
+      {
+        "title": "Separate the equipment types",
+        "paragraphs": [
+          "A production site can contain pallet racks, workshop storage and specialist systems. List them separately and identify uncertain equipment. The inspector’s authorised scope needs to match the systems included in the proposal."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Bring maintenance history into view",
+        "paragraphs": [
+          "Record prior repairs, alterations, relocated equipment and any information held by maintenance. The current configuration matters to the enquiry. A condition inspection does not automatically answer design or load-capacity questions."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Agree access with the operation",
+        "paragraphs": [
+          "Explain production restrictions, site induction requirements and the people who can provide records. If an area cannot be examined, the report should preserve that limit."
+        ],
+        "items": [
+          "Storage systems and the limits of the proposed scope.",
+          "Available manufacturer and configuration information.",
+          "Maintenance changes and previous repair records.",
+          "Safe access arrangements around the production process."
+        ],
+        "links": []
+      },
+      {
+        "title": "Build your site brief",
+        "paragraphs": [
+          "Record what you know and mark information that still needs to be found. We confirm the proposed service and availability before scheduling."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Prepare your inspection enquiry",
+            "path": "/request-quote/"
+          },
+          {
+            "label": "Explore inspection reports",
+            "path": "/inspection-reports/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "Manufacturing",
+    "image": "review",
+    "eyebrow": "Industry / Manufacturing"
+  },
+  {
+    "path": "/industries/wholesale-distribution/",
+    "kind": "industry",
+    "title": "Wholesale & distribution Racking Inspections | RACKVANT",
+    "heading": "Make the record useful across changing stock.",
+    "description": "Prepare a racking inspection enquiry for wholesale and distribution operations, with stock changes and document handovers clearly described.",
+    "intro": "Start with the way your site works. The inspection brief should reflect the equipment, access and people involved.",
+    "sections": [
+      {
+        "title": "Explain how the storage is used",
+        "paragraphs": [
+          "Product ranges, pallet arrangements and work patterns may change. Describe the current use and any known changes since the last inspection. Avoid estimating a rack’s allowable load from appearance; relevant design and supplier information belongs in that discussion."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Prepare a clear handover",
+        "paragraphs": [
+          "Operations, store staff and maintenance may hold different parts of the rack history. Gather the available reports and nominate the person who can explain information gaps. The brief should make it clear which stores and rack areas are included."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Keep follow-up easy to find",
+        "paragraphs": [
+          "Use location references your team recognises and agree who owns each action. The report needs to remain understandable when stock moves or the person who arranged the visit is away."
+        ],
+        "items": [
+          "Current rack areas and approximate site size.",
+          "Available load and configuration information.",
+          "Recent changes, impacts or repairs.",
+          "The contact responsible for acting on findings."
+        ],
+        "links": []
+      },
+      {
+        "title": "Build your site brief",
+        "paragraphs": [
+          "Record what you know and mark information that still needs to be found. We confirm the proposed service and availability before scheduling."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Prepare your inspection enquiry",
+            "path": "/request-quote/"
+          },
+          {
+            "label": "Explore inspection reports",
+            "path": "/inspection-reports/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "Wholesale & distribution",
+    "image": "review",
+    "eyebrow": "Industry / Wholesale & distribution"
+  },
+  {
+    "path": "/guides/",
+    "kind": "hub",
+    "title": "Pallet Racking Compliance Guides & AS 4084 Resources | RACKVANT",
+    "heading": "Understand the rack. Understand the record.",
+    "description": "Practical guides to pallet-racking compliance, AS 4084, inspections, damage, load information and useful records.",
+    "intro": "Clear explanations for warehouse managers and operations teams. Start with the topic that matches the question at your site.",
+    "sections": [
+      {
+        "title": "The essential guides",
+        "paragraphs": [
+          "Explore compliance management, understand the two parts of AS 4084, plan an inspection and decide how damage information should be handed over."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Pallet racking compliance",
+            "path": "/guides/pallet-racking-compliance/"
+          },
+          {
+            "label": "AS 4084 explained",
+            "path": "/guides/as-4084/"
+          },
+          {
+            "label": "Inspection planning",
+            "path": "/guides/pallet-racking-inspections/"
+          },
+          {
+            "label": "Racking damage and follow-up",
+            "path": "/guides/racking-damage/"
+          }
+        ]
+      },
+      {
+        "title": "Practical questions",
+        "paragraphs": [
+          "Find a preparation checklist, understand the factors that shape a quote and see why records and load signs serve different purposes."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Inspection preparation checklist",
+            "path": "/guides/inspection-checklist/"
+          },
+          {
+            "label": "What shapes inspection cost?",
+            "path": "/guides/inspection-cost/"
+          },
+          {
+            "label": "Load signs and rack information",
+            "path": "/guides/load-signs/"
+          },
+          {
+            "label": "Inspection versus certification",
+            "path": "/guides/inspection-vs-certification/"
+          }
+        ]
+      },
+      {
+        "title": "How to use the guides",
+        "paragraphs": [
+          "These pages explain general concepts and link to primary sources. They do not provide an assessment of your installed racking. A competent person needs to consider the actual equipment, applicable requirements and available information. Technical review of the launch content is a release requirement."
+        ],
+        "items": [],
+        "links": []
+      }
+    ],
+    "shortTitle": "Understand the rack. Understand the record.",
+    "image": "steel",
+    "eyebrow": "The knowledge hub"
+  },
+  {
+    "path": "/guides/pallet-racking-compliance/",
+    "kind": "guide",
+    "title": "Pallet Racking Compliance in Australia: A Practical Guide",
+    "heading": "Pallet racking compliance starts with an ongoing process.",
+    "description": "Understand pallet-racking compliance through equipment information, inspection records, responsibilities and action follow-up.",
+    "intro": "A useful compliance process connects the physical rack, the information about it and the people responsible for managing it.",
+    "sections": [
+      {
+        "title": "Begin with the equipment you actually have",
+        "paragraphs": [
+          "Identify the rack systems, their locations and the information available for the installed configuration. A folder labelled “racking” may contain documents from an earlier layout or equipment that has moved. Separate current information from historical material.",
+          "Where manufacturer details, drawings or other supporting information are uncertain, preserve the gap. A visual observation cannot create missing design information. Finding the appropriate supplier or specialist may be the next action."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Distinguish standards from law",
+        "paragraphs": [
+          "Safe Work Australia explains that standards and legislation are related but different: a standard is not automatically a legal requirement simply because it exists. Applicability depends on the law and circumstances. Check the framework that applies to the actual workplace.",
+          "Use the current relevant standard together with manufacturer information and applicable duties. Avoid reducing the discussion to a sticker or a claim that a warehouse has been “certified compliant”."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Connect checks, inspections and changes",
+        "paragraphs": [
+          "Routine observations by site staff and a formal assessment have different roles. Staff can record and report concerns, while a defined inspection provides a more structured record within its authorised scope. A new impact, altered layout or changed use can raise a fresh question between scheduled visits.",
+          "Keep a simple timeline: when a concern was reported, what interim management action was taken, who assessed it and what happened next. Do not overwrite the original finding when later evidence arrives."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Make responsibilities visible",
+        "paragraphs": [
+          "Someone needs to receive findings and coordinate the next action. Agree how the site will hand information to maintenance, a supplier or an engineer when needed. If several businesses share a site, clarify who manages each area.",
+          "A closed item should have appropriate evidence behind it. The record should distinguish arranging work, completing work and any subsequent verification. These may be different people and different dates."
+        ],
+        "items": [
+          "Know the equipment and the scope of each inspection.",
+          "Keep current information and known gaps together.",
+          "Name the people responsible for actions.",
+          "Retain the finding, the response and the evidence of follow-up."
+        ],
+        "links": []
+      },
+      {
+        "title": "Use the record after the visit",
+        "paragraphs": [
+          "An inspection report is a point-in-time record. Keep it available to the people who use the warehouse and make sure unresolved items remain visible. The service proposal should explain the output, limitations and any specialist referrals.",
+          "The next guide explains how AS 4084 is organised. The inspection guide helps turn these ideas into a practical site brief."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Understand AS 4084",
+            "path": "/guides/as-4084/"
+          },
+          {
+            "label": "Prepare for an inspection",
+            "path": "/guides/pallet-racking-inspections/"
+          },
+          {
+            "label": "Inspection reports",
+            "path": "/inspection-reports/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "Pallet racking compliance starts with an ongoing process.",
+    "image": "hero",
+    "eyebrow": "Pillar guide / compliance",
+    "sources": [
+      {
+        "label": "Safe Work Australia — Australian and other Standards",
+        "url": "https://www.safeworkaustralia.gov.au/law-and-regulation/duties-under-whs-laws/australian-and-other-standards"
+      },
+      {
+        "label": "WorkSafe Victoria — operation and maintenance",
+        "url": "https://www.worksafe.vic.gov.au/pallet-racking-operation-and-maintenance"
+      }
+    ],
+    "faqs": [
+      {
+        "q": "Does an inspection remove the warehouse’s ongoing duties?",
+        "a": "No. The report records a defined assessment. Day-to-day management, changes and responses to new concerns still need attention."
+      },
+      {
+        "q": "Does every Australian Standard automatically have legal force?",
+        "a": "No. Safe Work Australia explains that standards are not automatically mandatory. Check the applicable law, any incorporation or contract requirement, and the circumstances of the workplace."
+      }
+    ]
+  },
+  {
+    "path": "/guides/as-4084/",
+    "kind": "guide",
+    "title": "AS 4084 Explained: Design, Operation & Maintenance",
+    "heading": "AS 4084, explained without the guesswork.",
+    "description": "Understand the distinction between AS 4084.1 design and AS 4084.2 operation and maintenance, and how to prepare a racking inspection brief.",
+    "intro": "The first useful distinction is between the design of a storage rack and the way an installed rack is operated and maintained.",
+    "sections": [
+      {
+        "title": "The two-part structure",
+        "paragraphs": [
+          "The Standards Australia catalogue identifies AS 4084.1:2023 as the design part and AS 4084.2:2023 as the operation and maintenance part of Steel storage racking. Obtain the applicable licensed text and current amendments when preparing technical work.",
+          "A public catalogue entry tells you what a document is. It does not give you all the clauses, definitions, exceptions or evidence needed to assess a particular installation."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Ask which question needs answering",
+        "paragraphs": [
+          "“What is the visible condition of this rack?” is a different question from “What load can this altered configuration support?” Both can matter, but they may need different evidence and different technical scopes.",
+          "Describe the concern clearly when arranging work. Include known alterations, second-hand equipment, unidentified systems and missing configuration information. This helps prevent a proposal for one task being misunderstood as an answer to another."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Read the standards alongside the installation information",
+        "paragraphs": [
+          "An assessment needs to relate to the actual equipment. Drawings, manufacturer information, rack identification and records of changes provide context. If those records do not match the installation, record the discrepancy and identify who can advise.",
+          "Do not infer a load capacity from a similar rack, a catalogue photograph or an old sign belonging to another configuration. Ask the appropriate specialist what information is required."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Use precise language in the proposal",
+        "paragraphs": [
+          "The written scope should identify the reference framework, what will be examined and what the report will say. If design verification, repairs or specialist calculations are excluded, that should be clear before the visit.",
+          "Ask how the inspector’s competence matches the equipment and task. A software tool or a short training certificate alone does not describe a person’s full authority to assess every system."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Keep the resulting record understandable",
+        "paragraphs": [
+          "A report should connect findings to locations and preserve limitations. An asset sticker can link a bay or rack to that report, while a load sign communicates different information. Keep the function of each record clear.",
+          "This guide is an introduction to the document structure, not a clause-by-clause reproduction or an engineering assessment. The licensed standard and appropriate specialist review remain part of technical work."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Inspection versus certification",
+            "path": "/guides/inspection-vs-certification/"
+          },
+          {
+            "label": "Load signs and information",
+            "path": "/guides/load-signs/"
+          },
+          {
+            "label": "Plan a site inspection",
+            "path": "/request-quote/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "AS 4084, explained without the guesswork.",
+    "image": "steel",
+    "eyebrow": "Pillar guide / Australian Standards",
+    "sources": [
+      {
+        "label": "Standards Australia — AS 4084.1:2023 catalogue",
+        "url": "https://store.standards.org.au/product/as-4084-1-2023"
+      },
+      {
+        "label": "Standards Australia — AS 4084.2:2023 catalogue",
+        "url": "https://store.standards.org.au/product/as-4084-2-2023"
+      },
+      {
+        "label": "Safe Work Australia — Australian and other Standards",
+        "url": "https://www.safeworkaustralia.gov.au/law-and-regulation/duties-under-whs-laws/australian-and-other-standards"
+      }
+    ],
+    "faqs": [
+      {
+        "q": "Which part covers operation and maintenance?",
+        "a": "The catalogue identifies AS 4084.2:2023 as Steel storage racking — Operation and maintenance. Use the applicable licensed edition and current amendments for technical work."
+      },
+      {
+        "q": "Can software be “AS 4084 certified”?",
+        "a": "A tool can help capture evidence and manage a reviewed workflow. That does not, by itself, establish a recognised certification of the software or replace competent technical judgement."
+      }
+    ]
+  },
+  {
+    "path": "/guides/pallet-racking-inspections/",
+    "kind": "guide",
+    "title": "Pallet Racking Inspections: Scope, Preparation & Records",
+    "heading": "Plan an inspection that gives your team a useful result.",
+    "description": "Learn how to prepare a pallet-racking inspection brief, distinguish routine checks from formal inspection and keep findings traceable.",
+    "intro": "The visit works best when the inspection question, site information and people responsible are clear before it starts.",
+    "sections": [
+      {
+        "title": "Routine checks and formal inspection have different roles",
+        "paragraphs": [
+          "Routine observations help a site notice and report concerns. Formal inspection is a defined assessment by a person competent for the task. SafeWork NSW’s public guidance specifies formal inspections at intervals no greater than twelve months. Other requirements and site circumstances also need consideration.",
+          "A scheduled visit should not become a reason to defer a new concern. The site needs a process for responding to events and changed conditions as they arise."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Give the enquiry a clear purpose",
+        "paragraphs": [
+          "Explain what triggered the request: a planned inspection, a handover, missing records or a recent change. List the rack areas and any systems you recognise. If an answer is uncertain, identify the uncertainty rather than trying to fill it with a guess.",
+          "Ask what will be delivered and which questions require a supplier, designer or engineer. The phrase “racking inspection” does not automatically include every technical service."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Gather useful information",
+        "paragraphs": [
+          "Available layout drawings, prior reports and manufacturer details can help define the work. Note the installed configuration and known changes. A simple map with site references may be more useful for scoping than a large unsorted file collection."
+        ],
+        "items": [
+          "Site location and approximate rack or bay count.",
+          "Known rack types and uncertain equipment.",
+          "Available previous reports and supporting information.",
+          "Access restrictions, operating hours and induction needs.",
+          "Recent incidents, changes and unresolved findings."
+        ],
+        "links": []
+      },
+      {
+        "title": "Agree the site visit arrangements",
+        "paragraphs": [
+          "Choose a contact who knows the warehouse and can explain its layout. Arrange safe access with the operation and clarify how observations requiring attention will reach management. If areas are inaccessible, the report needs to preserve that limitation.",
+          "Keep site induction, pedestrian movement and equipment access within the site’s safety arrangements. This guide does not supply an inspection method or instructions for entering unsafe areas."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Make the handover practical",
+        "paragraphs": [
+          "Look for a defined scope, location references, findings, evidence and next actions. Decide who receives the record and who coordinates follow-up. Preserve any exclusions so another reader understands the limits of the assessment.",
+          "When repairs or other work follow, keep that evidence connected to the finding. Agree whether further specialist verification is needed before treating an action as resolved."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Use the preparation checklist",
+            "path": "/guides/inspection-checklist/"
+          },
+          {
+            "label": "Understand the report",
+            "path": "/inspection-reports/"
+          },
+          {
+            "label": "Prepare an enquiry",
+            "path": "/request-quote/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "Plan an inspection that gives your team a useful result.",
+    "image": "inspector",
+    "eyebrow": "Pillar guide / inspection planning",
+    "sources": [
+      {
+        "label": "SafeWork NSW — pallet racking fact sheet",
+        "url": "https://www.safework.nsw.gov.au/resource-library/manufacturing/pallet-racking-guide"
+      },
+      {
+        "label": "WorkSafe Victoria — operation and maintenance",
+        "url": "https://www.worksafe.vic.gov.au/pallet-racking-operation-and-maintenance"
+      }
+    ],
+    "faqs": [
+      {
+        "q": "How often does formal inspection guidance recommend assessment?",
+        "a": "SafeWork NSW’s public racking guidance specifies a competent-person formal inspection at intervals no greater than twelve months. Confirm the requirements and risk-based arrangements for the actual workplace."
+      },
+      {
+        "q": "Can routine staff checks replace every formal assessment?",
+        "a": "Routine observation and formal assessment have different roles. Agree the required inspection arrangements with a person competent for the equipment and task."
+      }
+    ]
+  },
+  {
+    "path": "/guides/racking-damage/",
+    "kind": "guide",
+    "title": "Racking Damage: Reporting, Records & Follow-up",
+    "heading": "A concern needs a clear path to the right person.",
+    "description": "Understand how to report racking concerns, preserve useful information and follow assessment and corrective actions through.",
+    "intro": "If you notice an impact or a change in the rack, the most useful first record explains what happened and where it happened.",
+    "sections": [
+      {
+        "title": "Use the site’s safety response",
+        "paragraphs": [
+          "Follow the workplace’s procedures and involve the responsible manager when there is a concern. Do not continue working in an area that the site has restricted, and do not attempt to stabilise, straighten or repair racking from an online guide.",
+          "This page explains information handover. It does not assess the severity of damage at your site or tell you whether a rack can continue to be used. Those decisions require an appropriate assessment and site controls."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Record the event clearly",
+        "paragraphs": [
+          "Identify the aisle, rack, bay or asset reference. Describe the event or observation in plain language and record when it was noticed. Separate what someone directly observed from an assumption about the cause.",
+          "Only collect photographs where it is safe and authorised to do so. Do not climb the racking or enter a restricted area to obtain a better image. Give the responsible person the information already available."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Find the appropriate assessment",
+        "paragraphs": [
+          "A photograph can help explain a concern, but it may not answer questions about concealed damage, connections or capacity. Explain the installation and the information gaps when arranging specialist advice.",
+          "If equipment has been modified or replaced, retain the available supplier or design information. Repair decisions need an appropriate technical pathway and compatible equipment; a marketing guide is not that pathway."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Connect the action to the finding",
+        "paragraphs": [
+          "An action record should retain the original location reference and describe what was arranged, who completed the work and what evidence was added. Agree what review or verification is appropriate before changing its status.",
+          "Do not let “invoice received” quietly become “all technical questions answered”. Commercial and technical evidence serve different purposes, and the record should make the distinction understandable."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Learn from repeated concerns",
+        "paragraphs": [
+          "Where similar events recur, the site can review its operations and discuss the pattern with the appropriate people. A consistent event record makes that discussion easier. Keep the conversation grounded in actual observations rather than assuming a cause.",
+          "RACKVANT’s planned record workflow connects findings and follow-up. Describe the concern and site context when preparing an enquiry; an online submission is not an emergency response service."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "The inspection-record approach",
+            "path": "/inspection-records/"
+          },
+          {
+            "label": "What belongs in the report",
+            "path": "/inspection-reports/"
+          },
+          {
+            "label": "Inspection preparation",
+            "path": "/guides/pallet-racking-inspections/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "A concern needs a clear path to the right person.",
+    "image": "steel",
+    "eyebrow": "Pillar guide / reporting a concern",
+    "sources": [
+      {
+        "label": "WorkSafe Victoria — operation and maintenance",
+        "url": "https://www.worksafe.vic.gov.au/pallet-racking-operation-and-maintenance"
+      },
+      {
+        "label": "SafeWork NSW — pallet racking fact sheet",
+        "url": "https://www.safework.nsw.gov.au/resource-library/manufacturing/pallet-racking-guide"
+      }
+    ]
+  },
+  {
+    "path": "/guides/inspection-checklist/",
+    "kind": "guide",
+    "title": "Pallet Racking Inspection Preparation Checklist",
+    "heading": "A useful checklist starts before the inspection.",
+    "description": "Use a practical site-information checklist to prepare for a pallet-racking inspection. Download an ungated planning worksheet.",
+    "intro": "Gather the information that helps define the visit. This checklist prepares an enquiry; it does not declare a rack safe or replace a competent inspection.",
+    "sections": [
+      {
+        "title": "Identify the site and equipment",
+        "paragraphs": [
+          "Start with the warehouse location and a nominated contact. Record the rack areas to include and an approximate size. Name recognised rack systems and mark uncertain equipment."
+        ],
+        "items": [
+          "Site address or suburb and postcode.",
+          "Main site contact and operating hours.",
+          "Rack areas, approximate bay count and rack types.",
+          "A simple map or the site’s own location references."
+        ],
+        "links": []
+      },
+      {
+        "title": "Bring the history together",
+        "paragraphs": [
+          "Find previous inspection records and any available manufacturer or layout information. Ask about recent alterations, impacts and repairs. Keep documents tied to the configuration they actually describe."
+        ],
+        "items": [
+          "Previous report date and unresolved findings.",
+          "Available manufacturer and configuration information.",
+          "Known repairs, relocation or layout changes.",
+          "Information that is missing or inconsistent."
+        ],
+        "links": []
+      },
+      {
+        "title": "Agree access and the handover",
+        "paragraphs": [
+          "Record induction requirements, restricted areas and operational access windows. Identify who will receive observations and coordinate follow-up. If an area cannot be inspected, it belongs in the scope discussion."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Download the planning worksheet",
+        "paragraphs": [
+          "The worksheet is freely available and does not require an email address. Complete only information you know and discuss uncertain items during scoping."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Download the site-preparation worksheet",
+            "path": "/downloads/rackvant-site-preparation-checklist.html"
+          },
+          {
+            "label": "Prepare a quote enquiry",
+            "path": "/request-quote/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "A useful checklist starts before the inspection.",
+    "image": "review",
+    "eyebrow": "Practical guide / preparation",
+    "sources": [
+      {
+        "label": "WorkSafe Victoria — operation and maintenance",
+        "url": "https://www.worksafe.vic.gov.au/pallet-racking-operation-and-maintenance"
+      }
+    ]
+  },
+  {
+    "path": "/guides/inspection-cost/",
+    "kind": "guide",
+    "title": "Pallet Racking Inspection Cost: What Shapes a Quote?",
+    "heading": "The right quote starts with the right scope.",
+    "description": "Understand the site, access, rack-type and reporting factors that affect a pallet-racking inspection quote.",
+    "intro": "There is no published RACKVANT price list yet. A useful proposal explains both the work included and the information still needed.",
+    "sections": [
+      {
+        "title": "Site size and equipment",
+        "paragraphs": [
+          "Approximate rack or bay count helps establish the starting brief. Specialist systems, unidentified equipment or questions about capacity can change the technical scope. A simple visit description should not conceal these differences."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Access and timing",
+        "paragraphs": [
+          "Operating hours, site induction, safe access arrangements and travel influence how a visit is planned. Describe these early, especially where different rack areas are available at different times. A larger team or a particular schedule needs confirmation."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "The required output",
+        "paragraphs": [
+          "Clarify whether the request is for a condition inspection, a document review, a report with location references or another agreed task. Engineering work, repairs and return visits need a separately defined scope if they are required."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Compare proposals consistently",
+        "paragraphs": [
+          "Look for the same rack areas, access assumptions, report outputs, limitations and exclusions in each proposal. A lower total is difficult to compare if it describes a different service. Ask who performs and reviews the assessment, and how their scope matches your equipment."
+        ],
+        "items": [
+          "What site and rack areas are included?",
+          "What documents and access are assumed?",
+          "What report and handover are supplied?",
+          "Which specialist work or follow-up is excluded?"
+        ],
+        "links": []
+      },
+      {
+        "title": "Provide the brief before asking for a number",
+        "paragraphs": [
+          "Use the enquiry planner to record the site size, location, systems and timing. “Not sure” is an acceptable answer where information needs to be clarified. No instant price is generated from incomplete information."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Prepare your inspection enquiry",
+            "path": "/request-quote/"
+          },
+          {
+            "label": "Inspection preparation checklist",
+            "path": "/guides/inspection-checklist/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "The right quote starts with the right scope.",
+    "image": "inspector",
+    "eyebrow": "Practical guide / scoping and cost"
+  },
+  {
+    "path": "/guides/load-signs/",
+    "kind": "guide",
+    "title": "Pallet Racking Load Signs & Inspection Records",
+    "heading": "A load sign and an inspection record have different jobs.",
+    "description": "Understand the distinction between rack load information, asset identification and a point-in-time inspection record.",
+    "intro": "The information attached to a rack needs to be understood in the context of the installed equipment.",
+    "sections": [
+      {
+        "title": "Load information belongs to the configuration",
+        "paragraphs": [
+          "WorkSafe Victoria describes safe working load information and the importance of referring to supplier technical information. A sign needs to relate to the equipment and configuration it describes. If that connection is uncertain, ask the appropriate specialist.",
+          "Do not transfer a capacity from a similar rack or a photograph. Changes to the configuration or equipment can require a separately assessed response."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "An inspection label points to a record",
+        "paragraphs": [
+          "RACKVANT’s sample inspection-record label identifies an asset and provides fields for an inspection date and report reference. Its purpose is to connect someone to the relevant document. It does not replace the rack’s load information.",
+          "The visible sample uses asset RV-0148 and the footer SAMPLE. These are design examples, not records of work completed at a customer site."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Keep gaps visible",
+        "paragraphs": [
+          "If a sign is missing, unreadable or apparently inconsistent, record the issue and consult the appropriate person. A new inspection sticker should not conceal that gap or cover existing equipment information."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Ask a precise question",
+        "paragraphs": [
+          "Tell the specialist whether the concern is about identification, the current configuration, an inspection record or load capacity. This helps distinguish an administrative record from a technical assessment."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "See the inspection-record approach",
+            "path": "/inspection-records/"
+          },
+          {
+            "label": "Understand AS 4084",
+            "path": "/guides/as-4084/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "A load sign and an inspection record have different jobs.",
+    "image": "sticker",
+    "eyebrow": "Practical guide / rack information",
+    "sources": [
+      {
+        "label": "WorkSafe Victoria — operation and maintenance",
+        "url": "https://www.worksafe.vic.gov.au/pallet-racking-operation-and-maintenance"
+      },
+      {
+        "label": "SafeWork NSW — pallet racking fact sheet",
+        "url": "https://www.safework.nsw.gov.au/resource-library/manufacturing/pallet-racking-guide"
+      }
+    ]
+  },
+  {
+    "path": "/guides/inspection-vs-certification/",
+    "kind": "guide",
+    "title": "Pallet Racking Inspection vs Certification | RACKVANT",
+    "heading": "Be clear about what the document actually says.",
+    "description": "Understand the difference between an inspection report, engineering assessment, course certificate and a claim of racking certification.",
+    "intro": "The word “certification” is often used broadly. Before relying on it, ask who issued the document, what was assessed and what conclusion is supported.",
+    "sections": [
+      {
+        "title": "A condition inspection",
+        "paragraphs": [
+          "An inspection report describes an assessment within a defined scope. It should identify the equipment examined, the date, findings, limitations and responsible person. Read those details rather than relying on the document’s title."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "A design or capacity question",
+        "paragraphs": [
+          "An engineering assessment may address a different question and require different information. An altered layout or unidentified system cannot automatically be resolved by a visual condition inspection. Ask which specialist and evidence the task needs."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "A training certificate",
+        "paragraphs": [
+          "A certificate can record a particular training result. Its meaning depends on the issuer, syllabus and assessment. It should not be treated as a universal authorisation to assess every rack system or perform every technical task."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "An asset label or software record",
+        "paragraphs": [
+          "A sticker, database entry or report template helps organise information. Its presence alone does not establish that an installation currently meets every applicable requirement. Follow the reference to the underlying evidence."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Ask before accepting the claim",
+        "paragraphs": [
+          "Have the proposal define the intended output and the limits of the conclusion. A clear report is more useful than an unexplained promise of “100% compliance”."
+        ],
+        "items": [
+          "Who assessed the equipment, and within what scope?",
+          "Which rack areas and configuration were included?",
+          "What evidence, assumptions and limitations were recorded?",
+          "What does the conclusion say, and what remains unresolved?"
+        ],
+        "links": [
+          {
+            "label": "Explore inspection reports",
+            "path": "/inspection-reports/"
+          },
+          {
+            "label": "The AS 4084 guide",
+            "path": "/guides/as-4084/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "Be clear about what the document actually says.",
+    "image": "review",
+    "eyebrow": "Practical guide / understanding the evidence",
+    "sources": [
+      {
+        "label": "Safe Work Australia — Australian and other Standards",
+        "url": "https://www.safeworkaustralia.gov.au/law-and-regulation/duties-under-whs-laws/australian-and-other-standards"
+      }
+    ]
+  },
+  {
+    "path": "/about/",
+    "kind": "about",
+    "title": "About RACKVANT | Racking, Records & a Clearer View",
+    "heading": "Built from a clearer point of view.",
+    "description": "Discover the founding idea behind RACKVANT, bringing software engineering and warehouse-racking industry experience together.",
+    "intro": "Every upright. Every beam. Every connection has a part to play. Our starting point is a clearer view of the rack and the record that belongs to it.",
+    "sections": [
+      {
+        "title": "The people behind the venture",
+        "paragraphs": [
+          "RACKVANT is owned by Mario Conde. Software development is led by Unite-Group Nexus. The venture brings together the practical conversations around commercial racking and the discipline of keeping information connected.",
+          "The planned business is a specialist inspection service, supported by its own software and competent contracted inspectors. Technical leadership, authorisation and a defined service scope are part of establishing the operation."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Why RACKVANT?",
+        "paragraphs": [
+          "RACK identifies the specialisation. VANT, drawn from vantage, expresses the value of a clearer view. It is a name for understanding an asset’s condition and being able to follow the next action.",
+          "The visual identity takes its cues from slotted steel, bracing and bolted connections. The construction-set inspiration is expressed through the actual structure: every element has a purpose."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "What we are building",
+        "paragraphs": [
+          "The intended workflow connects inspection findings, asset identification and follow-up evidence. It is designed to help teams understand what was examined, what needs attention and what happens next.",
+          "RACKVANT is a new venture. The website describes the approach and proposed service; availability is confirmed separately. There are no invented client logos, testimonials or claims of a long trading history."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Our Australia and New Zealand remit",
+        "paragraphs": [
+          "RACKVANT is being built for single-site and multi-site operators throughout both countries. There are no regional exclusions. The delivery model pairs a consistent reporting platform with competent contracted technicians and appropriate specialist review."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "See the service approach",
+            "path": "/services/"
+          },
+          {
+            "label": "Explore AU/NZ coverage",
+            "path": "/service-areas/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "About RACKVANT",
+    "image": "parts",
+    "eyebrow": "The founding story"
+  },
+  {
+    "path": "/how-it-works/",
+    "kind": "process",
+    "title": "How RACKVANT Inspections Are Planned | RACKVANT",
+    "heading": "From the site brief to the next action.",
+    "description": "Follow the RACKVANT inspection approach: understand the site, agree the scope, inspect, report and track follow-up.",
+    "intro": "The process should be understandable before the visit and useful afterwards.",
+    "sections": [
+      {
+        "title": "01 / Understand the site",
+        "paragraphs": [
+          "Tell us the location, approximate size, equipment and reason for the enquiry. Note what information is available and where answers are uncertain."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "02 / Agree the scope",
+        "paragraphs": [
+          "Confirm the inspection task, suitable competence, access arrangements, output and exclusions. Availability and pricing are confirmed in the proposal."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "03 / Record the assessment",
+        "paragraphs": [
+          "The authorised inspection records observations within the agreed scope. Locations, evidence and limits stay connected."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "04 / Hand over the findings",
+        "paragraphs": [
+          "The report explains the findings and next steps. The site nominates who receives observations and coordinates the response."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "05 / Follow the actions",
+        "paragraphs": [
+          "Keep the original finding together with later evidence. Repairs and any specialist verification remain distinct steps."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Prepare your inspection enquiry",
+            "path": "/request-quote/"
+          },
+          {
+            "label": "What belongs in a report",
+            "path": "/inspection-reports/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "How it works",
+    "image": "inspector",
+    "eyebrow": "The planned workflow"
+  },
+  {
+    "path": "/inspection-records/",
+    "kind": "records",
+    "title": "Inspection Records & RACKVANT Asset Stickers",
+    "heading": "The rack. The finding. The record.",
+    "description": "See how RACKVANT’s sample inspection-record sticker connects asset identification to a report and tracked actions.",
+    "intro": "A small label can give a large collection of information a clear place to start.",
+    "sections": [
+      {
+        "title": "The approved sample",
+        "paragraphs": [
+          "The supplied design identifies RACKVANT and uses the descriptor Racking Inspections. It includes an asset ID, inspected-on field and report reference. The example shown uses RV-0148 and is marked SAMPLE."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Follow the reference",
+        "paragraphs": [
+          "The label is intended to point to an inspection record with a defined scope, date and responsible person. It does not replace a load sign or prove present safety. Details must be verified before an operational label is issued."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Keep history connected",
+        "paragraphs": [
+          "The planned software connects the location reference, observation, evidence and action status. A later change should have a record of its own, while the original finding remains recoverable.",
+          "The software is in development. A public demonstration of the record concept does not imply that a live customer portal or verified QR lookup is available."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Start with useful site names",
+        "paragraphs": [
+          "Choose aisle, rack and bay references that people at the warehouse understand. The inspection brief can describe the preferred convention before labels or a large asset register are created."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Explore inspection reports",
+            "path": "/inspection-reports/"
+          },
+          {
+            "label": "Understand load signs",
+            "path": "/guides/load-signs/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "Inspection records",
+    "image": "sticker",
+    "eyebrow": "Asset identification / sample record"
+  },
+  {
+    "path": "/request-quote/",
+    "kind": "form",
+    "title": "Request a Pallet Racking Inspection Quote | RACKVANT",
+    "heading": "Tell us about your racking.",
+    "description": "Prepare a site enquiry for a scoped pallet-racking inspection in Australia and New Zealand. Availability and the proposal are confirmed individually.",
+    "intro": "A few useful details help define the next conversation. Mark uncertain information clearly; you do not need to guess.",
+    "sections": [
+      {
+        "title": "What happens next",
+        "paragraphs": [
+          "Once online enquiries open, the site brief is used to clarify the inspection scope, availability and proposal. Submitting an enquiry does not book a visit or guarantee a quote."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "An immediate safety concern?",
+        "paragraphs": [
+          "Follow your site’s safety procedures and involve the responsible person. This form is for service enquiries and is not monitored as an emergency response channel."
+        ],
+        "items": [],
+        "links": []
+      }
+    ],
+    "shortTitle": "Request a quote",
+    "image": "inspector",
+    "eyebrow": "Inspection enquiry"
+  },
+  {
+    "path": "/contact/",
+    "kind": "contact",
+    "title": "Contact RACKVANT | Inspection Enquiries",
+    "heading": "Start with the site.",
+    "description": "Contact RACKVANT about a pallet-racking inspection brief, records or future service availability in Australia and New Zealand.",
+    "intro": "Tell us what you need to understand about the racking and where the site is located.",
+    "sections": [
+      {
+        "title": "Inspection enquiries",
+        "paragraphs": [
+          "The enquiry planner gathers the location, equipment, approximate size and timing. Use it to prepare a useful brief before the scope is confirmed."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Open the enquiry planner",
+            "path": "/request-quote/"
+          }
+        ]
+      },
+      {
+        "title": "Australia and New Zealand",
+        "paragraphs": [
+          "All Australian states and territories and both islands of New Zealand are included. Scope, travel and scheduling are agreed for each site."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Explore service areas",
+            "path": "/service-areas/"
+          }
+        ]
+      },
+      {
+        "title": "Information before the visit",
+        "paragraphs": [
+          "Avoid sending personal health information, confidential warehouse plans or sensitive documents through an unsolicited channel. Relevant records can be discussed during agreed scoping. The public form accepts a text brief only."
+        ],
+        "items": [],
+        "links": []
+      }
+    ],
+    "shortTitle": "Contact",
+    "image": "hero",
+    "eyebrow": "Contact / regional enquiries"
+  },
+  {
+    "path": "/privacy/",
+    "kind": "policy",
+    "title": "Privacy & Enquiry Information | RACKVANT",
+    "heading": "Your enquiry information.",
+    "description": "How RACKVANT’s website is designed to handle inspection enquiry information, service-provider processing and privacy requests.",
+    "intro": "This policy describes the enquiry workflow. The operating entity and public contact details must be confirmed before online enquiries open.",
+    "sections": [
+      {
+        "title": "Who is responsible",
+        "paragraphs": [
+          "RACKVANT is the working business name for this venture. The legal operator and privacy contact appear in the site footer once verified. Online collection stays closed until these details and the operating arrangements have been reviewed."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Information in an enquiry",
+        "paragraphs": [
+          "The form requests your name, work email, company, site location, service interest and a short site brief. Phone, rack size and timing are optional. Do not include personal health information or confidential attachments.",
+          "The information is used to respond to the service request, clarify scope and prepare a proposal. There is no newsletter signup, advertising tracker or sale of enquiry information built into this site."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Providers and overseas processing",
+        "paragraphs": [
+          "When online enquiries open, hosting is provided through Vercel, anti-abuse checks through Cloudflare Turnstile and delivery to the business inbox through Resend. These providers may process information outside Australia under their arrangements. Their current contracts and privacy terms require review before launch.",
+          "The site sets no advertising or analytics cookies by default. Necessary security and hosting processing can include network or technical information. An anti-abuse token is verified on the server before the enquiry is sent."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Retention and access",
+        "paragraphs": [
+          "The proposed handling period for enquiries that do not progress is shown below and must be confirmed by the operator. Enquiries that become a service relationship may need a separate business-record retention schedule. The software does not automatically delete an email from the receiving inbox.",
+          "Contact the published privacy contact to ask about access, correction, deletion or a privacy concern. The operator needs an appropriate process for identity checks, requests and complaints."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "When collection is closed",
+        "paragraphs": [
+          "In the pre-launch version, the form prepares a downloadable text brief on your device. It does not send that brief to RACKVANT or save it to a server. The website’s hosting provider can still process normal technical request information."
+        ],
+        "items": [],
+        "links": []
+      }
+    ],
+    "shortTitle": "Privacy",
+    "eyebrow": "Website policy",
+    "noindex": true
+  },
+  {
+    "path": "/terms/",
+    "kind": "policy",
+    "title": "Website Terms & Service Scope | RACKVANT",
+    "heading": "Clear information. Clear service boundaries.",
+    "description": "Website terms for RACKVANT information, enquiries, illustrative media and separately agreed inspection services.",
+    "intro": "Use this website to understand the proposed service and prepare an enquiry. The service agreement sets the terms of any commissioned work.",
+    "sections": [
+      {
+        "title": "General website information",
+        "paragraphs": [
+          "Guides provide general explanations and link to primary sources. They do not assess a particular installation or provide instructions for performing technical work. Obtain appropriate advice for the actual equipment, workplace and task."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "An enquiry is not a booking",
+        "paragraphs": [
+          "Sending a request does not reserve a visit, create an inspection contract or establish that a system is safe. Scope, availability, price, access and terms are agreed separately in writing."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Illustrative media",
+        "paragraphs": [
+          "Generated people and warehouse scenes are illustrative. The inspection sticker marked SAMPLE is a design reference. They do not show completed inspections, verified installations or named customer sites."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Records and technical conclusions",
+        "paragraphs": [
+          "An inspection report has a defined scope and limitations. Design assessment, load verification, installation and repairs require an appropriate separate scope where relevant. An asset label points to a record and does not replace ongoing management of the racking."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "External links and legal rights",
+        "paragraphs": [
+          "Linked information belongs to its respective publisher and may change. Review current primary information where it affects a decision. Nothing in these website terms is intended to exclude rights that cannot lawfully be excluded. Operator details and final wording must be confirmed before launch."
+        ],
+        "items": [],
+        "links": []
+      }
+    ],
+    "shortTitle": "Website terms",
+    "eyebrow": "Website policy",
+    "noindex": true
+  },
+  {
+    "path": "/accessibility/",
+    "kind": "policy",
+    "title": "Accessibility | RACKVANT",
+    "heading": "Information that is easier to use.",
+    "description": "RACKVANT website accessibility approach: keyboard navigation, readable content, captions and alternative contact routes.",
+    "intro": "The website is designed to make the service information usable across devices and input methods.",
+    "sections": [
+      {
+        "title": "Built into the experience",
+        "paragraphs": [
+          "The site uses clear headings, a skip link, keyboard-operable navigation, visible focus states and labelled form controls. Images have contextual alternative text or are marked decorative. Motion is limited and reduced-motion preferences are respected."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Video and audio",
+        "paragraphs": [
+          "The brand film has playback controls, a caption track and a visible narration transcript. It does not autoplay. The transcript describes the spoken introduction; generated scenes are illustrative."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Tell us about a barrier",
+        "paragraphs": [
+          "Use the published contact channel once enquiries open to describe the page and the issue. Avoid including sensitive information. The operator can arrange an alternative way to provide the service information."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "The practical standard",
+        "paragraphs": [
+          "Automated and keyboard checks form part of the release review, but they do not establish complete accessibility conformance. Further testing with assistive technology and real users remains appropriate."
+        ],
+        "items": [],
+        "links": []
+      }
+    ],
+    "shortTitle": "Accessibility",
+    "eyebrow": "Access to information",
+    "noindex": true
+  },
+  {
+    "path": "/thank-you/",
+    "kind": "confirmation",
+    "title": "Enquiry Accepted | RACKVANT",
+    "heading": "Your enquiry has been accepted.",
+    "description": "Confirmation page for an inspection enquiry accepted by RACKVANT’s delivery provider.",
+    "intro": "If you arrived here after a successful form submission, your enquiry was accepted for delivery to the business inbox. This is not a booking confirmation.",
+    "sections": [
+      {
+        "title": "The next conversation",
+        "paragraphs": [
+          "The site details help clarify the scope and availability. A proposal is agreed separately before work is commissioned."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Keep the brief handy",
+        "paragraphs": [
+          "Your own copy of the site information helps if further details are needed. You can return to the guides while planning the next step."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Read the inspection guide",
+            "path": "/guides/pallet-racking-inspections/"
+          },
+          {
+            "label": "Return to the homepage",
+            "path": "/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "Enquiry confirmation",
+    "eyebrow": "Inspection enquiry",
+    "noindex": true
+  },
+  {
+    "path": "/australia/",
+    "kind": "service",
+    "title": "Pallet Racking Inspections Australia-wide | RACKVANT",
+    "heading": "Every Australian site. A clearer next step.",
+    "description": "Plan pallet-racking inspections, action records and multi-site programmes across every Australian state and territory.",
+    "intro": "Australia-wide is the business remit: capital cities, regional warehouses and remote facilities. A consistent record connects the inspection to the work that follows.",
+    "sections": [
+      {
+        "title": "An inspection that leaves useful evidence",
+        "paragraphs": [
+          "A condition assessment should identify the systems and areas examined, findings, photographs, limitations and the responsible inspector. Document gaps, altered layouts and unknown capacity questions need their own next steps."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Workplace duties and technical criteria",
+        "paragraphs": [
+          "SafeWork NSW and WorkSafe Victoria publish guidance recommending formal competent-person inspections at intervals not exceeding 12 months. The inspection programme must also respond to damage, change and the actual risks at the site. State or territory requirements and the applicable licensed standard need to be checked for the agreed work."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "National consistency, local accountability",
+        "paragraphs": [
+          "A warehouse manager needs precise bay references and actions; head office needs visibility across its facilities. Keep both views connected, with a named owner for each action, evidence of work and appropriate review before closure."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "See a sample multi-site dashboard",
+            "path": "/platform-demo/"
+          },
+          {
+            "label": "Plan a national programme",
+            "path": "/multi-site/"
+          }
+        ]
+      },
+      {
+        "title": "Independent assessment and specialist referral",
+        "paragraphs": [
+          "The planned core business is inspection and evidence management. Racking sales are not the core offer. Design calculations, load-capacity verification, installation and repairs require separately agreed specialists and clear responsibilities."
+        ],
+        "items": [],
+        "links": []
+      }
+    ],
+    "shortTitle": "Australia",
+    "image": "inspector",
+    "eyebrow": "Australia / national coverage",
+    "sources": [
+      {
+        "label": "SafeWork NSW — pallet racking fact sheet",
+        "url": "https://www.safework.nsw.gov.au/resource-library/manufacturing/pallet-racking-guide"
+      },
+      {
+        "label": "WorkSafe Victoria — operation and maintenance",
+        "url": "https://www.worksafe.vic.gov.au/pallet-racking-operation-and-maintenance"
+      },
+      {
+        "label": "Safe Work Australia — Australian and other Standards",
+        "url": "https://www.safeworkaustralia.gov.au/law-and-regulation/duties-under-whs-laws/australian-and-other-standards"
+      },
+      {
+        "label": "Standards Australia — AS 4084.2:2023 catalogue",
+        "url": "https://store.standards.org.au/product/as-4084-2-2023"
+      }
+    ]
+  },
+  {
+    "path": "/new-zealand/",
+    "kind": "service",
+    "title": "Pallet Racking Inspections New Zealand-wide | RACKVANT",
+    "heading": "New Zealand-wide. With the right context.",
+    "description": "Plan pallet-racking inspections across New Zealand with clear findings, seismic and consent document context, and tracked actions.",
+    "intro": "North Island and South Island facilities are included in the RACKVANT remit. Your site’s design history, configuration and operating conditions shape the assessment.",
+    "sections": [
+      {
+        "title": "An inspection programme for the actual system",
+        "paragraphs": [
+          "WorkSafe New Zealand’s public guidance addresses adjustable or selective pallet racking. Specialised systems need the appropriate separate scope. Regular site checks, formal assessment and responses to damage or changes belong in the programme."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Bring seismic and consent information into view",
+        "paragraphs": [
+          "New Zealand building and seismic requirements must be considered independently of Australian inspection guidance. Gather available design documentation, consent records, installer information and engineering evidence. The applicable requirements should be confirmed with the relevant council and suitably qualified specialists."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Inspection and engineering answer different questions",
+        "paragraphs": [
+          "Recording visible condition does not establish seismic design adequacy or certify an installation. Following an earthquake or a material layout change, obtain appropriate specialist advice and preserve the assessment basis in the record."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Connect New Zealand sites to a wider portfolio",
+        "paragraphs": [
+          "Keep each site’s country, criteria, scope and reviewer visible while presenting an understandable portfolio view to head office. Avoid copying Australian legal claims into a New Zealand assessment."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Explore a sample New Zealand site",
+            "path": "/platform-demo/"
+          },
+          {
+            "label": "Understand inspection versus certification",
+            "path": "/guides/inspection-vs-certification/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "New Zealand",
+    "image": "review",
+    "eyebrow": "New Zealand / nationwide coverage",
+    "sources": [
+      {
+        "label": "WorkSafe New Zealand — working safely with pallet racking systems",
+        "url": "https://www.worksafe.govt.nz/topic-and-industry/warehousing/working-safely-with-pallet-racking-systems/"
+      },
+      {
+        "label": "MBIE Building Performance — check if you need consents",
+        "url": "https://www.building.govt.nz/projects-and-consents/planning-a-successful-build/scope-and-design/check-if-you-need-consents"
+      },
+      {
+        "label": "Auckland Council — pallet racking practice note (October 2019)",
+        "url": "https://www.aucklandcouncil.govt.nz/building-and-consents/Documents/ac2246-pallet-racking.pdf"
+      }
+    ]
+  },
+  {
+    "path": "/multi-site/",
+    "kind": "service",
+    "title": "Multi-site Racking Inspection Programmes | RACKVANT",
+    "heading": "One portfolio. Every finding connected.",
+    "description": "Plan an AU/NZ multi-site racking inspection programme with consistent records, local action ownership and management visibility.",
+    "intro": "A network of warehouses needs more than a folder of reports. It needs a reliable way to see what was inspected, what remains unresolved and who is responsible.",
+    "sections": [
+      {
+        "title": "Define the portfolio",
+        "paragraphs": [
+          "Capture all sites, rack types, operational contacts, jurisdictions, previous reports and inspection due dates. Group visits sensibly without excluding regional or remote facilities."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Keep one evidence structure",
+        "paragraphs": [
+          "Use a consistent organisation–site–zone–aisle–rack–bay hierarchy. Give findings durable identifiers and preserve the inspection scope, evidence and document version."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Follow actions through to review",
+        "paragraphs": [
+          "Assignment, work completed, evidence submitted and verification are different events. Keep the original finding visible and record who accepted the closure and on what basis."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "Give each role the right view",
+        "paragraphs": [
+          "Contractors need their assigned jobs and technical scope. Site managers need local findings and actions. Head office needs portfolio visibility. Access control and reviewed reporting are requirements for the operating platform."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "Try the sample platform",
+            "path": "/platform-demo/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "Multi-site programmes",
+    "image": "review",
+    "eyebrow": "AU/NZ / multi-site operators"
+  },
+  {
+    "path": "/racking-lifecycle/",
+    "kind": "guide",
+    "title": "Racking Installation, Inspection & Certification | RACKVANT",
+    "heading": "From components to a traceable record.",
+    "description": "Understand how racking design, erection, inspection, engineering evidence and action records fit together across Australia and New Zealand.",
+    "intro": "Every connection has a part to play. The physical structure and the evidence about it should tell the same story.",
+    "sections": [
+      {
+        "title": "01 — Design and establish the basis",
+        "paragraphs": [
+          "Identify the intended use, configuration, rated capacity, manufacturer information and site-specific design requirements. Engineering, slab, anchoring and seismic questions belong with suitable specialists."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "02 — Erect to the agreed design",
+        "paragraphs": [
+          "Installation should follow the approved design and manufacturer instructions, with competent installation personnel and the required site controls. Gather the installation records and relevant approvals. This website is not an erection manual."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "03 — Inspect within a defined scope",
+        "paragraphs": [
+          "Record the condition, relevant documents, locations, findings and limitations. Where an installation or capacity question is unresolved, identify the specialist review needed rather than treating a visual check as engineering verification."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "04 — Document the assessment and sign-off",
+        "paragraphs": [
+          "An inspection report documents an assessment at a point in time. Engineering certification, design review and installation sign-off have their own criteria, evidence and authorised signatories. In New Zealand, consent and producer-statement requirements need site-specific confirmation."
+        ],
+        "items": [],
+        "links": []
+      },
+      {
+        "title": "05 — Label, follow up and maintain",
+        "paragraphs": [
+          "The RACKVANT sticker connects an asset to its record. It does not replace a rated load sign or guarantee current safety. Preserve actions, completed-work evidence, verification and subsequent inspections."
+        ],
+        "items": [],
+        "links": [
+          {
+            "label": "View the approved sample sticker",
+            "path": "/inspection-records/"
+          },
+          {
+            "label": "Explore the sample record workflow",
+            "path": "/platform-demo/"
+          }
+        ]
+      }
+    ],
+    "shortTitle": "Racking lifecycle",
+    "image": "parts",
+    "eyebrow": "The structure + the evidence",
+    "sources": [
+      {
+        "label": "SafeWork NSW — pallet racking fact sheet",
+        "url": "https://www.safework.nsw.gov.au/resource-library/manufacturing/pallet-racking-guide"
+      },
+      {
+        "label": "WorkSafe Victoria — operation and maintenance",
+        "url": "https://www.worksafe.vic.gov.au/pallet-racking-operation-and-maintenance"
+      },
+      {
+        "label": "WorkSafe New Zealand — working safely with pallet racking systems",
+        "url": "https://www.worksafe.govt.nz/topic-and-industry/warehousing/working-safely-with-pallet-racking-systems/"
+      },
+      {
+        "label": "MBIE Building Performance — check if you need consents",
+        "url": "https://www.building.govt.nz/projects-and-consents/planning-a-successful-build/scope-and-design/check-if-you-need-consents"
+      },
+      {
+        "label": "Auckland Council — pallet racking practice note (October 2019)",
+        "url": "https://www.aucklandcouncil.govt.nz/building-and-consents/Documents/ac2246-pallet-racking.pdf"
+      },
+      {
+        "label": "Standards Australia — AS 4084.1:2023 catalogue",
+        "url": "https://store.standards.org.au/product/as-4084-1-2023"
+      },
+      {
+        "label": "Standards Australia — AS 4084.2:2023 catalogue",
+        "url": "https://store.standards.org.au/product/as-4084-2-2023"
+      }
+    ]
+  }
+]

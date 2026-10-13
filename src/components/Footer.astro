@@ -1,0 +1,17 @@
+---
+import Brand from './Brand.astro';
+import { site } from '../lib/site.js';
+---
+<footer class="site-footer">
+  <div class="container footer-top">
+    <div class="footer-brand"><a href="/" aria-label="RACKVANT homepage"><Brand /></a><p>Racking inspections.<br />Clear records. Tracked actions.</p><span class="mono">AUSTRALIA + NEW ZEALAND</span></div>
+    <div><h2>Explore</h2><a href="/pallet-racking-inspections/">Racking inspections</a><a href="/warehouse-racking-audits/">Warehouse audits</a><a href="/inspection-reports/">Inspection reports</a><a href="/how-it-works/">How it works</a></div>
+    <div><h2>Understand</h2><a href="/guides/as-4084/">AS 4084 explained</a><a href="/guides/pallet-racking-compliance/">Racking compliance</a><a href="/guides/inspection-checklist/">Preparation checklist</a><a href="/inspection-records/">Inspection records</a></div>
+    <div><h2>Start a conversation</h2><a href="/request-quote/">{site.cta}</a><a href="/contact/">Contact</a>{site.email && <a href={'mailto:' + site.email}>{site.email}</a>}{site.phone && <a href={'tel:' + site.phone.replace(/[^+\d]/g, '')}>{site.phone}</a>}<p class="footer-status">{site.live ? 'Availability confirmed for each site.' : 'Online enquiries open after launch.'}</p></div>
+  </div>
+  <div class="container footer-bottom">
+    <div><p>© {new Date().getFullYear()} RACKVANT{site.legalName && ' · ' + site.legalName}{site.abn && ' · ABN ' + site.abn}</p><p>Business owner: {site.owner}<br />Software development: {site.developer}</p></div>
+    <div class="policy-links"><a href="/privacy/">Privacy</a><a href="/terms/">Website terms</a><a href="/accessibility/">Accessibility</a></div>
+  </div>
+  <div class="container media-note">Warehouse imagery is illustrative. Inspection labels shown are design samples.</div>
+</footer>

@@ -1,0 +1,293 @@
+{
+  "pages": [
+    {
+      "path": "/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/platform-demo/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/services/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/pallet-racking-inspections/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/warehouse-racking-audits/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/inspection-reports/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/service-areas/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/industries/warehousing-logistics/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/industries/manufacturing/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/industries/wholesale-distribution/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/guides/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/guides/pallet-racking-compliance/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/guides/as-4084/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/guides/pallet-racking-inspections/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/guides/racking-damage/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/guides/inspection-checklist/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/guides/inspection-cost/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/guides/load-signs/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/guides/inspection-vs-certification/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/about/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/how-it-works/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/inspection-records/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/request-quote/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/contact/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/privacy/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/terms/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/accessibility/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/thank-you/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/australia/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/new-zealand/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/multi-site/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    },
+    {
+      "path": "/racking-lifecycle/",
+      "status": 200,
+      "h1": 1,
+      "overflow": false,
+      "brokenImages": 0,
+      "robots": "noindex, nofollow"
+    }
+  ],
+  "responsive": [
+    {
+      "name": "desktop",
+      "width": 1440,
+      "overflow": false
+    },
+    {
+      "name": "tablet",
+      "width": 768,
+      "overflow": false
+    },
+    {
+      "name": "mobile",
+      "width": 390,
+      "overflow": false
+    },
+    {
+      "name": "small-mobile",
+      "width": 360,
+      "overflow": false
+    }
+  ],
+  "flows": [
+    "Mobile menu opens and Escape closes it",
+    "Pre-launch enquiry creates a local brief and states it was not sent",
+    "Brand film metadata loads, autoplay is absent and transcript expands",
+    "Both homepage films play and advance without media errors",
+    "AU/NZ sample filtering, evidence awaiting verification, reviewed closure, sample export and reload reset pass",
+    "Unknown URL returns the designed 404 with HTTP 404",
+    "Unconfigured live enquiry endpoint returns 503, not success"
+  ],
+  "errors": [],
+  "accessibility": []
+}
