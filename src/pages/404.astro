@@ -1,0 +1,5 @@
+---
+import Base from '../layouts/Base.astro';
+const page = { path: '/404/', title: 'Page Not Found | RACKVANT', description: 'Find RACKVANT services, guides and inspection planning information.', noindex: true, kind: 'error' };
+---
+<Base page={page}><section class="container error-page"><span class="eyebrow">404 / a missing connection</span><h1>Let’s get you<br />back on track.</h1><p>The page could not be found. Start with the services or practical guides.</p><div class="hero-actions"><a class="button" href="/">Return home<span aria-hidden="true">↗</span></a><a class="text-link" href="/guides/">Explore the guides <span aria-hidden="true">→</span></a></div></section></Base>

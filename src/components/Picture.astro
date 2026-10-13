@@ -1,0 +1,8 @@
+---
+const { name = 'hero', alt = '', eager = false, class: className = '', width = 1920, height = 1080 } = Astro.props;
+---
+<picture class={className}>
+  <source type="image/avif" srcset={`/images/${name}-640.avif 640w, /images/${name}-1280.avif 1280w, /images/${name}-1920.avif 1920w`} sizes="(max-width: 760px) 100vw, 90vw" />
+  <source type="image/webp" srcset={`/images/${name}-640.webp 640w, /images/${name}-1280.webp 1280w, /images/${name}-1920.webp 1920w`} sizes="(max-width: 760px) 100vw, 90vw" />
+  <img src={`/images/${name}-1280.jpg`} alt={alt} width={width} height={height} loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : 'auto'} decoding="async" />
+</picture>

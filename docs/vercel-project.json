@@ -1,0 +1,12 @@
+{
+  "orgId": "team_KMZACI5rIltoCRhAtGCXlxUf",
+  "projectId": "prj_kZa0Vp0pFWZdkOcxwris5s3OwGA0",
+  "projectName": "rackvant",
+  "teamSlug": "unite-group",
+  "framework": "astro",
+  "nodeVersion": "24.x",
+  "dashboard": "https://vercel.com/unite-group/rackvant",
+  "deployment": null,
+  "sourceConnection": null,
+  "launchEnabled": false
+}

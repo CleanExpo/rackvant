@@ -1,0 +1,30 @@
+---
+import Brand from './Brand.astro';
+import { site } from '../lib/site.js';
+const current = Astro.url.pathname;
+---
+<a class="skip-link" href="#main">Skip to content</a>
+{!site.live && <div class="launch-bar"><span>Client preview · Built for Australia and New Zealand.</span><a href="/about/">Meet the business <span aria-hidden="true">↗</span></a></div>}
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand-link" href="/" aria-label="RACKVANT homepage"><Brand /></a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav"><span>Menu</span><span class="menu-lines" aria-hidden="true"></span></button>
+    <nav id="main-nav" aria-label="Main navigation">
+      <a href="/services/" aria-current={current === '/services/' ? 'page' : undefined}>Services</a>
+      <a href="/service-areas/" aria-current={current === '/service-areas/' ? 'page' : undefined}>AU/NZ coverage</a>
+      <a href="/platform-demo/" aria-current={current === '/platform-demo/' ? 'page' : undefined}>Platform demo</a>
+      <a href="/guides/" aria-current={current.startsWith('/guides/') ? 'page' : undefined}>Guides</a>
+      <a href="/about/" aria-current={current === '/about/' ? 'page' : undefined}>About</a>
+      <a class="button button-small" href="/request-quote/">{site.live ? 'Request a quote' : 'Plan an inspection'}<span aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+</header>
+<script>
+  const button = document.querySelector<HTMLButtonElement>('.menu-toggle');
+  const nav = document.querySelector<HTMLElement>('#main-nav');
+  const close = () => { button?.setAttribute('aria-expanded', 'false'); nav?.classList.remove('is-open'); };
+  button?.addEventListener('click', () => { const open = button.getAttribute('aria-expanded') !== 'true'; button.setAttribute('aria-expanded', String(open)); nav?.classList.toggle('is-open', open); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && button?.getAttribute('aria-expanded') === 'true') { close(); button.focus(); } });
+  nav?.querySelectorAll('a').forEach(a => a.addEventListener('click', close));
+  window.matchMedia('(min-width: 901px)').addEventListener('change', close);
+</script>

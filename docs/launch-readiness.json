@@ -1,0 +1,27 @@
+{
+  "mode": "production",
+  "ready": false,
+  "outstanding": [
+    "PUBLIC_SITE_URL: not configured",
+    "PUBLIC_LEGAL_NAME: not configured",
+    "PUBLIC_ABN: not configured",
+    "PUBLIC_CONTACT_EMAIL: not configured",
+    "PUBLIC_TURNSTILE_SITE_KEY: not configured",
+    "TURNSTILE_SECRET_KEY: not configured",
+    "RESEND_API_KEY: not configured",
+    "LEAD_FROM_EMAIL: not configured",
+    "LEAD_TO_EMAIL: not configured",
+    "PUBLIC_SITE_LIVE: not approved/enabled",
+    "PUBLIC_SERVICE_READY: not approved/enabled",
+    "RACKVANT_LAUNCH_APPROVED: not approved/enabled",
+    "PUBLIC_SITE_URL: valid HTTPS domain required"
+  ],
+  "externalChecks": [
+    "Verified legal entity, ABN and brand/domain rights",
+    "Competent technical lead has reviewed technical copy and service scope",
+    "Operator has reviewed privacy/retention/provider arrangements",
+    "Verified sending domain, recipient inbox and real submission receipt",
+    "Turnstile live hostname configuration",
+    "Vercel deployment, DNS, HTTPS, 404 and search checks on final URL"
+  ]
+}
