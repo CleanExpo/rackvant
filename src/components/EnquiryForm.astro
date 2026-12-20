@@ -30,6 +30,21 @@ import { site, enquiryOpen } from '../lib/site.js';
   const enquiryId = crypto.randomUUID();
   const service = new URL(location.href).searchParams.get('service');
   if (form && service) { const s = form.elements.namedItem('service') as HTMLSelectElement; if ([...s.options].some(o => o.value === service)) s.value = service; }
+  // Marketing attribution: keep UTM tags, referrer and landing page from the first page of this visit (session only).
+  const attribution = (() => {
+    const keys = ['utm_source', 'utm_medium', 'utm_campaign'] as const;
+    const params = new URL(location.href).searchParams;
+    let saved: Record<string, string> = {};
+    try { saved = JSON.parse(sessionStorage.getItem('rv-utm') || '{}'); } catch { saved = {}; }
+    if (keys.some(k => params.get(k)) || !saved.landing) {
+      saved = { landing: location.pathname + location.search, referrer: document.referrer || '' };
+      for (const k of keys) { const v = params.get(k); if (v) saved[k] = v.slice(0, 120); }
+      try { sessionStorage.setItem('rv-utm', JSON.stringify(saved)); } catch { /* storage blocked */ }
+    }
+    const out: Record<string, string> = {};
+    for (const k of [...keys, 'referrer', 'landing']) if (saved[k]) out[k] = String(saved[k]).slice(0, 300);
+    return out;
+  })();
   form?.addEventListener('submit', async event => {
     event.preventDefault();
     if (!form.reportValidity() || !submit || !status) return;
@@ -37,7 +52,7 @@ import { site, enquiryOpen } from '../lib/site.js';
     const values = Object.fromEntries(data.entries());
     if (form.dataset.sandbox === 'true') {
       const inbox = JSON.parse(localStorage.getItem('rackvant-sandbox-inbox') || '[]');
-      inbox.push({ ...values, at: new Date().toISOString() });
+      inbox.push({ ...values, ...attribution, at: new Date().toISOString() });
       localStorage.setItem('rackvant-sandbox-inbox', JSON.stringify(inbox));
       status.textContent = 'Sent to the CRM playground. Opening Leads…';
       setTimeout(() => window.location.assign('/playground/#/leads'), 700);
