@@ -1,6 +1,7 @@
 // People & operations module: team directory, onboarding, licences, timesheets -> Xero Payroll draft, leave,
 // permissions matrix (custom roles), org chart, WHS register, training, dispatch board, pre-start SWMS/JHA and the growth plan.
 // Owns kit.api.people. All sample data; nothing leaves the browser.
+import { localDay } from '../data.js';
 
 const NS = 'ppl';
 const CASUAL_LOADING = 0.25;
@@ -368,7 +369,7 @@ function prevWorkDay(d) { let x = kit.addDays(d, -1); for (let i = 0; i < 7 && d
 
 // ---------- seed ----------
 function seed(S, now) {
-  const d = n => kit.localDay(now + n * 86400000);
+  const d = n => localDay(now + n * 86400000);
   const L = (kind, expires, number = '') => ({ id: `LC-${Math.random().toString(36).slice(2, 7)}`, kind, cat: LICENCE_KINDS.find(k => k[0] === kind)?.[1] || 'other', expires, number });
   const done = (country, type, except = []) => Object.fromEntries([...(ONBOARD[country]), ...(EXTRA_ONBOARD[type] || [])].map(([k]) => [k, !except.includes(k)]));
   const staff = [
