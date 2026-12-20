@@ -14,7 +14,7 @@ export async function runBatch(jobs) {
   const keep = o => (o.kind === 'Invoice draft' ? o.body || '' : (o.body || '').slice(0, 600)); // invoices are scored, so never cut them
   for (const spec of jobs) {
     const trace = [];
-    let leadId = null, jobId = null, repairId = null, secondId = null, damage = null;
+    let leadId = null, jobId = null, repairId = null, secondId = null, damage = null, webId = null;
     const t0 = performance.now();
     const fp = () => { const S = kit.S; const j = jobId && S.jobs.find(x => x.id === jobId); return JSON.stringify([j, S.leads.length, S.customers.length, S.outbox.length, leadId && S.leads.find(l => l.id === leadId)?.stage, repairId && [S.jobs.find(x => x.id === repairId), S.money?.workOrders.filter(w => w.jobId === repairId), S.money?.bills.filter(b => b.jobId === repairId)], secondId && S.jobs.find(x => x.id === secondId), damage && S.leads.find(l => l.id === damage.id)?.stage]); };
     for (const st of spec.steps) {
@@ -43,6 +43,8 @@ export async function runBatch(jobs) {
           if (st.act === 'lead-stage') { el.dataset.id = leadId; el.dataset.stage = st.values.to; }
           if (st.act === 'portal-damage') { el.dataset.id = j.customerId; damage = { leads: new Set(kit.S.leads.map(x => x.id)), customers: kit.S.customers.length, jobs: new Set(kit.S.jobs.map(x => x.id)) }; }
           if (st.on === 'damage') el.dataset.id = damage?.id;
+          if (st.act === 'book-slot') { const s = kit.api.booking.openSlots('inspection', 60)[0]; if (!s) throw new Error('harness: no online slot free'); Object.assign(el.dataset, { date: s.date, start: s.start, staff: s.staffId, service: 'Racking inspection' }); }
+          if (st.act.startsWith('booking-')) el.dataset.id = webId;
           let picks = null;
           if (st.act === 'repair-from-actions') { // tick this job's open actions, as on the Actions page
             picks = document.createElement('div');
@@ -72,6 +74,7 @@ export async function runBatch(jobs) {
             } else form.querySelector('button[value="ok"]').click();
             if (dlg.open) dlg.close();
           }
+          if (st.act === 'book-slot') webId = kit.S.leads[0]?.bookingId || null;
           if (st.act === 'portal-damage') damage.id = kit.S.leads.find(x => !damage.leads.has(x.id))?.id;
           if (st.act === 'convert-lead' && st.on === 'damage') damage.result = { newCustomers: kit.S.customers.length - damage.customers, job: kit.S.jobs.find(x => !damage.jobs.has(x.id) && x.siteId === j.siteId)?.id || null };
           else if (st.act === 'convert-lead') { const l = kit.S.leads.find(x => x.id === leadId); const jj = l?.customerId && kit.S.jobs.find(x => x.customerId === l.customerId); jobId = jj?.id || null; }

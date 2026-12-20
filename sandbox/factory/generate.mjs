@@ -78,6 +78,9 @@ export const TWISTS = {
   'reply-blank':        { since: 8, sev: 3, about: 'Site reply recorded with only spaces' },
   'quote-text':         { since: 8, sev: 2, about: 'Words typed into the price' },
   'damage-report':      { since: 8, sev: 3, about: 'Existing customer reports new damage; the office contacts them and opens a job' },
+  'web-booking':        { since: 9, sev: 2, about: 'A second site is booked online; the office confirms it once' },
+  'web-decline-twice':  { since: 9, sev: 2, about: 'Office declines the same online booking twice' },
+  'web-no-consent':     { since: 9, sev: 3, about: 'Online booking without the privacy consent ticked' },
 };
 
 export function rng(seed) {
@@ -239,6 +242,11 @@ export function generateJob(round, index, weights, seed) {
     on('inspector', 'job-finding', { bay: spare, risk: 'green', description: 'Second visit, nothing new' });
     on('inspector', 'job-submit'); on('office', 'job-approve'); on('office', 'job-invoice'); on('office', 'job-paid');
   }
+  const web = { name: contact, email: lead.email, company, location, consent: true };
+  if (twists.has('web-no-consent')) step('office', 'book-slot', { ...web, consent: false }, 'refuse', 'no privacy consent');
+  if (twists.has('web-booking') || twists.has('web-decline-twice')) step('office', 'book-slot', web, 'ok');
+  if (twists.has('web-booking')) { step('office', 'booking-confirm', {}, 'ok'); step('office', 'booking-confirm', {}, 'refuse', 'already confirmed'); }
+  if (twists.has('web-decline-twice')) { step('office', 'booking-decline', { reason: 'No inspector that day' }, 'ok'); step('office', 'booking-decline', { reason: 'No inspector that day' }, 'refuse', 'already declined'); }
   const damage = twists.has('damage-report');
   if (damage) {
     step('office', 'portal-damage', { what: 'Forklift struck an upright this morning.' }, 'ok');
