@@ -207,9 +207,10 @@ function runRules(name, data) {
 const HIGH_RISK = /forklift|\bLF\b|EWP|\bWP\b|high risk|rigg|scaffold|crane|dogg/i;
 function scans() {
   const S = kit.S, today = kit.today(), out = [];
-  for (const j of S.jobs.filter(x => x.booking?.at?.startsWith(today) && ['booked', 'scheduled'].includes(x.stage))) {
-    const s = kit.site(j.siteId);
-    out.push(['schedule:booking-today', `${j.id}:${today}`, { job: j, ref: j.id, label: `${s?.name || j.siteId} at ${j.booking.at.slice(11, 16)}` }]);
+  for (const j of S.jobs.filter(x => ['booked', 'scheduled'].includes(x.stage))) {
+    const s = kit.site(j.siteId), v = kit.visits(j).find(x => x.date === today);
+    if (!v) continue;
+    out.push(['schedule:booking-today', `${j.id}:${today}`, { job: j, ref: j.id, label: `${s?.name || j.siteId} at ${v.start}` }]);
   }
   const m = S.money;
   if (m) {

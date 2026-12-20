@@ -291,7 +291,7 @@ function install(k) {
     return kit.head(`Bay ${a.id}`, `${esc(s?.name || '')} · ${esc(a.run)}, bay ${a.bay} · ${a.levels} levels · ${esc(a.ratedLoad)}`, btns, fieldOk ? `<a href="#/scan">Scan another</a> /` : '') +
       `<div class="gate ${a.status === 'red' ? 'err' : a.status === 'amber' ? 'warn' : ''}"><b>${kit.riskTag(a.status)} What to do now</b><p>${esc(ADVICE[a.status] || ADVICE.unknown)}</p></div>
       <div class="grid g2"><div class="card"><h3>Open corrective actions</h3><ul class="list">${open.map(x => `<li><span>${kit.riskTag(x.finding.risk)} ${esc(x.finding.description)}<br><span class="small muted">from ${esc(x.job.id)} · ${esc(x.finding.action)}</span></span></li>`).join('') || '<li class="muted">None open.</li>'}</ul>
-      ${live && fieldOk ? `<p class="small">Inspection ${canOpen(`#/job/${live.id}`) ? `<a href="#/job/${live.id}">${live.id}</a>` : esc(live.id)} is booked at this site (${kit.fmtDateTime(live.booking?.at)}).</p>` : ''}</div>
+      ${live && fieldOk ? `<p class="small">Inspection ${canOpen(`#/job/${live.id}`) ? `<a href="#/job/${live.id}">${live.id}</a>` : esc(live.id)} is booked at this site (${kit.fmtVisits(live)}).</p>` : ''}</div>
       <div class="card"><h3>Bay details</h3><dl class="kv"><dt>Manufacturer</dt><dd>${esc(a.manufacturer)}</dd><dt>Beam</dt><dd>${esc(a.beam)}</dd><dt>Rated load sign</dt><dd>${esc(a.ratedLoad)}</dd><dt>Site</dt><dd>${esc(s?.address || '')}</dd></dl></div></div>
       <div class="mt">${chainHtml(a)}</div>`;
   };

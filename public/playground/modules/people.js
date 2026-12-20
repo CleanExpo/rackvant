@@ -115,12 +115,13 @@ function hoursWhy(j) {
   return `${bays} bays × ${HOURS_PER_BAY} h a bay${bays * HOURS_PER_BAY < MIN_JOB_HOURS ? `, minimum ${MIN_JOB_HOURS} h` : ''}`;
 }
 const estHours = j => Number(j?.booking?.hours) || jobHours(j);
-// A site too big for one day is visited over several: booking.at/hours is day 1, booking.moreDays the rest.
+// A site too big for one day is visited over several: kit.visits lists every day; here day 1 also gets estimated hours.
 const VISIT_MAX = 10, VISIT_SPLIT = 8;
 const totalHours = j => Number(j?.booking?.totalHours) || estHours(j);
-const visits = j => !j?.booking?.at ? [] : [{ date: j.booking.at.slice(0, 10), start: j.booking.at.slice(11, 16), hours: estHours(j) }, ...(j.booking.moreDays || [])];
+const visits = j => kit.visits(j).map((v, i) => i ? v : { ...v, hours: estHours(j) });
 const visitOn = (j, date) => visits(j).find(v => v.date === date);
 const lastVisit = j => visits(j).at(-1)?.date;
+const leaveClashes = l => kit.S.jobs.filter(j => j.stage === 'booked' && jobStaffId(j) === l.staffId && visits(j).some(v => v.date >= l.from && v.date <= l.to));
 const daysText = j => visits(j).length > 1 ? `${visits(j).length} days on site: ${visits(j).map(v => `${kit.fmtDate(v.date)} ${v.start} (${v.hours} h)`).join(', ')}` : '';
 const toMin = t => { const [h, m] = String(t || '').split(':').map(Number); return h * 60 + (m || 0); };
 const toTime = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
@@ -328,12 +329,12 @@ function assign(jobId, staffId, date, start = '08:00', hours, opts = {}) {
   if (j.stage === 'quoted') { j.stage = 'booked'; if (j.quote) j.quote.state = 'ACCEPTED'; }
   const when = kit.fmtDateTime(j.booking.at);
   const evTo = `${p.email}; Shared inspections calendar`, evSubject = `Inspection: ${s.name} (${j.id})`, evBody = eventText(j, p, date, start, h, trip) + (span ? `\n${span}` : '');
-  const smsBody = `RACKVANT: reminder, ${firstName(p)} arrives ${kit.fmtDate(date)} at ${start} for your racking inspection at ${s.name}. Reply STOP to opt out.\n(Queued to send ${kit.fmtDate(prevWorkDay(date))} 9:00 am)`;
-  const smsStatus = `Scheduled for ${prevWorkDay(date)} 09:00 (simulated)`;
+  // One day-before reminder for every day on site. Returns the first.
+  const remind = () => visits(j).map(v => kit.send('SMS', 'Day-before reminder (scheduled)', c.contacts[0]?.phone || 'site contact', `Reminder for ${kit.fmtDate(v.date)}`, `RACKVANT: reminder, ${firstName(p)} arrives ${kit.fmtDate(v.date)} at ${v.start} for your racking inspection at ${s.name}. Reply STOP to opt out.\n(Queued to send ${kit.fmtDate(prevWorkDay(v.date))} 9:00 am)`, j.id, `Scheduled for ${prevWorkDay(v.date)} 09:00 (simulated)`))[0];
   if (!prev) {
     j.booking.eventOb = kit.send('Outlook', 'Calendar event', evTo, evSubject, evBody, j.id).id;
     j.booking.noticeOb = kit.send('Outlook', 'Booking confirmation draft', c.contacts[0]?.email || c.name, `Racking inspection confirmed: ${kit.fmtDate(date)}`, `Hi ${c.contacts[0]?.name || ''},\n\nYour racking inspection at ${s.name} is booked for ${when}. ${firstName(p)} from RACKVANT will arrive at ${start} and needs about ${total} hours on site${span ? ` over ${moreDays.length + 1} days.\n${span}` : ''}.\n\nPlease reply in writing to confirm aisles will be clear and forklift traffic paused in the runs being inspected.\n\nKind regards,\nRACKVANT`, j.id, 'Draft (not sent)').id;
-    j.booking.smsOb = kit.send('SMS', 'Day-before reminder (scheduled)', c.contacts[0]?.phone || 'site contact', `Reminder for ${kit.fmtDate(date)}`, smsBody, j.id, smsStatus).id;
+    j.booking.smsOb = remind().id;
     kit.jobAct(j, `Booked for ${when} to ${j.booking.end} (${h} h) with ${p.name}${span ? `; ${span}` : ''}; travel ${fmtMins(trip.mins)} from ${trip.from}`);
     kit.emit('people:assigned', { job: j, staffId, date });
     return j;
@@ -348,7 +349,7 @@ function assign(jobId, staffId, date, start = '08:00', hours, opts = {}) {
   for (const o of kit.S.outbox.filter(x => liveEvent(x, j.id) && x !== ev)) { o.status = 'Cancelled'; o.subject = `CANCELLED: ${o.subject}`; o.cancelledAt = stamp; } // tidy any stray duplicate events
   const cancelled = [];
   for (const o of kit.S.outbox.filter(x => reminderSms(x, j.id) && x.status !== 'Cancelled')) { o.status = 'Cancelled'; o.cancelledAt = stamp; o.body = `${o.body}\n(Cancelled ${kit.fmtDateTime(stamp)}: booking moved to ${when})`; cancelled.push(o.id); }
-  const sms = kit.send('SMS', 'Day-before reminder (scheduled)', c.contacts[0]?.phone || 'site contact', `Reminder for ${kit.fmtDate(date)}`, smsBody, j.id, smsStatus);
+  const sms = remind();
   for (const o of kit.S.outbox.filter(x => customerNotice(x, j.id))) { o.status = 'Superseded (not sent)'; o.supersededAt = stamp; }
   const reason = String(opts.reason || '').trim();
   const notice = kit.send('Outlook', 'Reschedule notice draft', c.contacts[0]?.email || c.name, `Racking inspection moved to ${kit.fmtDate(date)} ${start}`, `Hi ${c.contacts[0]?.name?.split(' ')[0] || ''},\n\nWe need to move your racking inspection at ${s.name}.\n\nWas: ${kit.fmtDateTime(prev.at)}\nNow: ${when} to ${j.booking.end} with ${p.name}${span ? `\n${span}` : ''}${reason ? `\nWhy: ${reason}` : ''}\n\n${moved ? 'Because the day has changed, please reply in writing again to confirm aisles will be clear and forklift traffic paused in the runs being inspected on the new day.' : 'Everything else stays the same.'}\n\nSorry for the change, and thanks for your patience.\nRACKVANT`, j.id, 'Draft (not sent)');
@@ -476,7 +477,7 @@ function vLeave() {
   const mine = me();
   const list = [...P().leave].filter(l => mgr || l.staffId === mine?.id).sort((a, b) => b.from.localeCompare(a.from));
   return kit.head('Leave', 'Request leave here. Once a manager approves it, the dispatch board will not let anyone book that person on those days.', kit.btn('leave-new', '+ Leave request', 'primary')) +
-  `<div class="table-wrap"><table><thead><tr><th>Person</th><th>Type</th><th>From</th><th>To</th><th>Working days</th><th>Note</th><th>Status</th><th></th></tr></thead><tbody>${list.map(l => { const p = person(l.staffId); const n = workDaysBetween(l.from, l.to, p?.country).length; const clash = kit.S.jobs.filter(j => j.booking && jobStaffId(j) === l.staffId && bookingDate(j) >= l.from && bookingDate(j) <= l.to && j.stage === 'booked'); return `<tr><td>${personLink(p)}</td><td>${esc(l.kind)}</td><td>${kit.fmtDate(l.from)}</td><td>${kit.fmtDate(l.to)}</td><td>${n}</td><td class="small">${esc(l.note || '')}${clash.length ? `<br><span class="tag red">clashes with ${clash.map(j => j.id).join(', ')}</span>` : ''}</td><td>${pill(l.status, l.status === 'approved' ? 'green' : l.status === 'pending' ? 'amber' : 'grey')}${l.decidedBy ? `<br><span class="small muted">${esc(l.decidedBy)}</span>` : ''}</td><td class="actions">${l.status === 'pending' && mgr ? kit.btn('leave-approve', 'Approve', 'small primary', `data-id="${l.id}"`) + kit.btn('leave-decline', 'Decline', 'small', `data-id="${l.id}"`) : ''}</td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">No leave requests.</td></tr>'}</tbody></table></div>
+  `<div class="table-wrap"><table><thead><tr><th>Person</th><th>Type</th><th>From</th><th>To</th><th>Working days</th><th>Note</th><th>Status</th><th></th></tr></thead><tbody>${list.map(l => { const p = person(l.staffId); const n = workDaysBetween(l.from, l.to, p?.country).length; const clash = leaveClashes(l); return `<tr><td>${personLink(p)}</td><td>${esc(l.kind)}</td><td>${kit.fmtDate(l.from)}</td><td>${kit.fmtDate(l.to)}</td><td>${n}</td><td class="small">${esc(l.note || '')}${clash.length ? `<br><span class="tag red">clashes with ${clash.map(j => j.id).join(', ')}</span>` : ''}</td><td>${pill(l.status, l.status === 'approved' ? 'green' : l.status === 'pending' ? 'amber' : 'grey')}${l.decidedBy ? `<br><span class="small muted">${esc(l.decidedBy)}</span>` : ''}</td><td class="actions">${l.status === 'pending' && mgr ? kit.btn('leave-approve', 'Approve', 'small primary', `data-id="${l.id}"`) + kit.btn('leave-decline', 'Decline', 'small', `data-id="${l.id}"`) : ''}</td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">No leave requests.</td></tr>'}</tbody></table></div>
   <p class="small muted mt">Australia: 4 weeks annual leave and 10 days personal/carer's leave a year for full-time staff under the National Employment Standards (casuals get a loading instead). New Zealand: 4 weeks annual holidays and 10 days sick leave after 6 months (Holidays Act 2003).</p>`;
 }
 function workDaysBetween(a, b, country) { const out = []; for (let d = a, i = 0; d <= b && i < 400; d = kit.addDays(d, 1), i++) if (isWorkDay(d, country)) out.push(d); return out; }
@@ -565,7 +566,8 @@ function dayPlan(p, date) {
   for (const j of jobs) {
     const vis = visitOn(j, date), from = toMin(vis.start), to = from + Math.round(vis.hours * 60);
     const region = siteRegion(kit.site(j.siteId));
-    const trip = j.booking.travelMins != null && j.booking.travelFrom ? { mins: j.booking.travelMins, from: j.booking.travelFrom, how: travelHow(j.booking.travelMins) } : travelPlan(p, date, from, region, j.id);
+    // the stored trip is day 1's
+    const trip = date === bookingDate(j) && j.booking.travelMins != null && j.booking.travelFrom ? { mins: j.booking.travelMins, from: j.booking.travelFrom, how: travelHow(j.booking.travelMins) } : travelPlan(p, date, from, region, j.id);
     if (trip.mins) blocks.push({ kind: 'travel', from: from - trip.mins, to: from, mins: trip.mins, label: `Travel ${fmtMins(trip.mins)}`, why: `from ${trip.from} (${trip.how})`, job: j });
     blocks.push({ kind: 'job', from, to, job: j, region, early: trip.mins && from - trip.mins < DAY_START ? trip.mins : 0 });
   }
@@ -661,7 +663,7 @@ function techMatchesLic(t, cat) {
 }
 function nextJob(p) {
   const today = kit.today();
-  return kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking?.at && j.stage === 'booked' && lastVisit(j) >= today).sort((a, b) => a.booking.at.localeCompare(b.booking.at))[0];
+  return kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking?.at && j.stage === 'booked' && lastVisit(j) >= today).sort((a, b) => kit.visitAt(a).localeCompare(kit.visitAt(b)))[0];
 }
 function utilisation(from, days) {
   const field = P().staff.filter(p => p.status !== 'inactive' && isFieldPerson(p) && !onboardLeft(p).length);
@@ -686,7 +688,7 @@ function techCard(t) {
   const label = cs.text === 'Idle' ? (q.ok ? 'Available' : 'Not bookable') : cs.text === 'Travel' ? 'En route' : cs.text === 'On site' ? 'On-site' : cs.text;
   const tone = cs.text === 'Idle' ? (q.ok ? 'blue' : 'red') : cs.tone;
   const cert = certLine(p.licences.map(l => ({ name: LIC_SHORT[l.kind] || l.kind, expires: l.expires })));
-  const jobText = cur ? `<b>#${esc(cur.id)} ${esc(kit.site(cur.siteId)?.name || '')}</b>` : nj ? `Next: <b>#${esc(nj.id)} ${esc(kit.site(nj.siteId)?.name || '')}</b> <span class="muted">${esc(kit.fmtDateTime(nj.booking.at))}</span>` : t.group === 'office' ? '<span class="muted">Office based</span>' : v && v.crew[0] !== p.id ? `Assigned with ${esc(v.name)}` : '<span class="muted">No booked work</span>';
+  const jobText = cur ? `<b>#${esc(cur.id)} ${esc(kit.site(cur.siteId)?.name || '')}</b>` : nj ? `Next: <b>#${esc(nj.id)} ${esc(kit.site(nj.siteId)?.name || '')}</b> <span class="muted">${esc(kit.fmtDateTime(kit.visitAt(nj)))}</span>` : t.group === 'office' ? '<span class="muted">Office based</span>' : v && v.crew[0] !== p.id ? `Assigned with ${esc(v.name)}` : '<span class="muted">No booked work</span>';
   return `<article class="ds-tech" data-tech="${esc(p.id)}" data-group="${t.group}" data-status="${esc(label)}" title="${esc(q.ok ? cs.why || '' : q.why)}" data-search="${esc(`${p.name} ${p.role} ${p.base} ${v ? vanText(v) : ''} ${p.licences.map(l => l.kind).join(' ')}`.toLowerCase())}"><div class="ds-tech-top">${ui.avatar(p.name, cs.dot, 48)}<div><h3>${esc(p.name)}</h3><p>${esc(p.role)}</p></div>${ui.status(label, tone)}</div>
   ${v ? ui.chip(vanText(v), 'van') : ui.chip(t.group === 'office' ? `Office · ${p.base}` : `No van · ${p.base}`)}<p class="ds-tech-job">Current job: ${jobText}</p><div>${p.licences.map(l => { const d = l.expires ? kit.daysUntil(l.expires) : 999; return ui.chip(LIC_SHORT[l.kind] || l.kind, d < 0 ? 'bad' : ''); }).join('') || '<span class="small muted">No licences on file</span>'}</div>
   <p class="ds-cert" data-cert="${cert.tone}">Certification expiry: <b class="${cert.tone}">${esc(cert.text)}</b></p><a class="ds-tech-link" href="#/person/${esc(p.id)}">View profile & schedule ${ui.icon('chevron', 14)}</a></article>`;
@@ -720,8 +722,9 @@ function vToday(id) {
   const p = (id && isManager() ? person(id) : null) || me();
   const day = kit.today();
   if (!p) return kit.head('Today', 'This role is not linked to a team member. Managers can open #/today/P-03 to see someone\'s day.');
+  const nextAfter = j => { const v = visits(j).find(x => x.date > day); return `${v.date}T${v.start}`; };
   const jobs = kit.S.jobs.filter(j => jobStaffId(j) === p.id && visitOn(j, day)).sort((a, b) => visitOn(a, day).start.localeCompare(visitOn(b, day).start));
-  const next = kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking?.at && bookingDate(j) > day && j.stage === 'booked').sort((a, b) => a.booking.at.localeCompare(b.booking.at)).slice(0, 3);
+  const next = kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.stage === 'booked' && lastVisit(j) > day).sort((a, b) => nextAfter(a).localeCompare(nextAfter(b))).slice(0, 3);
   const blocked = dayBlock(p, day);
   const card = j => {
     const s = kit.site(j.siteId), c = kit.customer(j.customerId);
@@ -754,7 +757,7 @@ function vToday(id) {
   return `<div class="today">` + kit.head(`Today · ${firstName(p)}`, `${new Date(day + 'T12:00').toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })} · ${jobs.length} site visit${jobs.length === 1 ? '' : 's'}`, kit.btn('whs-new', 'Report a hazard') + kit.btn('ts-new', '+ Timesheet')) +
     (blocked && !jobs.length ? `<div class="gate">${esc(blocked)}</div>` : '') +
     (jobs.map(card).join('') || '<div class="empty">Nothing booked for you today.</div>') +
-    (next.length ? `<div class="card mt"><h3>Coming up</h3><ul class="list">${next.map(j => `<li><span><a href="#/job/${j.id}">${esc(j.id)}</a> · ${esc(kit.site(j.siteId)?.name)}<br><span class="small muted">${kit.fmtDateTime(j.booking.at)}</span></span></li>`).join('')}</ul></div>` : '') + `</div>`;
+    (next.length ? `<div class="card mt"><h3>Coming up</h3><ul class="list">${next.map(j => `<li><span><a href="#/job/${j.id}">${esc(j.id)}</a> · ${esc(kit.site(j.siteId)?.name)}<br><span class="small muted">${kit.fmtVisits(j, kit.addDays(day, 1))}</span></span></li>`).join('')}</ul></div>` : '') + `</div>`;
 }
 
 // ---------- CMP-01: payroll rules settings page ----------
@@ -774,9 +777,9 @@ function vMe() {
   const p = me();
   if (!p) return kit.head('My time, leave and tickets', 'This role is not linked to a team member.');
   const ts = P().timesheets.filter(t => t.staffId === p.id).sort((a, b) => b.date.localeCompare(a.date));
-  const mine = kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking && lastVisit(j) >= kit.today()).sort((a, b) => a.booking.at.localeCompare(b.booking.at));
+  const mine = kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking && lastVisit(j) >= kit.today()).sort((a, b) => kit.visitAt(a).localeCompare(kit.visitAt(b)));
   return kit.head(`Hi ${firstName(p)}`, 'Your bookings, timesheets, leave and tickets.', kit.btn('ts-new', '+ Timesheet', 'primary') + kit.btn('leave-new', '+ Leave request') + kit.btn('whs-new', 'Report a hazard')) +
-  `<div class="grid g2"><div class="card"><h3>Your upcoming site visits</h3><ul class="list">${mine.map(j => `<li><span><a href="#/job/${j.id}">${esc(j.id)}</a> · ${esc(kit.site(j.siteId)?.name)}<br><span class="small muted">${kit.fmtDateTime(j.booking.at)}</span></span>${j.prestart ? pill('pre-start signed', 'green') : pill('pre-start to sign', 'amber')}</li>`).join('') || '<li class="muted">Nothing booked.</li>'}</ul></div>
+  `<div class="grid g2"><div class="card"><h3>Your upcoming site visits</h3><ul class="list">${mine.map(j => `<li><span><a href="#/job/${j.id}">${esc(j.id)}</a> · ${esc(kit.site(j.siteId)?.name)}<br><span class="small muted">${kit.fmtVisits(j, kit.today())}</span></span>${j.prestart ? pill('pre-start signed', 'green') : pill('pre-start to sign', 'amber')}</li>`).join('') || '<li class="muted">Nothing booked.</li>'}</ul></div>
   <div class="card"><h3>Your tickets</h3><ul class="list">${p.licences.map(l => { const s = licStatus(l); return `<li><span>${esc(l.kind)}</span>${pill(s.text, s.cls)}</li>`; }).join('')}</ul></div></div>
   <div class="card mt"><h3>Your timesheets</h3>${tsTable(ts, false)}</div>
   <div class="card mt"><h3>Your leave</h3><ul class="list">${P().leave.filter(l => l.staffId === p.id).map(l => `<li><span>${esc(l.kind)} · ${kit.fmtDate(l.from)} to ${kit.fmtDate(l.to)}</span>${pill(l.status, l.status === 'approved' ? 'green' : 'amber')}</li>`).join('') || '<li class="muted">None.</li>'}</ul></div>`;
@@ -1212,7 +1215,7 @@ function install(k) {
   A['leave-approve'] = el => kit.wrap(() => {
     mustManage(); const l = P().leave.find(x => x.id === el.dataset.id); kit.rule(l?.status === 'pending', 'Already decided.');
     const p = person(l.staffId);
-    const clash = kit.S.jobs.filter(j => j.stage === 'booked' && j.booking && jobStaffId(j) === l.staffId && visits(j).some(v => v.date >= l.from && v.date <= l.to));
+    const clash = leaveClashes(l);
     l.status = 'approved'; l.decidedBy = kit.who().label; l.decidedAt = new Date().toISOString();
     kit.send('Outlook', 'Calendar event', `${p.email}; Shared team calendar`, `${p.name}: ${l.kind}`, `${kit.fmtDate(l.from)} to ${kit.fmtDate(l.to)} (out of office)`, null, 'Simulated');
     kit.log(`Leave approved for ${p.name} (${kit.fmtDate(l.from)} to ${kit.fmtDate(l.to)})`);
