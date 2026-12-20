@@ -302,6 +302,7 @@ function assign(jobId, staffId, date, start = '08:00', hours, opts = {}) {
   const j = kit.job(jobId);
   kit.rule(j && j.type === 'inspection', 'Pick an inspection job.');
   kit.rule(['quoted', 'booked'].includes(j.stage), j.stage === 'enquiry' ? `${j.id} needs a quote before it can be booked. Draft the quote on the job first.` : `${j.id} is already ${j.stage}; it cannot be rebooked.`);
+  kit.rule(j.stage !== 'quoted' || j.quote?.state !== 'DECLINED', `The customer declined the quote for ${j.id}. They need to accept it before it can be booked.`);
   const p = person(staffId); kit.rule(p, 'Pick a team member.');
   const q = qualified(staffId, 'inspection'); kit.rule(q.ok, q.why);
   kit.rule(/^\d{2}:\d{2}$/.test(start || ''), 'Enter a start time like 08:00.');

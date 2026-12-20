@@ -463,7 +463,7 @@ function viewQuotes() {
   `<div class="portal"><div class="portal-top"><b>RACKVANT · ${esc(c?.name)}</b><span class="small">${esc(c?.contacts[0]?.name)}</span></div><div class="portal-body">${qs.map(j => { const sub = kit.jobTotal(j), gst = Math.round(sub * rate); const accepted = j.quote.state === 'ACCEPTED'; return `<div class="card" data-quote="${j.id}" style="margin-bottom:12px"><div class="between"><div><h3>Quote ${esc(j.quote.id)} · ${esc(kit.site(j.siteId)?.name)}</h3><span class="small muted">Job ${j.id} · ${esc(kit.site(j.siteId)?.address)}</span></div>${accepted ? kit.tag(j.readyToBook ? 'accepted · ready to book' : 'accepted', 'green') : j.quote.state === 'DECLINED' ? kit.tag('declined', 'red') : kit.tag('awaiting your approval', 'amber')}</div>
     <ul class="list">${j.quote.lines.map(l => `<li><span>${esc(l.text)}</span><b>${cents(l.cents)}</b></li>`).join('')}<li><span>Subtotal ex GST</span><b>${cents(sub)}</b></li><li><span>GST ${Math.round(rate * 100)}%</span><b>${cents(gst)}</b></li><li><span><b>Total inc GST</b></span><b>${cents(sub + gst)}</b></li></ul>
     <p class="small muted">A visual inspection record against AS 4084.2. It is not an engineering certification. Valid 30 days.</p>
-    ${accepted ? `<p class="small">Accepted by ${esc(j.quote.acceptedBy)} on ${kit.fmtDateTime(j.quote.acceptedAt)}${j.quote.po ? ` · PO ${esc(j.quote.po)}` : ''}.</p>` : j.quote.state === 'DECLINED' ? `<p class="small">Declined: ${esc(j.quote.declineReason)}</p>` : `<div class="actions">${kit.btn('quote-accept', 'Accept quote', 'primary', `data-id="${j.id}"`)}${kit.btn('quote-decline', 'Decline', '', `data-id="${j.id}"`)}</div>`}</div>`; }).join('') || '<div class="empty">No quotes waiting.</div>'}</div></div>`;
+    ${accepted ? `<p class="small">Accepted by ${esc(j.quote.acceptedBy)} on ${kit.fmtDateTime(j.quote.acceptedAt)}${j.quote.po ? ` · PO ${esc(j.quote.po)}` : ''}.</p>` : j.quote.state === 'DECLINED' ? `<p class="small">Declined: ${esc(j.quote.declineReason)}</p><div class="actions">${kit.btn('quote-accept', 'Accept after all', '', `data-id="${j.id}"`)}</div>` : `<div class="actions">${kit.btn('quote-accept', 'Accept quote', 'primary', `data-id="${j.id}"`)}${kit.btn('quote-decline', 'Decline', '', `data-id="${j.id}"`)}</div>`}</div>`; }).join('') || '<div class="empty">No quotes waiting.</div>'}</div></div>`;
 }
 
 // ---------- module ----------
@@ -658,6 +658,7 @@ export default {
     };
     A['quote-decline'] = el => kit.modal('Decline quote', kit.field('reason', 'Can you tell us why? (optional)', { required: false }), 'Decline', v => {
       const j = kit.job(el.dataset.id); if (kit.role === 'customer') kit.rule(j.customerId === kit.ROLES.customer.customerId, 'Not your quote.');
+      kit.rule(j.stage === 'quoted' && j.quote, `${j.id} is already ${j.stage}, so its quote can no longer be declined. Call the customer to change or cancel it.`);
       j.quote.state = 'DECLINED'; j.quote.declineReason = v.reason || 'No reason given';
       kit.jobAct(j, `Quote ${j.quote.id} declined online: ${j.quote.declineReason}`);
       kit.send('Slack', 'Channel post', '#sales', `Quote declined: ${kit.customer(j.customerId).name}`, j.quote.declineReason, j.id);

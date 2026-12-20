@@ -597,7 +597,7 @@ function jobProgress(j) {
   const steps = [!!j.acknowledgement, j.findings.length > 0, j.findings.length > 0 && j.findings.every(f => f.photo), j.findings.every(f => f.risk !== 'red' || f.notice)];
   return Math.round(steps.filter(Boolean).length / steps.length * 100);
 }
-const jobNext = j => j.type === 'repair'
+const jobNext = j => quoteDeclined(j) ? 'Quote declined' : j.type === 'repair'
   ? ({ draft: 'Quote not sent yet', quoted: 'Awaiting customer approval', 'customer approved': 'Assign a subcontractor', scheduled: `Booked ${fmtDate(bookedDay(j))}`, completed: 'Ready to invoice', invoiced: j.invoice?.state === 'PAID' ? 'Paid in Xero' : 'Invoice in Xero' })[j.stage] || ''
   : ({ enquiry: 'Needs a quote', quoted: 'Awaiting booking', booked: j.acknowledgement ? `${j.findings.length} finding${j.findings.length === 1 ? '' : 's'} captured` : 'Site reply needed', review: 'Awaiting approval', approved: 'Ready to invoice', invoiced: j.invoice?.state === 'PAID' ? 'Paid in Xero' : 'Invoice in Xero' })[j.stage] || '';
 function jobCard(j) {
@@ -645,7 +645,7 @@ V.job = id => {
   const actionsHtml = [];
   const staff = role === 'owner' || role === 'office';
   if (j.stage === 'enquiry' && staff) actionsHtml.push(btn('job-quote', 'Draft quote (Xero)', 'primary', `data-id="${j.id}"`));
-  if (j.stage === 'quoted' && staff) actionsHtml.push(btn('job-book', 'Book inspection (Outlook)', 'primary', `data-id="${j.id}"`));
+  if (j.stage === 'quoted' && staff) actionsHtml.push(quoteDeclined(j) ? btn('job-quote', 'Draft a revised quote (Xero)', 'primary', `data-id="${j.id}"`) : btn('job-book', 'Book inspection (Outlook)', 'primary', `data-id="${j.id}"`));
   if (j.stage === 'booked' && !j.acknowledgement) actionsHtml.push(btn('job-ack', 'Record site reply', 'primary', `data-id="${j.id}"`));
   if (j.stage === 'booked' && j.acknowledgement) actionsHtml.push(btn('job-finding', '+ Finding', 'primary', `data-id="${j.id}"`), btn('job-submit', 'Submit for review', '', `data-id="${j.id}"`));
   if (j.stage === 'review') actionsHtml.push(btn('job-approve', 'Approve report', 'primary', `data-id="${j.id}" ${staff ? '' : 'disabled title="Only the owner or office can approve"'}`), btn('job-return', 'Return to inspector', '', `data-id="${j.id}"`));
@@ -667,7 +667,9 @@ V.job = id => {
   <div class="card ai"><h3>Assistant <small>local guidance · AI drafts only, never approves</small></h3><pre>${esc(assistantFor(j))}</pre></div></div>`;
 };
 
+const quoteDeclined = j => j.type === 'inspection' && j.stage === 'quoted' && j.quote?.state === 'DECLINED';
 function nextStep(j) {
+  if (quoteDeclined(j)) return { level: 'warn', text: `The customer declined quote ${j.quote.id}${j.quote.declineReason ? ` (${j.quote.declineReason})` : ''}. Draft a revised quote, or they can still accept this one online.` };
   switch (j.stage) {
     case 'enquiry': return { level: '', text: 'Draft a quote. It goes to Xero as a draft, never sent automatically.' };
     case 'quoted': return { level: '', text: 'Book the inspection. A calendar event and a confirmation email draft are created in Outlook.' };
@@ -923,8 +925,9 @@ const fieldOnly = () => rule(isStaff() || can('field'), 'Only RACKVANT field sta
 A['job-quote'] = el => {
   const j = job(el.dataset.id); const bays = S.assets.filter(a => a.siteId === j.siteId).length;
   modal('Draft quote (Xero)', field('scope', 'Scope', { value: `Visual racking inspection, ${bays} bays, AS 4084.2 classification` }) + `<div class="row">${field('amount', 'Inspection fee ex GST', { type: 'number', value: Math.max(450, bays * 30), attrs: 'min="1"' })}${field('travel', 'Travel and report ex GST', { type: 'number', value: 240, attrs: 'min="0"' })}</div>`, 'Save draft quote', v => {
-    staffOnly(); rule(j.stage === 'enquiry', 'A quote is already recorded.');
+    staffOnly(); rule(j.stage === 'enquiry' || quoteDeclined(j), 'A quote is already recorded.');
     rule(Number(v.amount) > 0, 'Enter a valid quote amount.');
+    if (j.quote) (j.quoteHistory ??= []).push(j.quote); // a declined quote stays on record
     j.quote = { id: next('quote', 'XQ-0'), lines: [{ text: v.scope, cents: Math.round(Number(v.amount) * 100) }, ...(Number(v.travel) ? [{ text: 'Travel and report', cents: Math.round(Number(v.travel) * 100) }] : [])], state: 'DRAFT' };
     j.stage = 'quoted';
     send('Xero', 'Quote draft', customer(j.customerId).name, `Quote ${j.quote.id}`, j.quote.lines.map(l => `${l.text}: ${money(l.cents)}`).join('\n') + `\nTotal ex GST: ${money(jobTotal(j))}`, j.id, 'Draft (not sent)');
