@@ -159,7 +159,7 @@ const NAV_VIEW_WS = {
   sales: ['leads', 'pipeline', 'bookings', 'nurture', 'funnel', 'templates', 'book'],
   service: ['customers', 'cases', 'inbox', 'agreements', 'feedback', 'docs', 'portal'],
   jobs: ['jobs', 'dispatch', 'calsync', 'assets', 'actions', 'reminders'],
-  people: ['team', 'timesheets', 'leave', 'licences', 'training', 'whs', 'orgchart', 'subcontractors', 'sub-onboarding', 'sub-work', 'sub-scorecard', 'subportal', 'growthplan'],
+  people: ['technicians', 'team', 'timesheets', 'leave', 'licences', 'training', 'whs', 'orgchart', 'subcontractors', 'sub-onboarding', 'sub-work', 'sub-scorecard', 'subportal', 'growthplan'],
   money: ['quotebook', 'ar', 'jobcost', 'pricebook', 'cashflow', 'profit', 'xero'],
   supply: ['suppliers', 'pos', 'bills', 'stock'],
   admin: ['permissions', 'automations', 'integrations', 'outbox', 'audit', 'import', 'privacy', 'sandbox'],
@@ -214,10 +214,27 @@ function renderNav(current) {
   const curWs = groups.find(g => g[1].some(i => i[0] === current))?.[2];
   $('#nav').innerHTML = groups.map(([label, items, key]) => {
     const open = (st[key] ?? (!navCompact() || key === 'today')) || (key === curWs && navCollapsedHere !== `${key}:${current}`);
-    return `<div class="ws${open ? ' open' : ''}" data-ws="${esc(key)}"><button type="button" class="ws-h" data-ws-toggle="${esc(key)}" aria-expanded="${open}" aria-controls="ws-${esc(key)}"><span class="ws-label">${esc(label)}</span><span class="ws-badge"></span><span class="ws-chev" aria-hidden="true"></span></button>` +
-      `<div class="ws-items" id="ws-${esc(key)}"${open ? '' : ' hidden'}>${items.map(([k, l]) => `<a href="#/${k}" ${k === current ? 'aria-current="page"' : ''}>${esc(l)}${c[k] ? `<span class="count">${c[k]}</span>` : ''}</a>`).join('')}</div></div>`;
+    return `<div class="ws${open ? ' open' : ''}" data-ws="${esc(key)}"><button type="button" class="ws-h" data-ws-toggle="${esc(key)}" aria-expanded="${open}" aria-controls="ws-${esc(key)}">${ui.icon(ui.wsIcon(key), 18)}<span class="ws-label">${esc(label)}</span><span class="ws-badge"></span><span class="ws-chev" aria-hidden="true"></span></button>` +
+      `<div class="ws-items" id="ws-${esc(key)}"${open ? '' : ' hidden'}>${items.map(([k, l]) => `<a href="#/${k}" ${k === current ? 'aria-current="page"' : ''}>${ui.icon(ui.viewIcon(k, key), 16)}<span class="nav-l">${esc(l)}</span>${c[k] ? `<span class="count">${c[k]}</span>` : ''}</a>`).join('')}</div></div>`;
   }).join('');
-  queueMicrotask(bubbleNavCounts); // after modules decorate links on 'render' (e.g. the notifications bell)
+  queueMicrotask(bubbleNavCounts);
+  queueMicrotask(renderTopbar); // after modules decorate links on 'render' (e.g. the notifications bell)
+}
+// ---------- top bar (DS-01) ----------
+// Round buttons in the template style. The bell shows the current role's unread notifications, worked out
+// the same way as the platform inbox (own role, only records that role may open).
+function unreadFor(r) {
+  const notes = S?.plt?.notes || [];
+  return notes.filter(n => n.role === r && !n.read && (!n.ref || kit.api.trust?.canSee?.(null, n.ref, r) !== false)).length;
+}
+function renderTopbar() {
+  const box = $('#tb-links'); if (!box || !S) return;
+  const { name } = route();
+  const b = (href, ic, label, id, badge = '', on = false) => `<a class="tb-btn${on ? ' on' : ''}" id="${id}" href="${href}" title="${esc(label)}" aria-label="${esc(label)}${badge ? ` (${badge} unread)` : ''}">${ui.icon(ic, 18)}${badge ? `<span class="tb-badge">${badge}</span>` : ''}</a>`;
+  const n = allowed('notifications') && V.notifications ? unreadFor(role) : 0;
+  box.innerHTML = (allowed('notifications') && V.notifications ? b('#/notifications', 'bell', 'Notifications', 'tb-bell', n || '', name === 'notifications') : '') +
+    (isStaff() && allowed('inbox') && V.inbox ? b('#/inbox', 'chat', 'Messages (shared inbox)', 'tb-msgs', '', name === 'inbox') : '') +
+    b(role === 'owner' && V.integrations ? '#/integrations' : '#/sandbox', 'settings', role === 'owner' ? 'Settings and connections' : 'Sandbox settings', 'tb-settings', '', ['integrations', 'sandbox'].includes(name));
 }
 // Sum every badge inside a workspace onto its header, so a collapsed group still shows work waiting.
 function bubbleNavCounts() {
@@ -309,7 +326,12 @@ function navInit() {
   $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-ws-toggle]'); if (b) toggleWorkspace(b.dataset.wsToggle); });
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const k = $('#cmdk-open kbd'); if (k) k.textContent = mac ? '⌘K' : 'Ctrl K';
+  // The platform module adds its search box to the sidebar; the template puts search in the top bar.
+  const sf = $('#plt-side-search'), tb = $('#tb-search');
+  if (sf && tb) { tb.appendChild(sf); const inp = sf.querySelector('input'); if (inp) inp.placeholder = 'Search jobs, customers, bays…  ( / )'; if (!sf.querySelector('.ico')) sf.insertAdjacentHTML('afterbegin', ui.icon('search', 16)); }
   $('#cmdk-open')?.addEventListener('click', openPalette);
+  // KPI cards with a link (ui.kpi href) open their page when clicked.
+  document.addEventListener('click', e => { const k = e.target.closest('.ds-kpi[data-href]'); if (k && !e.target.closest('a,button')) location.hash = k.dataset.href; });
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { if ($('#modal').open) return; e.preventDefault(); if ($('#cmdk').open) closePalette(); else openPalette(); }
   });
@@ -336,34 +358,147 @@ function navInit() {
 // ---------- views ----------
 const V = {};
 
+// ---------- dashboard (DS-02, DS-03): template layout, every figure computed from S ----------
+const FIELD_ROLE = /inspector|installer|apprentice|technician|crew|field|rigger|fitter/i;
+const fieldStaff = () => (kit.api.people?.staff?.() || S.ppl?.staff || []).filter(p => p.status !== 'left' && p.status !== 'inactive' && FIELD_ROLE.test(p.role || ''));
+const bookedDay = j => (j.booking?.at || '').slice(0, 10);
+const jobLead = j => {
+  if (j.type === 'repair') return j.subcontractorId ? (sub(j.subcontractorId)?.name || j.subcontractorId) : 'Not assigned';
+  const p = j.inspectorId && (kit.api.people?.staff?.() || S.ppl?.staff || []).find(x => x.id === j.inspectorId);
+  return p?.name || String(j.inspector || 'Not assigned').replace(/\s*\(.*\)$/, '');
+};
+const jobValue = j => j.type === 'repair' ? sum(j.lines || [], l => l.cents) : jobTotal(j);
+// One status pill per job, shared by the dashboard and the jobs board. Red = needs attention now.
+function jobStatus(j) {
+  if ((j.holdUps || []).some(h => !h.resolvedAt)) return ['Delayed', 'red'];
+  const d = bookedDay(j), t = today();
+  if (['booked', 'scheduled'].includes(j.stage) && d) { if (d < t) return ['Overdue visit', 'red']; if (d === t) return ['On site today', 'green']; return ['Scheduled', 'blue']; }
+  return ({ enquiry: ['Enquiry', 'grey'], quoted: [j.type === 'repair' ? 'Quote sent' : 'Quoted', 'blue'], booked: ['Booked', 'blue'], review: ['In review', 'amber'], approved: ['Approved', 'green'], invoiced: [j.invoice?.state === 'PAID' ? 'Paid' : 'Invoiced', 'green'], draft: ['Repair draft', 'grey'], 'customer approved': ['Customer approved', 'blue'], scheduled: ['Scheduled', 'blue'], completed: ['Completed', 'green'] })[j.stage] || [j.stage, 'grey'];
+}
+const isDone = j => ['invoiced'].includes(j.stage) || (j.type === 'inspection' && j.stage === 'approved');
+const isActive = j => !isDone(j) && !['enquiry', 'draft'].includes(j.stage) && !(j.type === 'repair' && j.stage === 'completed');
+const etaText = at => { if (!at) return '—'; const d = new Date(at); const time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }); return at.slice(0, 10) === today() ? `Today ${time}` : `${d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' })}, ${time}`; };
+// Regions for the schematic AU/NZ panel. Sites carry a state or NZ region; staff carry a home base.
+const NZ_NORTH = /auckland|waikato|hamilton|wellington|bay of plenty|tauranga|northland|taranaki|manawat|hawke|gisborne|palmerston|napier/i;
+const NZ_SOUTH = /canterbury|christchurch|otago|dunedin|queenstown|southland|invercargill|nelson|tasman|marlborough|west coast/i;
+function regionKey(text, country) {
+  const t = String(text || '');
+  const st = t.match(/\b(NSW|VIC|QLD|WA|SA|TAS|NT|ACT)\b/);
+  if (st) return st[1];
+  if (NZ_SOUTH.test(t)) return 'NZS';
+  if (NZ_NORTH.test(t) || country === 'NZ') return 'NZN';
+  return '';
+}
+const REGIONS = [
+  ['WA', 'Western Australia', '1 / 1 / 4 / 3'], ['NT', 'Northern Territory', '1 / 3 / 2 / 4'], ['SA', 'South Australia', '2 / 3 / 4 / 4'],
+  ['QLD', 'Queensland', '1 / 4 / 3 / 6'], ['NSW', 'New South Wales', '3 / 4 / 4 / 6'], ['ACT', 'ACT', '4 / 6 / 5 / 7'], ['VIC', 'Victoria', '4 / 4 / 5 / 6'], ['TAS', 'Tasmania', '5 / 5 / 6 / 6'],
+  ['NZN', 'NZ North Island', '2 / 8 / 4 / 10'], ['NZS', 'NZ South Island', '4 / 7 / 6 / 9'],
+];
+function regionStats() {
+  const out = Object.fromEntries(REGIONS.map(([k, label, area]) => [k, { k, label, area, sites: [], jobs: [], crew: [], today: 0 }]));
+  for (const s of S.sites) { const k = regionKey(`${s.region} ${s.address}`, s.country); if (out[k]) out[k].sites.push(s); }
+  for (const j of S.jobs) { if (isDone(j)) continue; const s = site(j.siteId); const k = s && regionKey(`${s.region} ${s.address}`, s.country); if (out[k]) { out[k].jobs.push(j); if (bookedDay(j) === today()) out[k].today++; } }
+  for (const p of fieldStaff()) { const raw = (S.ppl?.staff || []).find(x => x.id === p.id) || {}; const k = regionKey(p.base ?? raw.base ?? raw.region, p.country ?? raw.country); if (out[k]) out[k].crew.push(p); }
+  return Object.values(out);
+}
+// Alerts & delays: every item has a type tag, a plain-English line and a link that opens the page that fixes it.
+function dashAlerts() {
+  const out = [];
+  const add = (type, tone, title, detail, href, action, icon = 'chevron') => out.push({ type, tone, title, detail, href, action, icon });
+  for (const j of S.jobs.filter(x => x.type === 'inspection' && x.stage === 'review')) for (const f of j.findings.filter(x => x.risk === 'red'))
+    add('Red finding', 'red', `Red damage at ${f.assetId} waiting for report approval`, `${site(j.siteId)?.name}: ${f.description}. Approve the report to raise the repair.`, `#/job/${j.id}`, 'Review report', 'eye');
+  for (const a of actions().filter(x => x.finding.risk === 'red' && x.finding.action !== 'repaired'))
+    add('Red finding', 'red', `Red damage at ${a.asset?.id || a.finding.assetId} not yet repaired`, `${a.site?.name}: ${a.finding.description}. Keep the bay offloaded until repaired.`, a.finding.action === 'open' ? '#/actions' : `#/asset/${a.finding.assetId}`, a.finding.action === 'open' ? 'Quote the repair' : 'Open bay history', 'wrench');
+  for (const j of S.jobs) {
+    for (const hu of (j.holdUps || []).filter(x => !x.resolvedAt)) add('Delayed', 'red', `${j.id} is held up`, `${site(j.siteId)?.name}: ${hu.note}`, `#/job/${j.id}`, 'Open job', 'clock');
+    if (['booked', 'scheduled'].includes(j.stage) && bookedDay(j) && bookedDay(j) < today()) add('Overdue visit', 'red', `${j.id} visit date has passed`, `${site(j.siteId)?.name} was booked for ${fmtDate(bookedDay(j))} and is still open.`, `#/job/${j.id}`, 'Reschedule or close', 'calendar');
+  }
+  for (const p of (kit.api.people?.staff?.() || S.ppl?.staff || []).filter(x => x.status !== 'left')) for (const l of p.licences || []) {
+    if (!l.expires) continue; const d = daysUntil(l.expires); if (d > 30) continue;
+    add('Licence expiry', d < 0 ? 'red' : 'amber', `${p.name}: ${l.kind} ${d < 0 ? `expired ${-d} d ago` : d === 0 ? 'expires today' : `expires in ${d} d`}`, d < 0 ? 'They cannot be booked for work that needs it until it is renewed.' : 'Book the renewal before it lapses.', V.licences ? '#/licences' : V.team ? '#/team' : '#/dashboard', 'Update licence', 'id');
+  }
+  for (const s of S.subcontractors.filter(x => daysUntil(x.insuranceExpiry) < 30)) { const d = daysUntil(s.insuranceExpiry); add('Insurance', d < 0 ? 'red' : 'amber', `${s.name}: insurance ${d < 0 ? `expired ${-d} d ago` : `expires in ${d} d`}`, 'A subcontractor without current insurance cannot be assigned.', '#/subcontractors', 'Check certificate', 'shield'); }
+  const M = S.money;
+  if (M) {
+    for (const i of (M.invoices || []).filter(x => x.state !== 'PAID' && x.due && daysUntil(x.due) < 0)) add('Overdue invoice', 'red', `${i.id} is ${-daysUntil(i.due)} days overdue`, `${customer(i.customerId)?.name || ''} · ${money(i.cents)} ex GST · due ${fmtDate(i.due)}`, V.ar ? '#/ar' : '#/outbox', 'Chase in Receivables', 'receipt');
+    const qty = (sku, loc) => Number(M.stock?.[sku]?.[loc] ?? 0);
+    for (const p of M.parts || []) for (const l of M.locations || []) { const point = M.reorder?.[p.sku]?.[l.id] ?? 0; const q = qty(p.sku, l.id); if (point > 0 && q <= point) add('Low stock', q === 0 ? 'red' : 'amber', `${p.name} low at ${l.name || l.id}`, `${q} left, reorder point ${point}.`, V.stock ? '#/stock' : '#/dashboard', 'Reorder stock', 'box'); }
+  }
+  for (const c of (S.plt?.cases || []).filter(x => x.breachedAt && !['resolved', 'closed'].includes(x.status))) add('SLA breach', 'red', `${c.id} is past its response time`, `${customer(c.customerId)?.name || ''}: ${c.subject}`, `#/case/${c.id}`, 'Open case', 'chat');
+  for (const s of S.sites.filter(x => daysUntil(x.nextDue) < 0)) add('Re-inspection', 'amber', `${s.name} re-inspection is ${-daysUntil(s.nextDue)} d overdue`, `${customer(s.customerId)?.name || ''}. Book it before the site's insurer or WHS team asks.`, `#/site/${s.id}`, 'Open site', 'calendar');
+  const rank = { red: 0, amber: 1, blue: 2, grey: 3 };
+  return out.sort((a, b) => rank[a.tone] - rank[b.tone]);
+}
+const DASH_SORTS = [['eta', 'ETA'], ['status', 'Status'], ['id', 'Job ID']];
+
 V.dashboard = () => {
+  const jobs = S.jobs, t = today();
+  const active = jobs.filter(isActive);
+  const crew = fieldStaff();
+  const onToday = jobs.filter(j => bookedDay(j) === t && !isDone(j));
+  const doneToday = jobs.filter(j => (j.activity || []).some(e => String(e.at || '').slice(0, 10) === t && /submitted for review|inspection completed|repair complete|marked complete|report approved/i.test(e.text)));
+  const delayedJobs = jobs.filter(j => jobStatus(j)[1] === 'red');
+  const overdueSites = S.sites.filter(s => daysUntil(s.nextDue) < 0);
+  const newThisWeek = jobs.filter(j => (j.activity || []).some(e => /job created|created from|repair quote drafted/i.test(e.text) && Date.now() - new Date(e.at) < 7 * DAY)).length;
+  const alerts = dashAlerts();
+  const sortKey = V.dashboard.sort || 'eta';
+  const rows = [...jobs].filter(j => !(j.stage === 'invoiced' && j.invoice?.state === 'PAID')).sort((a, b) => sortKey === 'id' ? b.id.localeCompare(a.id) : sortKey === 'status' ? jobStatus(a)[0].localeCompare(jobStatus(b)[0]) : (a.booking?.at || '9999').localeCompare(b.booking?.at || '9999'));
+  const regions = regionStats();
+  const hr = new Date().getHours();
+  const kpiRow = ui.kpis([
+    { label: 'Active jobs', value: active.length, icon: 'truck', tone: 'blue', sub: `${active.filter(j => ['booked', 'scheduled', 'customer approved'].includes(j.stage)).length} booked · ${active.filter(j => j.stage === 'review').length} in review`, delta: newThisWeek ? `+${newThisWeek} this week` : '', href: '#/jobs' },
+    { label: 'Field staff', value: crew.length, icon: 'users', tone: 'grey', sub: `${onToday.length} job${onToday.length === 1 ? '' : 's'} on site today`, href: V.team ? '#/team' : '' },
+    { label: 'Completed today', value: doneToday.length, icon: 'check', tone: 'green', sub: 'site work finished or reports approved' },
+    { label: 'Delayed / overdue', value: delayedJobs.length + overdueSites.length, icon: 'alert', tone: 'red', sub: `${delayedJobs.length} job${delayedJobs.length === 1 ? '' : 's'} · ${overdueSites.length} re-inspection${overdueSites.length === 1 ? '' : 's'} overdue`, href: '#/jobs' },
+  ]);
+  const alertHtml = `<div class="card dash-alerts" id="dash-alerts"><h3>Alerts &amp; delays <small>${alerts.length} open</small></h3><p class="small muted dash-sub">Safety, people, money and service items that need a person, ${new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}.</p>
+    <label class="dash-find">${ui.icon('search', 16)}<span class="sr-only">Find alerts and delays</span><input id="dash-alert-q" type="search" placeholder="Find alerts and delays" autocomplete="off" value="${esc(V.dashboard.q || '')}"></label>
+    <div class="dash-al-list">${alerts.map(a => `<article class="dash-al" data-type="${esc(slug(a.type))}"><span class="ds-status ${a.tone} al-tag">${esc(a.type.toUpperCase())}</span><b>${esc(a.title)}</b><p>${esc(a.detail)}</p><a class="al-act" href="${esc(a.href)}">${ui.icon(a.icon, 15)}${esc(a.action)}</a></article>`).join('') || '<p class="muted">Nothing needs attention. Nice work.</p>'}<p class="muted small dash-none" hidden>No alerts match that search.</p></div></div>`;
+  const recent = `<div class="card dash-recent"><div class="between"><div><h3 style="margin:0">Recent activity</h3><p class="small muted dash-sub">There ${rows.length === 1 ? 'is' : 'are'} currently ${rows.length} open job${rows.length === 1 ? '' : 's'}, ${onToday.length} on site today.</p></div><button type="button" class="btn small" data-act="dash-sort" aria-label="Sort recent activity (now by ${esc(DASH_SORTS.find(x => x[0] === sortKey)[1])})">${ui.icon('filter', 14)}Sort: ${esc(DASH_SORTS.find(x => x[0] === sortKey)[1])}</button></div>
+    <div class="table-wrap dash-table"><table><thead><tr><th>Job ID</th><th>Service</th><th>Lead</th><th>ETA</th><th>Status</th></tr></thead><tbody>${rows.slice(0, 8).map(j => { const [st, tone] = jobStatus(j); return `<tr class="click" data-act="nav" data-to="#/job/${esc(j.id)}" data-job="${esc(j.id)}"><td><b>${esc(j.id)}</b></td><td>${esc(j.type === 'repair' ? 'Repair job' : j.title)}<br><span class="small muted">${esc(site(j.siteId)?.name || '')}</span></td><td>${esc(jobLead(j))}</td><td>${esc(etaText(j.booking?.at))}</td><td>${ui.status(st, tone)}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">No open jobs.</td></tr>'}</tbody></table></div>
+    ${rows.length > 8 ? `<p class="small mt"><a href="#/jobs">View all ${rows.length} jobs</a></p>` : ''}</div>`;
+  const map = `<div class="card dash-map"><div class="between"><div><h3 style="margin:0">Crew &amp; site locations</h3><p class="small muted dash-sub">Schematic of the regions we work in: sites on file, open jobs and field staff based there. Not to scale.</p></div><a class="btn small" href="#/customers">${ui.icon('pin', 14)}All sites</a></div>
+    <div class="rmap" role="list" aria-label="Regions">${regions.map(r => { const busy = r.sites.length || r.jobs.length || r.crew.length; return `<div role="listitem" class="rg${busy ? ' busy' : ''}${r.jobs.length ? ' hot' : ''}" data-region="${r.k}" style="grid-area:${r.area}" title="${esc(r.sites.map(s => s.name).join(', ') || 'No sites yet')}"><b>${esc(r.k.startsWith('NZ') ? r.label.replace('NZ ', '') : r.k)}</b>${busy ? `<span class="rg-n"><span data-n="sites">${r.sites.length}</span> site${r.sites.length === 1 ? '' : 's'}</span><span class="rg-n"><span data-n="jobs">${r.jobs.length}</span> open · <span data-n="crew">${r.crew.length}</span> crew</span>${r.today ? `<i class="rg-live" title="${r.today} on site today"></i>` : ''}` : '<span class="rg-n muted">—</span>'}</div>`; }).join('')}<span class="rmap-sea" style="grid-area:1 / 7 / 2 / 10">Tasman Sea</span></div>
+    <ul class="list rmap-list">${regions.filter(r => r.sites.length || r.jobs.length || r.crew.length).map(r => `<li><span>${ui.icon('pin', 14)} <b>${esc(r.label)}</b> <span class="small muted">${esc(r.sites.map(s => s.name).join(', ') || 'no sites yet')}</span></span><span class="small">${r.jobs.length} open job${r.jobs.length === 1 ? '' : 's'} · ${r.crew.length} crew${r.today ? ` · ${ui.status(`${r.today} today`, 'green')}` : ''}</span></li>`).join('')}</ul></div>`;
+  return ui.pageHead('Dashboard', `Good ${hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening'}. Updated ${new Date().toLocaleString('en-AU', { weekday: 'long', hour: 'numeric', minute: '2-digit' })} · sample data.`, ui.primaryBtn('new-lead', 'New lead'), btn('goto', `${ui.icon('globe', 16)}Open website form`, '', 'data-to="/request-quote/"')) +
+    kpiRow + `<div class="dash-grid">${alertHtml}<div class="dash-right">${recent}${map}</div></div>` + dashMore();
+};
+V.dashboard.sort = 'eta';
+// Live filter for the Alerts & delays list (no re-render, so the search box keeps focus).
+function filterDashAlerts() {
+  const q = String(V.dashboard.q || '').trim().toLowerCase(); let shown = 0;
+  for (const el of document.querySelectorAll('#dash-alerts .dash-al')) { const hit = !q || el.textContent.toLowerCase().includes(q); el.hidden = !hit; shown += hit; }
+  const none = document.querySelector('#dash-alerts .dash-none'); if (none) none.hidden = shown > 0 || !q;
+}
+on('render', ({ name }) => { if (name === 'dashboard' && V.dashboard.q) filterDashAlerts(); });
+// The original owner dashboard cards and every module's DASH card stay below the template layout.
+function dashMore() {
+  const reds = actions().filter(a => a.finding.risk === 'red' && a.finding.action !== 'repaired');
+  const due = S.sites.filter(s => daysUntil(s.nextDue) <= 42).sort((a, b) => a.nextDue.localeCompare(b.nextDue));
+  const subsBad = S.subcontractors.filter(s => daysUntil(s.insuranceExpiry) < 30);
   const openLeads = S.leads.filter(l => ['new', 'contacted', 'quoted'].includes(l.stage));
   const pipeline = sum(S.jobs.filter(j => ['quoted', 'booked', 'review'].includes(j.stage)), jobTotal) + sum(S.jobs.filter(j => j.type === 'repair' && !['invoiced', 'completed'].includes(j.stage)), j => sum(j.lines || [], l => l.cents));
   const invoiced = sum(S.jobs.filter(j => j.invoice), j => j.invoice.cents);
   const unpaid = S.jobs.filter(j => j.invoice && j.invoice.state !== 'PAID');
-  const reds = actions().filter(a => a.finding.risk === 'red' && a.finding.action !== 'repaired');
-  const due = S.sites.filter(s => daysUntil(s.nextDue) <= 42).sort((a, b) => a.nextDue.localeCompare(b.nextDue));
-  const subsBad = S.subcontractors.filter(s => daysUntil(s.insuranceExpiry) < 30);
-  const assetsByStatus = ['green', 'amber', 'red'].map(st => S.assets.filter(a => a.status === st).length);
-  return head('Owner dashboard', `Good ${new Date().getHours() < 12 ? 'morning' : 'afternoon'}. Here's the whole business on sample data.`, btn('new-lead', '+ Lead', 'primary') + btn('goto', 'Open website form', '', 'data-to="/request-quote/"')) + `
-  <div class="grid g4">
-    <div class="card kpi"><span>Open leads</span><b>${openLeads.length}</b><small>${S.leads.filter(l => l.stage === 'new').length} new, not yet contacted</small></div>
-    <div class="card kpi"><span>Work in pipeline</span><b>${money(pipeline)}</b><small>quoted, booked and in review</small></div>
-    <div class="card kpi"><span>Invoiced to date</span><b>${money(invoiced)}</b><small>${unpaid.length} unpaid in Xero</small></div>
-    <div class="card kpi"><span>Rack bays on register</span><b>${S.assets.length}</b><small><span class="dot green"></span>${assetsByStatus[0]} <span class="dot amber"></span>${assetsByStatus[1]} <span class="dot red"></span>${assetsByStatus[2]}</small></div>
-  </div>
-  <div class="grid g3 mt">
-    <div class="card"><h3>Needs a human <small>approval gate</small></h3><ul class="list">${S.jobs.filter(j => j.stage === 'review').map(j => `<li><a href="#/job/${j.id}">${esc(j.id)} · ${esc(site(j.siteId).name)}</a>${tag('review', 'amber')}</li>`).join('') || '<li class="muted">Nothing waiting for review.</li>'}</ul></div>
-    <div class="card"><h3>Open red findings <small>repair before restocking</small></h3><ul class="list">${reds.map(a => `<li><span><span class="dot red"></span><a href="#/asset/${a.asset.id}">${esc(a.asset.id)}</a><br><span class="small muted">${esc(a.site.name)}</span></span>${tag(a.finding.action || 'open', a.finding.action === 'quoted' ? 'blue' : 'red')}</li>`).join('') || '<li class="muted">No open red findings.</li>'}</ul></div>
-    <div class="card"><h3>Re-inspections due <small>next 6 weeks</small></h3><ul class="list">${due.map(s => `<li><a href="#/site/${s.id}">${esc(s.name)}</a>${tag(daysUntil(s.nextDue) < 0 ? `${-daysUntil(s.nextDue)} d overdue` : `in ${daysUntil(s.nextDue)} d`, daysUntil(s.nextDue) < 0 ? 'red' : 'amber')}</li>`).join('') || '<li class="muted">None due.</li>'}</ul></div>
+  const byStatus = ['green', 'amber', 'red'].map(st => S.assets.filter(a => a.status === st).length);
+  return `<h3 class="dash-more-h">Across the business</h3>` + ui.kpis([
+    { label: 'Open leads', value: openLeads.length, icon: 'inbox', tone: 'blue', sub: `${S.leads.filter(l => l.stage === 'new').length} new, not yet contacted`, href: '#/leads' },
+    { label: 'Work in pipeline', value: money(pipeline), icon: 'dollar', tone: 'blue', sub: 'quoted, booked and in review, ex GST' },
+    { label: 'Invoiced to date', value: money(invoiced), icon: 'receipt', tone: 'green', sub: `${unpaid.length} unpaid in Xero` },
+    { label: 'Rack bays on register', value: S.assets.length, icon: 'box', tone: 'grey', sub: `<span class="dot green"></span>${byStatus[0]} <span class="dot amber"></span>${byStatus[1]} <span class="dot red"></span>${byStatus[2]}`, href: '#/assets' },
+  ]) + `
+  <div class="grid g3">
+    <div class="card"><h3>Needs a human <small>approval gate</small></h3><ul class="list">${S.jobs.filter(j => j.stage === 'review').map(j => `<li><a href="#/job/${j.id}">${esc(j.id)} · ${esc(site(j.siteId).name)}</a>${ui.status('In review', 'amber')}</li>`).join('') || '<li class="muted">Nothing waiting for review.</li>'}</ul></div>
+    <div class="card"><h3>Open red findings <small>repair before restocking</small></h3><ul class="list">${reds.map(a => `<li><span><span class="dot red"></span><a href="#/asset/${a.asset.id}">${esc(a.asset.id)}</a><br><span class="small muted">${esc(a.site.name)}</span></span>${ui.status(a.finding.action || 'open', a.finding.action === 'quoted' ? 'blue' : 'red')}</li>`).join('') || '<li class="muted">No open red findings.</li>'}</ul></div>
+    <div class="card"><h3>Re-inspections due <small>next 6 weeks</small></h3><ul class="list">${due.map(s => `<li><a href="#/site/${s.id}">${esc(s.name)}</a>${ui.status(daysUntil(s.nextDue) < 0 ? `${-daysUntil(s.nextDue)} d overdue` : `in ${daysUntil(s.nextDue)} d`, daysUntil(s.nextDue) < 0 ? 'red' : 'amber')}</li>`).join('') || '<li class="muted">None due.</li>'}</ul></div>
   </div>
   <div class="grid g2 mt">
-    <div class="card"><h3>Jobs by stage</h3>${['enquiry', 'quoted', 'booked', 'review', 'approved', 'invoiced'].map(st => { const n = S.jobs.filter(j => j.type === 'inspection' && j.stage === st).length; return `<div class="between small" style="margin-bottom:6px"><span style="width:80px">${st}</span><span style="flex:1;background:#eef1f4;height:10px;border-radius:5px;overflow:hidden"><span style="display:block;height:10px;background:var(--blue);width:${Math.min(100, n * 25)}%"></span></span><b style="width:20px;text-align:right">${n}</b></div>`; }).join('')}
+    <div class="card"><h3>Jobs by stage</h3>${INSPECTION_STAGES.map(st => { const n = S.jobs.filter(j => j.type === 'inspection' && j.stage === st).length; return `<div class="between small" style="margin-bottom:6px"><span style="width:80px">${st}</span><span class="ds-bar" style="flex:1;margin:0"><i style="width:${Math.min(100, n * 25)}%"></i></span><b style="width:20px;text-align:right">${n}</b></div>`; }).join('')}
       ${subsBad.length ? `<div class="gate warn mt"><b>Subcontractor compliance</b><p>${subsBad.map(s => `${esc(s.name)}: insurance ${daysUntil(s.insuranceExpiry) < 0 ? 'expired' : 'expires in ' + daysUntil(s.insuranceExpiry) + ' d'}`).join('<br>')}</p></div>` : ''}
     </div>
     <div class="card"><h3>Latest activity</h3><ul class="list feed">${S.events.slice(0, 8).map(e => `<li>${esc(e.text)}<time>${ago(e.at)} · ${esc(e.by)}</time></li>`).join('')}</ul></div>
   </div>${(() => { const cards = DASH.map(f => { try { return f(); } catch (e) { console.error(e); return ''; } }).filter(Boolean); return cards.length ? `<div class="grid g3 mt">${cards.join('')}</div>` : ''; })()}`;
-};
+}
 const DASH = [];
 
 V.leads = () => {
@@ -437,9 +572,57 @@ function jobsTable(js) {
   return `<div class="table-wrap"><table><thead><tr><th>Job</th><th>Type</th><th>Customer / site</th><th>Stage</th><th>Booked</th><th>Value</th></tr></thead><tbody>${js.map(j => `<tr class="click" data-act="nav" data-to="#/job/${j.id}"><td><b>${j.id}</b></td><td>${j.type}</td><td>${esc(customer(j.customerId).name)}<br><span class="small muted">${esc(site(j.siteId).name)}</span></td><td>${tag(j.stage, stageCls(j.stage))}</td><td>${fmtDateTime(j.booking?.at)}</td><td>${money(j.type === 'repair' ? sum(j.lines || [], l => l.cents) : jobTotal(j))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
+// ---------- jobs board (DS-05): filter pills with counts, stage columns, board/list switch remembered ----------
+const JOB_COLS = [
+  ['enquiry', 'Enquiry', 'inspection', ['enquiry']], ['quoted', 'Quoted', 'inspection', ['quoted']], ['booked', 'Booked', 'inspection', ['booked']],
+  ['review', 'Review', 'inspection', ['review']], ['done', 'Approved / invoiced', 'inspection', ['approved', 'invoiced']],
+  ['r-quote', 'Repair quote', 'repair', ['draft', 'quoted']], ['r-approved', 'Customer approved', 'repair', ['customer approved']],
+  ['r-scheduled', 'Repair scheduled', 'repair', ['scheduled']], ['r-done', 'Repaired / invoiced', 'repair', ['completed', 'invoiced']],
+];
+const JOB_FILTERS = [
+  ['all', 'All jobs', () => true], ['inspection', 'Inspections', j => j.type === 'inspection'], ['repair', 'Repairs', j => j.type === 'repair'],
+  ['action', 'Needs action', j => ['enquiry', 'review', 'draft', 'customer approved'].includes(j.stage) || (j.type === 'repair' && j.stage === 'completed') || (j.stage === 'approved' && !j.invoice)],
+  ['late', 'Delayed', j => jobStatus(j)[1] === 'red'],
+];
+const jobsViewKey = () => `rackvant-jobs-view:${role}`;
+function jobPriority(j) {
+  if (jobStatus(j)[1] === 'red' || j.findings?.some(f => f.risk === 'red' && f.action !== 'repaired') || (j.type === 'repair' && (j.lines || []).some(l => /^Urgent/.test(l.text)))) return ['High', 'red'];
+  const d = bookedDay(j);
+  if (j.findings?.some(f => f.risk === 'amber') || (d && daysUntil(d) <= 2 && !isDone(j))) return ['Medium', 'amber'];
+  return ['Low', 'grey'];
+}
+function jobProgress(j) {
+  if (j.type !== 'inspection' || j.stage !== 'booked') return null;
+  const steps = [!!j.acknowledgement, j.findings.length > 0, j.findings.length > 0 && j.findings.every(f => f.photo), j.findings.every(f => f.risk !== 'red' || f.notice)];
+  return Math.round(steps.filter(Boolean).length / steps.length * 100);
+}
+const jobNext = j => j.type === 'repair'
+  ? ({ draft: 'Quote not sent yet', quoted: 'Awaiting customer approval', 'customer approved': 'Assign a subcontractor', scheduled: `Booked ${fmtDate(bookedDay(j))}`, completed: 'Ready to invoice', invoiced: j.invoice?.state === 'PAID' ? 'Paid in Xero' : 'Invoice in Xero' })[j.stage] || ''
+  : ({ enquiry: 'Needs a quote', quoted: 'Awaiting booking', booked: j.acknowledgement ? `${j.findings.length} finding${j.findings.length === 1 ? '' : 's'} captured` : 'Site reply needed', review: 'Awaiting approval', approved: 'Ready to invoice', invoiced: j.invoice?.state === 'PAID' ? 'Paid in Xero' : 'Invoice in Xero' })[j.stage] || '';
+function jobCard(j) {
+  const [pri, ptone] = jobPriority(j), prog = jobProgress(j), s = site(j.siteId), c = customer(j.customerId), d = bookedDay(j);
+  const done = isDone(j) || (j.type === 'repair' && j.stage === 'completed');
+  return `<a class="jb-card" href="#/job/${esc(j.id)}" data-job="${esc(j.id)}" data-stage="${esc(j.stage)}">${ui.idchip('#' + j.id)}<b class="jb-t">${esc(s?.name || 'Unknown site')}</b><span class="small muted jb-c">${esc(c?.name || '')}</span>
+    <div class="jb-row">${ui.chip(j.type === 'repair' ? 'Repair' : /inspection/i.test(j.title) ? 'Inspection' : j.title)}<b class="jb-v">${jobValue(j) ? money(jobValue(j)) : '<span class="muted small">No quote</span>'}</b></div>
+    ${prog != null ? `<div class="ds-bar jb-prog" title="${prog}% of site work captured"><i style="width:${prog}%"></i></div>` : ''}
+    <div class="jb-meta">${ui.icon(done ? 'check' : 'clock', 14)}<span>${esc(jobNext(j))}</span></div>
+    <div class="jb-meta">${ui.avatar(jobLead(j), '', 20)}<span>Lead: ${esc(jobLead(j))}</span></div>
+    <div class="jb-row jb-foot"><span class="jb-meta">${ui.icon('calendar', 14)}<span>${d ? `Date: ${new Date(d + 'T00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })}` : 'Not booked'}</span></span>${ui.status(pri, ptone)}</div></a>`;
+}
 V.jobs = () => {
   const visible = role === 'inspector' ? S.jobs.filter(j => j.type === 'inspection') : S.jobs;
-  return head('Jobs', 'Inspection jobs follow the Lucas rules. Repair jobs come from amber and red findings.', isStaff() && role !== 'inspector' ? btn('new-job', '+ Inspection job', 'primary') : '') + jobsTable([...visible].sort((a, b) => b.id.localeCompare(a.id)));
+  const fKey = JOB_FILTERS.some(f => f[0] === V.jobs.f) ? V.jobs.f : 'all';
+  const filt = JOB_FILTERS.find(f => f[0] === fKey)[2];
+  const list = visible.filter(filt);
+  const view = localStorage.getItem(jobsViewKey()) === 'list' ? 'list' : 'board';
+  const pills = ui.tabs(JOB_FILTERS.filter(([k]) => role !== 'inspector' || k !== 'repair').map(([key, label, fn]) => ({ key, label, count: visible.filter(fn).length })), fKey, 'jobs-filter');
+  const seg = `<div class="seg" role="group" aria-label="Show jobs as">${[['board', 'columns', 'Board'], ['list', 'list', 'List']].map(([k, ic, l]) => `<button type="button" class="${view === k ? 'on' : ''}" data-act="jobs-view" data-view="${k}" aria-pressed="${view === k}" title="${l} view">${ui.icon(ic, 16)}<span class="sr-only">${l} view</span></button>`).join('')}</div>`;
+  const types = new Set(list.map(j => j.type));
+  const cols = JOB_COLS.filter(([, , type]) => (fKey === 'all' ? visible : list).some(j => j.type === type) || (fKey === type));
+  const board = cols.length ? `<div class="jb-board">${cols.map(([key, label, , stages]) => { const items = list.filter(j => stages.includes(j.stage) && (j.type === JOB_COLS.find(c => c[0] === key)[2])).sort((a, b) => (a.booking?.at || '9').localeCompare(b.booking?.at || '9')); return `<section class="jb-col" data-col="${key}"><h3>${esc(label)} <span>(${items.length})</span></h3>${items.map(jobCard).join('') || '<p class="small muted jb-empty">Nothing here.</p>'}</section>`; }).join('')}</div>` : '<div class="empty">No jobs match this filter.</div>';
+  const table = list.length ? `<div class="table-wrap"><table class="jb-table"><thead><tr><th>Job</th><th>Customer / site</th><th>Stage</th><th>Lead</th><th>Date</th><th>Value</th><th>Priority</th></tr></thead><tbody>${[...list].sort((a, b) => b.id.localeCompare(a.id)).map(j => { const [st, tone] = jobStatus(j), [pri, pt] = jobPriority(j); return `<tr class="click" data-act="nav" data-to="#/job/${esc(j.id)}" data-job="${esc(j.id)}"><td>${ui.idchip('#' + j.id)}<br><span class="small muted">${j.type}</span></td><td>${esc(customer(j.customerId)?.name || '')}<br><span class="small muted">${esc(site(j.siteId)?.name || '')}</span></td><td>${ui.status(st, tone)}</td><td>${esc(jobLead(j))}</td><td>${bookedDay(j) ? fmtDate(bookedDay(j)) : '—'}</td><td>${money(jobValue(j))}</td><td>${ui.status(pri, pt)}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No jobs match this filter.</div>';
+  return ui.pageHead('Jobs', 'Track inspections and repairs from enquiry to paid invoice. Repair jobs come from amber and red findings.', isStaff() && role !== 'inspector' ? ui.primaryBtn('new-job', 'New inspection job') : '') +
+    `<div class="jb-bar">${pills}<div class="flex"><span class="small muted">${list.length} job${list.length === 1 ? '' : 's'}${types.size ? '' : ''}</span>${seg}</div></div>` + (view === 'list' ? table : board);
 };
 V.field = () => {
   const mine = S.jobs.filter(j => j.type === 'inspection' && ['booked', 'review'].includes(j.stage));
@@ -649,6 +832,9 @@ function notFound() { return head('Not found', 'That record does not exist in th
 // ---------- actions ----------
 const A = {};
 A.nav = el => { location.hash = el.dataset.to; };
+A['dash-sort'] = () => { const i = DASH_SORTS.findIndex(x => x[0] === V.dashboard.sort); V.dashboard.sort = DASH_SORTS[(i + 1) % DASH_SORTS.length][0]; render(); };
+A['jobs-filter'] = el => { V.jobs.f = el.dataset.tab; render(); };
+A['jobs-view'] = el => { localStorage.setItem(jobsViewKey(), el.dataset.view === 'list' ? 'list' : 'board'); render(); };
 A.goto = el => { location.href = el.dataset.to; };
 A['open-lead'] = el => { location.hash = `#/lead/${el.dataset.id}`; };
 A['new-lead'] = () => modal('New lead', field('company', 'Company') + `<div class="row">${field('name', 'Contact name')}${field('email', 'Email', { type: 'email' })}</div>` + field('location', 'Site location', { hint: 'e.g. Geelong VIC 3220, Australia' }) + field('service', 'Service', { options: ['Racking inspection', 'Warehouse racking audit', 'Inspection records and reporting', 'Repair or install'] }) + field('message', 'Notes', { type: 'textarea', required: false }) + field('source', 'Source', { options: ['Phone', 'Referral', 'Email', 'Trade show'] }), 'Add lead', v => {
@@ -935,6 +1121,7 @@ function init() {
     if (fn) { e.preventDefault(); fn(el); }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.lead[data-act]')) A['open-lead'](e.target); });
+  document.addEventListener('input', e => { if (e.target.id !== 'dash-alert-q') return; V.dashboard.q = e.target.value; filterDashAlerts(); });
   document.addEventListener('input', e => { if (e.target.id === 'asset-search') { V.assets.q = e.target.value; const pos = e.target.selectionStart; render(); const s = $('#asset-search'); s.focus(); s.setSelectionRange(pos, pos); } });
   document.addEventListener('change', e => {
     if (e.target.id === 'portal-cust') { V.portal.cid = e.target.value; render(); }
@@ -956,7 +1143,7 @@ const kit = {
   get role() { return role; }, setRole(r) { role = r; localStorage.setItem('rackvant-playground-role', r); }, who, can, isStaff,
   esc, money, fmtDate, fmtDateTime, ago, today, daysUntil, addDays, sum, $, rule, RuleError, toast, tag, riskTag, stageCls, qr,
   modal, field, head, btn, wrap, save, render, log, send, next, jobAct, staffOnly, route, notFound,
-  customer, site, asset, job, sub, lead, jobTotal, actions, insuranceOk, createJob, createSite, gstRate, taxInvoice,
+  customer, site, asset, job, sub, lead, jobTotal, actions, jobStatus, jobLead, jobValue, jobPriority, fieldStaff, insuranceOk, createJob, createSite, gstRate, taxInvoice,
   // Cross-module APIs. Modules set kit.api.<name> in install(); call them at run time, never at install time.
   api: {}, searchProviders: [], ui,
 };

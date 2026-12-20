@@ -76,3 +76,41 @@ export const primaryBtn = (act, label, extra = '') => `<button type="button" cla
 export const shareBar = (label, amount, pct, tone = 'blue') => `<div class="ds-share"><div class="between"><span>${esc(label)}</span><b>${esc(amount)}</b></div><div class="ds-bar"><i class="${tone}" style="width:${Math.max(0, Math.min(100, pct))}%"></i></div><small>${Math.round(pct)}%</small></div>`;
 
 export const ui = { icon, iconNames, kpi, kpis, status, chip, idchip, tabs, avatar, toggle, whenThen, pageHead, primaryBtn, shareBar };
+
+// ---- DS-01 shell: extra outline icons and a per-view icon map for the sidebar (round 3, shell builder) ----
+Object.assign(P, {
+  map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
+  columns: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>',
+  wrench: '<path d="M14.5 5.5a4 4 0 0 0 4.9 4.9L21 12l-9 9-3-3 9-9-1.6-1.6a4 4 0 0 1-4.9-4.9l2.5 2.5 2-2z"/>',
+  building: '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/>',
+  receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2l2.5 11h11L21 8H6.2"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  book: '<path d="M4 4h6a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3"/><path d="M20 4v15h-7"/>',
+  upload: '<path d="M12 20V9M7 13l5-5 5 5M4 4h16"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.5 5.7 3.5 9s-1 6.3-3.5 9c-2.5-2.7-3.5-5.7-3.5-9s1-6.3 3.5-9z"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+});
+// Sidebar icon for each route key; unknown keys fall back to their workspace icon, then a grid.
+const VIEW_ICON = {
+  dashboard: 'dashboard', today: 'home', me: 'clock', field: 'clipboard', notifications: 'bell', calendar: 'calendar', search: 'search', assistant: 'sparkle',
+  leads: 'inbox', pipeline: 'filter', bookings: 'calendar', book: 'calendar', nurture: 'mail', funnel: 'filter', templates: 'doc', growthplan: 'chart',
+  customers: 'building', cases: 'chat', inbox: 'mail', agreements: 'doc', feedback: 'star', docs: 'doc', portal: 'globe', subportal: 'hardhat',
+  jobs: 'clipboard', dispatch: 'route', calsync: 'calendar', assets: 'box', actions: 'wrench', reminders: 'clock', inventory: 'box', technicians: 'users',
+  team: 'users', timesheets: 'clock', leave: 'calendar', licences: 'id', training: 'book', whs: 'shield', orgchart: 'users', subcontractors: 'hardhat', 'sub-onboarding': 'hardhat', 'sub-work': 'wrench', 'sub-scorecard': 'star',
+  quotebook: 'doc', ar: 'receipt', jobcost: 'percent', pricebook: 'list', cashflow: 'money', profit: 'chart', xero: 'link', reports: 'chart',
+  suppliers: 'truck', pos: 'cart', bills: 'receipt', stock: 'box',
+  permissions: 'lock', automations: 'robot', integrations: 'link', outbox: 'upload', audit: 'eye', import: 'upload', privacy: 'shield', sandbox: 'settings', security: 'lock',
+};
+const WS_ICON = { today: 'home', sales: 'chart', service: 'chat', jobs: 'clipboard', people: 'users', money: 'dollar', supply: 'box', admin: 'settings', myday: 'calendar', lookup: 'search', sandbox: 'settings', customer: 'building', subcontractor: 'hardhat' };
+export const viewIcon = (key, ws = '') => VIEW_ICON[key] || WS_ICON[ws] || 'dashboard';
+export const wsIcon = key => WS_ICON[key] || 'dashboard';
+Object.assign(ui, { viewIcon, wsIcon, iconNames: Object.keys(P) });
+
+// Filter pills (template 5 category row): separate rounded pills, dark when active, optional count.
+// list = [{ key, label, count }], act = data-act name (el.dataset.tab gets key).
+export const pills = (list, active, act) => `<div class="ds-pills" role="tablist">${list.map(t => `<button type="button" role="tab" class="ds-pill${t.key === active ? ' on' : ''}" aria-selected="${t.key === active}" data-act="${esc(act)}" data-tab="${esc(t.key)}">${esc(t.label)}${t.count != null ? ` <span class="ds-pill-n">${esc(t.count)}</span>` : ''}</button>`).join('')}</div>`;
+Object.assign(ui, { pills });

@@ -63,6 +63,68 @@ function syncSeed(S, now, drift) {
   return { outage: { xero: '', m365: '' }, items: [], records, idem: {}, inbound: [], seen: [], log };
 }
 
+// Stock code, category and spec for every part (template 5). Categories are the pills on Racking inventory.
+const STOCK_CATS = ['Upright frames', 'Box beams', 'Base plates & anchors', 'Safety & locks', 'Fixings', 'PPE'];
+const PART_META = {
+  'UPR-3000': { code: 'RV-UP-3000', cat: 'Upright frames', spec: '3000 mm × 900 mm, 80 mm column' },
+  'RV-UP-3600': { code: 'RV-UP-3600', cat: 'Upright frames', spec: '3600 mm × 900 mm, 80 mm column' },
+  'RV-UP-4800': { code: 'RV-UP-4800', cat: 'Upright frames', spec: '4800 mm × 900 mm, 100 mm column' },
+  'RV-UP-6000': { code: 'RV-UP-6000', cat: 'Upright frames', spec: '6000 mm × 1050 mm, 120 mm column' },
+  'BEAM-2700': { code: 'RV-BM-2700', cat: 'Box beams', spec: '2700 mm, 2,000 kg per pair' },
+  'RV-BM-1800': { code: 'RV-BM-1800', cat: 'Box beams', spec: '1800 mm, 1,800 kg per pair' },
+  'RV-BM-3300': { code: 'RV-BM-3300', cat: 'Box beams', spec: '3300 mm, 2,200 kg per pair' },
+  'RV-BM-3900': { code: 'RV-BM-3900', cat: 'Box beams', spec: '3900 mm, 2,500 kg per pair' },
+  'BP-STD': { code: 'RV-BP-STD', cat: 'Base plates & anchors', spec: '150 × 150 mm, 2 anchor holes' },
+  'RV-BP-HD': { code: 'RV-BP-HD', cat: 'Base plates & anchors', spec: '200 × 200 mm, 4 anchor holes' },
+  'ANC-M12': { code: 'RV-AN-M12', cat: 'Base plates & anchors', spec: 'M12 chemical anchor, 110 mm embedment' },
+  'RV-AN-120': { code: 'RV-AN-120', cat: 'Base plates & anchors', spec: 'M12 × 120 mm through-bolt' },
+  'LOCK-BS': { code: 'RV-SL-BS', cat: 'Safety & locks', spec: 'Spring-steel beam safety lock' },
+  'RV-SF-UPG': { code: 'RV-SF-UPG', cat: 'Safety & locks', spec: '600 mm high, bolted to floor' },
+  'RV-SF-EOA': { code: 'RV-SF-EOA', cat: 'Safety & locks', spec: '1100 mm frame width, yellow powder coat' },
+  'RV-SF-LSN': { code: 'RV-SF-LSN', cat: 'Safety & locks', spec: 'AS 4084 load sign, aluminium' },
+  'RS-300': { code: 'RV-RS-300', cat: 'Fixings', spec: '300 mm row spacer with bolts' },
+  'RV-FX-M10': { code: 'RV-FX-M10', cat: 'Fixings', spec: 'M10 × 25 mm, 50 per pack' },
+  'RV-FX-SHM': { code: 'RV-FX-SHM', cat: 'Fixings', spec: '1, 2 and 3 mm shims, 30 per pack' },
+  'PPE-GLV': { code: 'RV-PP-GLV', cat: 'PPE', spec: 'Cut level D, size L' },
+  'PPE-HV': { code: 'RV-PP-HV', cat: 'PPE', spec: 'Day/night, AS/NZS 4602.1' },
+  'RV-PP-FRZ': { code: 'RV-PP-FRZ', cat: 'PPE', spec: 'Insulated, for the Christchurch freezer store' },
+};
+
+// SAMPLE report history (template 7): 15 months of finished jobs before the CRM went live, so Reports has
+// enough months to chart and a previous period to compare with. Clearly flagged sample: true.
+// Labour is costed at $62/h (wage + 12% super + on-costs); material is parts at cost.
+const CREWS = ['Mario Bianchi', 'Jordan Reid', 'Kai Walker', 'Ana Silva'];
+function reportHistory(now) {
+  let n = 20261;
+  const rnd = () => (n = (n * 9301 + 49297) % 233280) / 233280;
+  const pick = (a, b) => Math.round(a + rnd() * (b - a));
+  const jobs = [], lost = [];
+  const SVC = { inspection: [90000, 260000, 0.02, 0.0055], reinspection: [80000, 200000, 0.02, 0.005], repair: [250000, 900000, 0.34, 0.005], install: [600000, 1600000, 0.44, 0.004] };
+  const nowD = new Date(now);
+  let id = 1;
+  // One block per calendar month, oldest first; the business grows from ~7 to ~22 jobs a month.
+  for (let m = 15; m >= 0; m--) {
+    const start = new Date(nowD.getFullYear(), nowD.getMonth() - m, 1), next = new Date(nowD.getFullYear(), nowD.getMonth() - m + 1, 1);
+    const span = (Math.min(next.getTime(), now - DAY) - start.getTime()) / DAY; if (span <= 0) continue;
+    const full = (next - start) / DAY, count = Math.round((7 + (15 - m) * 1 + pick(0, 2)) * (span / full));
+    const at = () => new Date(start.getTime() + rnd() * span * DAY);
+    for (let k = 0; k < count; k++) {
+      const r = rnd(), service = r < 0.4 ? 'inspection' : r < 0.6 ? 'reinspection' : r < 0.92 ? 'repair' : 'install';
+      const [lo, hi, matPct, hrsPerK] = SVC[service];
+      const revenue = Math.round(pick(lo, hi) / 100) * 100;
+      const material = Math.round(revenue * matPct * (0.85 + rnd() * 0.3));
+      const hours = Math.max(3, Math.round((revenue / 100) * hrsPerK * (0.8 + rnd() * 0.4)));
+      const crew = service === 'reinspection' && rnd() < 0.5 ? 'Ana Silva' : CREWS[Math.floor(rnd() * CREWS.length)];
+      const date = at();
+      const turnaround = 1.5 + rnd() * (service === 'install' ? 9 : 5);
+      jobs.push({ id: `H-${String(id++).padStart(4, '0')}`, sample: true, date: date.toISOString().slice(0, 10), service, crew, revenue, material, labour: hours * 6200, subs: service === 'install' && rnd() < 0.4 ? Math.round(revenue * 0.12) : 0, hours, enquiryAt: new Date(date - (turnaround + 3) * DAY).toISOString(), approvedAt: new Date(date - 3 * DAY).toISOString(), rating: Math.round((4 + rnd()) * 10) / 10 });
+    }
+    const lostN = Math.round((4 + pick(0, 4)) * (span / full));
+    for (let k = 0; k < lostN; k++) lost.push({ id: `HQ-${id++}`, sample: true, date: at().toISOString().slice(0, 10) });
+  }
+  return { jobs, lost };
+}
+
 function seed(S, now) {
   const d = n => new Date(now + n * DAY).toISOString().slice(0, 10);
   const iso = n => new Date(now + n * DAY).toISOString();
@@ -83,10 +145,41 @@ function seed(S, now) {
     { sku: 'PPE-GLV', name: 'Cut-resistant gloves (pair)', supplierId: 'SUP-03', costCents: 900, unit: 'pair' },
     { sku: 'PPE-HV', name: 'Hi-vis vest', supplierId: 'SUP-03', costCents: 1200, unit: 'each' },
   ];
+  // Round 3: the racking catalogue (template 5). Original SKUs keep their Xero item codes; every part also
+  // carries a RACKVANT stock code (RV-...), a category and a spec line.
+  parts.push(
+    { sku: 'RV-UP-3600', name: 'Standard upright frame', supplierId: 'SUP-01', costCents: 21500, unit: 'each' },
+    { sku: 'RV-UP-4800', name: 'Heavy duty upright frame', supplierId: 'SUP-01', costCents: 31800, unit: 'each' },
+    { sku: 'RV-UP-6000', name: 'High-bay upright frame', supplierId: 'SUP-01', costCents: 42900, unit: 'each' },
+    { sku: 'RV-BM-1800', name: 'Box beam (pair)', supplierId: 'SUP-01', costCents: 7400, unit: 'pair' },
+    { sku: 'RV-BM-3300', name: 'Box beam (pair)', supplierId: 'SUP-01', costCents: 12600, unit: 'pair' },
+    { sku: 'RV-BM-3900', name: 'Box beam (pair)', supplierId: 'SUP-01', costCents: 15900, unit: 'pair' },
+    { sku: 'RV-BP-HD', name: 'Heavy duty base plate', supplierId: 'SUP-01', costCents: 4600, unit: 'each' },
+    { sku: 'RV-AN-120', name: 'Baseplate anchor bolts', supplierId: 'SUP-02', costCents: 380, unit: 'each' },
+    { sku: 'RV-SF-UPG', name: 'Upright guard', supplierId: 'SUP-01', costCents: 6900, unit: 'each' },
+    { sku: 'RV-SF-EOA', name: 'End-of-aisle barrier', supplierId: 'SUP-01', costCents: 38500, unit: 'each' },
+    { sku: 'RV-SF-LSN', name: 'Load sign (safe working load)', supplierId: 'SUP-02', costCents: 1650, unit: 'each' },
+    { sku: 'RV-FX-M10', name: 'Frame bracing bolt pack', supplierId: 'SUP-02', costCents: 2200, unit: 'pack' },
+    { sku: 'RV-FX-SHM', name: 'Base plate shim pack', supplierId: 'SUP-02', costCents: 1850, unit: 'pack' },
+    { sku: 'RV-PP-FRZ', name: 'Freezer jacket (-30 °C)', supplierId: 'SUP-03', costCents: 14900, unit: 'each' },
+  );
+  for (const p of parts) Object.assign(p, PART_META[p.sku] || {});
   const locations = [{ id: 'WH', name: 'Warehouse · Smithfield NSW' }, { id: 'VAN-1', name: 'Van 1 · Jordan' }, { id: 'VAN-2', name: 'Van 2 · Ana' }];
   const st = (wh, v1, v2) => ({ WH: wh, 'VAN-1': v1, 'VAN-2': v2 });
-  const stock = { 'UPR-3000': st(6, 0, 1), 'BEAM-2700': st(14, 2, 2), 'BP-STD': st(5, 3, 1), 'RS-300': st(20, 4, 4), 'ANC-M12': st(18, 12, 8), 'LOCK-BS': st(120, 30, 6), 'PPE-GLV': st(8, 2, 2), 'PPE-HV': st(9, 2, 2) };
-  const reorder = { 'UPR-3000': st(4, 1, 1), 'BEAM-2700': st(8, 2, 2), 'BP-STD': st(6, 2, 2), 'RS-300': st(10, 2, 2), 'ANC-M12': st(40, 8, 8), 'LOCK-BS': st(50, 10, 10), 'PPE-GLV': st(6, 2, 2), 'PPE-HV': st(6, 1, 1) };
+  const stock = { 'UPR-3000': st(6, 0, 1), 'BEAM-2700': st(14, 2, 2), 'BP-STD': st(5, 3, 1), 'RS-300': st(20, 4, 4), 'ANC-M12': st(18, 12, 8), 'LOCK-BS': st(120, 30, 6), 'PPE-GLV': st(8, 2, 2), 'PPE-HV': st(9, 2, 2),
+    'RV-UP-3600': st(12, 0, 0), 'RV-UP-4800': st(9, 0, 0), 'RV-UP-6000': st(3, 0, 0), 'RV-BM-1800': st(26, 2, 0), 'RV-BM-3300': st(18, 0, 0), 'RV-BM-3900': st(4, 0, 0), 'RV-BP-HD': st(16, 2, 2), 'RV-AN-120': st(0, 0, 0),
+    'RV-SF-UPG': st(14, 2, 1), 'RV-SF-EOA': st(2, 0, 0), 'RV-SF-LSN': st(40, 6, 4), 'RV-FX-M10': st(30, 4, 3), 'RV-FX-SHM': st(22, 3, 2), 'RV-PP-FRZ': st(1, 0, 2) };
+  const reorder = { 'UPR-3000': st(4, 1, 1), 'BEAM-2700': st(8, 2, 2), 'BP-STD': st(6, 2, 2), 'RS-300': st(10, 2, 2), 'ANC-M12': st(40, 8, 8), 'LOCK-BS': st(50, 10, 10), 'PPE-GLV': st(6, 2, 2), 'PPE-HV': st(6, 1, 1),
+    'RV-UP-3600': st(4, 0, 0), 'RV-UP-4800': st(4, 0, 0), 'RV-UP-6000': st(2, 0, 0), 'RV-BM-1800': st(10, 0, 0), 'RV-BM-3300': st(8, 0, 0), 'RV-BM-3900': st(6, 0, 0), 'RV-BP-HD': st(6, 1, 1), 'RV-AN-120': st(24, 4, 4),
+    'RV-SF-UPG': st(6, 1, 1), 'RV-SF-EOA': st(1, 0, 0), 'RV-SF-LSN': st(15, 2, 2), 'RV-FX-M10': st(10, 2, 2), 'RV-FX-SHM': st(8, 1, 1), 'RV-PP-FRZ': st(2, 0, 1) };
+  // Parts set aside for booked work (make-safe kits carried to inspections, parts picked for installs).
+  const reservations = [
+    { sku: 'LOCK-BS', loc: 'VAN-1', qty: 12, ref: 'J-2002', why: 'Make-safe kit for the Port Botany inspection' },
+    { sku: 'ANC-M12', loc: 'VAN-1', qty: 8, ref: 'J-2002', why: 'Make-safe kit for the Port Botany inspection' },
+    { sku: 'RV-UP-4800', loc: 'WH', qty: 4, ref: 'Q-1001', why: 'Picked for Run C upright replacement (Brisbane south DC)' },
+    { sku: 'RV-SF-UPG', loc: 'WH', qty: 6, ref: 'Q-1001', why: 'Upright guards quoted with the Run C repair' },
+    { sku: 'RV-BM-3300', loc: 'WH', qty: 6, ref: 'Q-1002', why: 'Held for Perth airport warehouse if the first inspection finds damage' },
+  ];
   const priceBook = [
     { code: 'INSP-BAY', name: 'Racking inspection per bay (AS 4084.2 visual)', cents: 2800, unit: 'bay' },
     { code: 'CALLOUT', name: 'Call-out fee', cents: 18000, unit: 'visit' },
@@ -156,7 +249,7 @@ function seed(S, now) {
     { id: 'CST-3', jobId: 'J-2004', kind: 'other', cents: 6500, text: 'Tolls and parking, Eastern Creek', at: iso(-200) },
   ];
   S.money = {
-    suppliers, parts, locations, stock, reorder, priceBook, pos, receipts, bills, invoices, quotes, subs, workOrders, costs, history,
+    suppliers, parts, locations, stock, reorder, reservations, priceBook, pos, receipts, bills, invoices, quotes, subs, workOrders, costs, history,
     invMeta: {}, dunning: [{ invoiceId: 'INV-0291', level: 'polite', at: iso(-100) }, { invoiceId: 'INV-0291', level: 'firm', at: iso(-70) }],
     regionMap: {},
     settings: { openingCents: 4200000, payrollWeekCents: 1456000, payrollNote: '6 staff: wages + 12% super, paid weekly (Payday Super applies from 1 July 2026)' },
@@ -166,6 +259,7 @@ function seed(S, now) {
     },
   };
   S.money.sync = syncSeed(S, now, true);
+  S.money.reportHistory = reportHistory(now);
 }
 
 function install(kit) {
@@ -422,7 +516,7 @@ function install(kit) {
     const p = { id: kit.next('po', 'PO-'), supplierId, jobId, deliverTo, status: 'draft', createdAt: new Date().toISOString(), approvedBy: null, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, costCents: part(l.sku).costCents, received: 0 })) };
     M().pos.unshift(p); return p;
   }
-  A['po-new'] = el => modal('New purchase order', field('supplier', 'Supplier', { options: M().suppliers.map(s => [s.id, `${s.name} (${s.category})`]), value: el.dataset.supplier }) + `<div class="row">${field('sku', 'Part', { options: M().parts.map(p => [p.sku, `${p.name} · ${p.sku} · ${money(p.costCents)}`]) })}${field('qty', 'Quantity', { type: 'number', value: 10, attrs: 'min="1"' })}</div>` + field('deliverTo', 'Deliver to', { options: M().locations.map(l => [l.id, l.name]) }), 'Create draft PO', v => {
+  A['po-new'] = el => modal('New purchase order', field('supplier', 'Supplier', { options: M().suppliers.map(s => [s.id, `${s.name} (${s.category})`]), value: el.dataset.supplier }) + `<div class="row">${field('sku', 'Part', { options: M().parts.map(p => [p.sku, `${p.name}${p.spec ? ` (${p.spec})` : ''} · ${p.sku} · ${money(p.costCents)}`]) })}${field('qty', 'Quantity', { type: 'number', value: 10, attrs: 'min="1"' })}</div>` + field('deliverTo', 'Deliver to', { options: M().locations.map(l => [l.id, l.name]) }), 'Create draft PO', v => {
     staffOnly(); rule(Number(v.qty) > 0, 'Enter a quantity.');
     rule(part(v.sku).supplierId === v.supplier, `${part(v.sku).name} is bought from ${supplier(part(v.sku).supplierId).name}. Pick that supplier.`);
     const p = newPo(v.supplier, [{ sku: v.sku, qty: Number(v.qty) }], v.deliverTo);
@@ -487,13 +581,107 @@ function install(kit) {
   };
 
   // ===== Stock by location (SUP-04) & parts used (SUP-05) =====
+  // Racking inventory (template 5, DS-07). Keeps the SUP-04 low-stock list and by-location matrix below the
+  // SKU table. Filters live in INV (module state, not saved).
+  const catOf = p => p.cat || PART_META[p.sku]?.cat || 'Fixings';
+  const codeOf = p => p.code || PART_META[p.sku]?.code || p.sku;
+  const specOf = p => p.spec || PART_META[p.sku]?.spec || '';
+  // Parts set aside for work: seeded reservations, open repair jobs (parts not yet used) and live quotes
+  // whose price-book lines map to a stock item. Everything is drawn from the warehouse unless said otherwise.
+  function allocations() {
+    const out = (M().reservations || []).map(r => ({ ...r }));
+    for (const j of kit.S.jobs.filter(x => x.type === 'repair' && !['completed', 'invoiced'].includes(x.stage))) {
+      const used = {};
+      for (const c of M().costs.filter(c => c.jobId === j.id && c.sku)) used[c.sku] = (used[c.sku] || 0) + (c.qty || 0);
+      for (const n of partsForRepair(j)) { const q = n.qty - (used[n.sku] || 0); if (q > 0) out.push({ sku: n.sku, loc: 'WH', qty: q, ref: j.id, why: `Repair ${j.id} (${j.stage})` }); }
+    }
+    const latest = {};
+    for (const q of M().quotes) if (!latest[q.number] || latest[q.number].version < q.version) latest[q.number] = q;
+    for (const q of Object.values(latest).filter(q => ['sent', 'accepted'].includes(qState(q)))) {
+      for (const l of q.lines) { const sku = M().priceBook.find(pb => pb.code === l.code)?.sku; if (sku) out.push({ sku, loc: 'WH', qty: l.qty, ref: q.number, why: `Quote ${q.number} v${q.version} (${qState(q)})` }); }
+    }
+    return out;
+  }
+  const INV = { cat: 'all', q: '', loc: 'all', page: 1 };
+  const PER_PAGE = 8;
+  function stockRows() {
+    const locs = INV.loc === 'all' ? M().locations.map(l => l.id) : [INV.loc];
+    const al = allocations();
+    return [...M().parts].sort((a, b) => STOCK_CATS.indexOf(catOf(a)) - STOCK_CATS.indexOf(catOf(b)) || codeOf(a).localeCompare(codeOf(b), 'en', { numeric: true })).map(p => {
+      const onHand = sum(locs, l => qtyOf(p.sku, l)), point = sum(locs, l => M().reorder[p.sku]?.[l] ?? 0);
+      const mine = al.filter(a => a.sku === p.sku && locs.includes(a.loc || 'WH'));
+      const allocated = sum(mine, a => a.qty), available = onHand - allocated;
+      const st = onHand <= 0 ? ['Out of stock', 'red'] : available <= point ? ['Low stock', 'amber'] : ['In stock', 'green'];
+      return { p, code: codeOf(p), cat: catOf(p), spec: specOf(p), onHand, point, allocated, available, refs: mine, status: st[0], tone: st[1], value: p.costCents * onHand };
+    });
+  }
+  const invFiltered = rows => { const q = INV.q.trim().toLowerCase(); return rows.filter(r => (INV.cat === 'all' || r.cat === INV.cat) && (!q || [r.code, r.p.sku, r.p.name, r.spec].some(x => String(x).toLowerCase().includes(q)))); };
   V.stock = () => {
-    const locs = M().locations, low = lowStock();
-    return head(kit.role === 'inspector' ? 'Van stock' : 'Stock by location', 'Warehouse and van stock with reorder points. A cell turns red at or below its reorder point.', (staff() ? btn('stock-reorder', 'Raise POs for low warehouse stock', 'primary') : '') + btn('stock-transfer', 'Transfer stock')) +
-      (low.length ? `<div class="gate warn"><b>Low stock: ${low.length} item${low.length > 1 ? 's' : ''}</b><p>${low.map(x => `${esc(x.p.name)} at ${esc(x.l.name)}: ${x.qty} left (reorder at ${x.point})`).join('<br>')}</p></div>` : '<div class="gate"><b>Stock is above every reorder point.</b></div>') +
-      table(['Part', 'Supplier', 'Unit cost', ...locs.map(l => esc(l.name)), 'Value'], M().parts.map(p => `<tr><td><b>${esc(p.name)}</b><br><span class="small muted">${p.sku}</span></td><td>${esc(supplier(p.supplierId)?.name)}</td><td class="num">${money(p.costCents)}</td>${locs.map(l => { const q = qtyOf(p.sku, l.id), pt = M().reorder[p.sku]?.[l.id] ?? 0; return `<td class="num" data-cell="${p.sku}|${l.id}">${q} ${pt && q <= pt ? tag('low', 'red') : ''}<br><span class="small muted">reorder ${pt}</span></td>`; }).join('')}<td class="num">${money(p.costCents * sum(locs, l => qtyOf(p.sku, l.id)))}</td></tr>`)) +
-      `<p class="small muted mt">Stock on hand is worth ${money(sum(M().parts, p => p.costCents * sum(locs, l => qtyOf(p.sku, l.id))))} at cost (Xero account 630 Inventory).</p>`;
+    const ui = kit.ui, locs = M().locations, low = lowStock();
+    const all = (() => { const keep = INV.loc; INV.loc = 'all'; const r = stockRows(); INV.loc = keep; return r; })();
+    const rows = stockRows(), filtered = invFiltered(rows);
+    const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE)); INV.page = Math.min(Math.max(1, INV.page), pages);
+    const shown = filtered.slice((INV.page - 1) * PER_PAGE, INV.page * PER_PAGE);
+    const lowSkus = all.filter(r => r.status !== 'In stock');
+    const reserved = sum(all, r => r.allocated), jobsHeld = new Set(allocations().map(a => a.ref)).size;
+    const value = sum(all, r => r.value);
+    const catTabs = [{ key: 'all', label: 'All components', count: rows.length }, ...STOCK_CATS.map(c => ({ key: c, label: c, count: rows.filter(r => r.cat === c).length }))];
+    const locName2 = INV.loc === 'all' ? 'All locations' : locName(INV.loc);
+    const pageBtns = Array.from({ length: pages }, (_, i) => i + 1).map(n => `<button type="button" class="ds-pg${n === INV.page ? ' on' : ''}" data-act="inv-page" data-page="${n}" aria-label="Page ${n}"${n === INV.page ? ' aria-current="page"' : ''}>${n}</button>`).join('');
+    const controls = `<label class="ds-search" for="inv-q">${ui.icon('search', 16)}<input id="inv-q" type="search" placeholder="Find by SKU or name…" value="${esc(INV.q)}" aria-label="Find by SKU or name"></label>
+      <label class="ds-select">${ui.icon('pin', 16)}<select id="inv-loc" aria-label="Location">${[['all', 'All locations'], ...locs.map(l => [l.id, l.name])].map(([k, l]) => `<option value="${esc(k)}"${k === INV.loc ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <button type="button" class="btn ds-btn" data-act="inv-export">${ui.icon('download', 16)}Export CSV</button>`;
+    return ui.pageHead(kit.role === 'inspector' ? 'Van stock' : 'Racking inventory', 'Warehouse stock, van allocations and reorder thresholds. Quantities move with goods received, transfers and parts used on jobs.',
+      (staff() ? ui.primaryBtn('po-new', 'Add stock / purchase order') : ''), (staff() ? btn('stock-reorder', 'Raise POs for low warehouse stock') : '') + btn('stock-transfer', 'Transfer stock')) +
+      `<div id="inv-kpis">${ui.kpis([
+        { label: 'Total SKUs', value: String(all.length), sub: `Active items across ${locs.length} locations`, icon: 'box', tone: 'blue' },
+        { label: 'Low stock alerts', value: String(lowSkus.length), sub: `${lowSkus.filter(r => r.status === 'Out of stock').length} out of stock · ${low.length} location alerts`, icon: 'alert', tone: 'amber' },
+        { label: 'Reserved for jobs', value: `${reserved} units`, sub: `Allocated to ${jobsHeld} job${jobsHeld === 1 ? '' : 's'} and quotes`, icon: 'clipboard', tone: 'blue' },
+        { label: 'Total stock value', value: money(value).replace(/\.\d\d$/, ''), sub: 'Valued at cost (AUD, ex GST)', icon: 'dollar', tone: 'green' },
+      ])}</div>` +
+      `<div class="card ds-card" id="inv-table"><div class="ds-toolbar">${ui.pills(catTabs, INV.cat, 'inv-cat')}<div class="ds-tools">${controls}</div></div>
+      <div class="table-wrap ds-table"><table><thead><tr><th>SKU code</th><th>Component name</th><th>Category</th><th class="num">${INV.loc === 'all' ? 'On hand' : esc(locName2.split(' · ')[0]) + ' qty'}</th><th class="num">Allocated to jobs</th><th class="num">Available</th><th>Status</th></tr></thead><tbody>${shown.map(r => `<tr data-sku="${esc(r.p.sku)}"><td>${ui.idchip(r.code)}</td><td><b>${esc(r.p.name)}</b><br><span class="small muted">${esc(r.spec)}</span></td><td>${esc(r.cat)}</td><td class="num">${r.onHand} ${esc(r.p.unit === 'each' ? 'units' : r.p.unit + 's')}</td><td class="num"${r.refs.length ? ` title="${esc(r.refs.map(a => `${a.qty} for ${a.ref}: ${a.why}`).join('\n'))}"` : ''}>${r.allocated}${r.refs.length ? `<br><span class="small muted">${esc([...new Set(r.refs.map(a => a.ref))].join(', '))}</span>` : ''}</td><td class="num">${r.available}</td><td>${ui.status(r.status, r.tone)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No stock matches. Clear the search or pick another category.</td></tr>'}</tbody></table></div>
+      <div class="between ds-foot"><span class="small muted" id="inv-showing">Showing ${filtered.length ? (INV.page - 1) * PER_PAGE + 1 : 0}–${(INV.page - 1) * PER_PAGE + shown.length} of ${filtered.length} items · ${esc(locName2)}</span><div class="ds-pager"><button type="button" class="ds-pg" data-act="inv-page" data-page="${INV.page - 1}" ${INV.page <= 1 ? 'disabled' : ''}>Previous</button>${pageBtns}<button type="button" class="ds-pg" data-act="inv-page" data-page="${INV.page + 1}" ${INV.page >= pages ? 'disabled' : ''}>Next</button></div></div></div>` +
+      (low.length ? `<div class="gate warn mt" id="inv-low"><b>Low stock: ${low.length} item${low.length > 1 ? 's' : ''} at or below the reorder point</b><p class="inv-low-list">${low.map(x => `${esc(x.p.name)} at ${esc(x.l.name)}: ${x.qty} left (reorder at ${x.point})`).join('<br>')}</p></div>` : '<div class="gate mt"><b>Stock is above every reorder point.</b></div>') +
+      `<div class="card ds-card mt"><h3>Stock by location <small>this page's items · a cell turns red at or below its reorder point</small></h3>` +
+      table(['Part', 'Supplier', 'Unit cost', ...locs.map(l => esc(l.name)), 'Value'], shown.map(({ p }) => `<tr><td><b>${esc(p.name)}</b><br><span class="small muted">${esc(codeOf(p))} · Xero item ${p.sku}</span></td><td>${esc(supplier(p.supplierId)?.name)}</td><td class="num">${money(p.costCents)}</td>${locs.map(l => { const q = qtyOf(p.sku, l.id), pt = M().reorder[p.sku]?.[l.id] ?? 0; return `<td class="num" data-cell="${p.sku}|${l.id}">${q} ${pt && q <= pt ? tag('low', 'red') : ''}<br><span class="small muted">reorder ${pt}</span></td>`; }).join('')}<td class="num">${money(p.costCents * sum(locs, l => qtyOf(p.sku, l.id)))}</td></tr>`)) +
+      `<p class="small muted mt">Stock on hand is worth ${money(value)} at cost (Xero account 630 Inventory).</p></div>`;
   };
+  A['inv-cat'] = el => { INV.cat = el.dataset.tab; INV.page = 1; kit.render(); };
+  A['inv-page'] = el => { const n = Number(el.dataset.page); if (n >= 1) { INV.page = n; kit.render(); } };
+  const csvCell = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const download = (name, rows) => {
+    const blob = new Blob([rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  A['inv-export'] = () => {
+    const rows = invFiltered(stockRows());
+    download(`rackvant-stock-${today()}.csv`, [['SKU code', 'Xero item', 'Component', 'Spec', 'Category', 'Location', 'On hand', 'Allocated to jobs', 'Available', 'Reorder point', 'Status', 'Unit cost (AUD ex GST)', 'Value at cost (AUD)'],
+      ...rows.map(r => [r.code, r.p.sku, r.p.name, r.spec, r.cat, INV.loc === 'all' ? 'All locations' : locName(INV.loc), r.onHand, r.allocated, r.available, r.point, r.status, (r.p.costCents / 100).toFixed(2), (r.value / 100).toFixed(2)])]);
+    toast(`Exported ${rows.length} stock item${rows.length === 1 ? '' : 's'} to CSV.`);
+  };
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'inv-q') return;
+    INV.q = e.target.value; INV.page = 1; const pos = e.target.selectionStart; kit.render();
+    const box = document.getElementById('inv-q'); if (box) { box.focus(); try { box.setSelectionRange(pos, pos); } catch {} }
+  });
+  document.addEventListener('change', e => { if (e.target.id === 'inv-loc') { INV.loc = e.target.value; INV.page = 1; kit.render(); } });
+  // A stock item crossing its reorder point is an event automations can act on (e.g. draft a supplier PO).
+  function lowEvent(sku, loc, ref = '') { const p = part(sku); kit.emit('stock:low', { sku, loc, ref: ref || sku, label: `${codeOf(p)} ${p.name} at ${locName(loc)}: ${qtyOf(sku, loc)} left (reorder at ${M().reorder[sku]?.[loc] ?? 0})`, qty: qtyOf(sku, loc), point: M().reorder[sku]?.[loc] ?? 0 }); }
+  // Draft a reorder PO for one stock item (used by the low-stock automation). Never duplicates an open PO line.
+  function reorderPart(sku, loc = 'WH') {
+    const p = part(sku); rule(p, `Unknown stock item ${sku}.`);
+    const open = M().pos.find(x => ['draft', 'approved', 'sent', 'part received'].includes(x.status) && x.lines.some(l => l.sku === sku && l.received < l.qty));
+    if (open) return { po: open, existing: true };
+    const point = M().reorder[sku]?.[loc] ?? 0, qty = Math.max(1, point * 2 - qtyOf(sku, loc));
+    const po = newPo(p.supplierId, [{ sku, qty }], loc);
+    kit.log(`Low stock automation: draft ${po.id} for ${qty} × ${p.name} to ${locName(loc)}`, po.id);
+    return { po, existing: false };
+  }
+  // Scheduled scan helper: every item-location pair at or below its reorder point right now.
+  const lowNow = () => lowStock().map(x => ({ sku: x.p.sku, loc: x.l.id, ref: x.p.sku, label: `${codeOf(x.p)} ${x.p.name} at ${x.l.name}: ${x.qty} left (reorder at ${x.point})`, qty: x.qty, point: x.point }));
+  Object.assign(kit.api.money, { reorderPart, lowStockNow: lowNow, allocations });
   A['stock-reorder'] = () => wrap(() => {
     staffOnly();
     const low = lowStock().filter(x => x.l.id === 'WH');
@@ -521,7 +709,7 @@ function install(kit) {
       addCost(j.id, { kind: 'parts', cents: n * p.costCents, text: `${n} × ${p.name} from ${locName(v.loc)}`, sku: v.sku, qty: n, loc: v.loc });
       kit.jobAct(j, `Parts used: ${n} × ${p.name} (${money(n * p.costCents)} at cost) from ${locName(v.loc)}`);
       const pt = M().reorder[v.sku]?.[v.loc] ?? 0;
-      if (pt && qtyOf(v.sku, v.loc) <= pt) { notify('office', `Low stock: ${p.name} at ${locName(v.loc)} (${qtyOf(v.sku, v.loc)} left)`, v.sku); toast(`Recorded. ${p.name} is now low at ${locName(v.loc)}.`); }
+      if (pt && qtyOf(v.sku, v.loc) <= pt) { notify('office', `Low stock: ${p.name} at ${locName(v.loc)} (${qtyOf(v.sku, v.loc)} left)`, v.sku); lowEvent(v.sku, v.loc, j.id); toast(`Recorded. ${p.name} is now low at ${locName(v.loc)}.`); }
       else toast('Parts recorded against the job cost.');
     });
   };
@@ -826,6 +1014,125 @@ function install(kit) {
       `<p class="mt"><b>Total</b>: revenue ${money(tot.revenue)} · costs ${money(tot.cost)} · margin ${money(tot.margin)} (${tot.revenue ? pct(tot.margin / tot.revenue * 100) : '—'})</p>`;
   };
   A['profit-by'] = el => { V.profit.by = el.dataset.by; kit.render(); };
+
+  // ===== Reports & analytics (template 7, DS-09) =====
+  // One row per finished, billed job: SAMPLE history (seeded, flagged) + live CRM jobs with an invoice +
+  // imported jobs. Xero-only invoices with no job costing are left out of margin maths and listed as such.
+  const SERVICE = { inspection: 'Inspections', repair: 'Repairs', install: 'Installs', reinspection: 'Re-inspections (agreements)' };
+  const SERVICE_TONE = { inspection: 'blue', repair: 'teal', install: 'amber', reinspection: 'violet' };
+  const staffList = () => { try { return kit.api.people?.staff?.() || []; } catch { return []; } };
+  function crewOf(j) {
+    const st = staffList();
+    const byId = j.booking?.staffId && st.find(p => p.id === j.booking.staffId);
+    if (byId) return byId.name;
+    const byLabel = j.inspector && st.find(p => p.label === j.inspector);
+    if (byLabel) return byLabel.name;
+    if (j.subcontractorId) return kit.sub(j.subcontractorId)?.name || j.subcontractorId;
+    return j.inspector ? String(j.inspector).replace(/\s*\(.*\)$/, '') : 'Unassigned';
+  }
+  const actAt = (j, re) => (j.activity || []).filter(a => re.test(a.text)).map(a => a.at).sort()[0];
+  function reportRows() {
+    const H = M().reportHistory || { jobs: [] };
+    const rows = H.jobs.map(h => ({ ...h, cost: h.material + h.labour + h.subs }));
+    for (const j of kit.S.jobs.filter(x => x.invoice)) {
+      const c = jobCost(j.id);
+      const date = (M().invMeta[j.invoice.id]?.issued) || actAt(j, /invoice/i)?.slice(0, 10) || today();
+      const enquiryAt = (j.activity || []).map(a => a.at).sort()[0], approvedAt = actAt(j, /accepted|approved by the customer|customer approved/i);
+      rows.push({ id: j.id, live: true, date, service: j.agreementId ? 'reinspection' : SERVICE[j.type] ? j.type : 'inspection', crew: crewOf(j), revenue: c.revenue, material: c.parts, labour: c.labour, subs: c.subs + c.other, cost: c.cost, hours: Math.round(c.labour / 6200), enquiryAt, approvedAt, rating: null });
+    }
+    for (const h of M().history || []) {
+      const c = jobCost(h.id), w = M().workOrders.find(x => x.jobId === h.id);
+      rows.push({ id: h.id, imported: true, date: h.closedAt, service: h.type === 'repair' ? 'repair' : 'inspection', crew: w ? kit.sub(w.subId)?.name || 'Subcontractor' : 'Imported', revenue: c.revenue, material: c.parts, labour: c.labour, subs: c.subs + c.other, cost: c.cost, hours: 0, rating: w?.rating ?? null });
+    }
+    return rows;
+  }
+  // Quote decisions: won = became a job (history) or accepted; lost = sample losses, expired or declined quotes.
+  function quoteDecisions() {
+    const out = (M().reportHistory?.jobs || []).map(h => ({ date: h.date, won: true }));
+    for (const l of M().reportHistory?.lost || []) out.push({ date: l.date, won: false });
+    const latest = {};
+    for (const q of M().quotes) if (!latest[q.number] || latest[q.number].version < q.version) latest[q.number] = q;
+    for (const q of Object.values(latest)) { const st = qState(q); if (st === 'accepted') out.push({ date: (q.acceptedAt || q.sentAt || q.createdAt).slice(0, 10), won: true, ref: q.number }); else if (['expired', 'declined'].includes(st)) out.push({ date: (st === 'expired' ? q.expires : (q.declinedAt || q.sentAt || q.createdAt).slice(0, 10)), won: false, ref: q.number }); }
+    for (const j of kit.S.jobs.filter(x => x.quote?.state === 'ACCEPTED')) out.push({ date: (actAt(j, /accepted/i) || j.activity?.[0]?.at || new Date().toISOString()).slice(0, 10), won: true, ref: j.id });
+    return out;
+  }
+  // Periods. Australian financial year runs 1 July to 30 June.
+  function periodOf(key, ref = today()) {
+    const [y, m] = ref.split('-').map(Number);
+    if (key === 'quarter') { const qm = Math.floor((m - 1) / 3) * 3 + 1; const from = `${y}-${String(qm).padStart(2, '0')}-01`; const span = kit.daysUntil(ref) - kit.daysUntil(from); const pf = new Date(y, qm - 4, 1); const pfrom = `${pf.getFullYear()}-${String(pf.getMonth() + 1).padStart(2, '0')}-01`; return { from, to: ref, prevFrom: pfrom, prevTo: kit.addDays(pfrom, span), label: `Quarter to date (from ${fmtDate(from)})`, prevLabel: 'same days of last quarter', days: span + 1 }; }
+    if (key === 'fy') { const fy = m >= 7 ? y : y - 1; const from = `${fy}-07-01`; const span = kit.daysUntil(ref) - kit.daysUntil(from); const pfrom = `${fy - 1}-07-01`; return { from, to: ref, prevFrom: pfrom, prevTo: kit.addDays(pfrom, span), label: `FY${String(fy + 1).slice(2)} to date (from 1 July ${fy})`, prevLabel: `same days of FY${String(fy).slice(2)}`, days: span + 1 }; }
+    return { from: kit.addDays(ref, -29), to: ref, prevFrom: kit.addDays(ref, -59), prevTo: kit.addDays(ref, -30), label: 'Last 30 days', prevLabel: 'previous 30 days', days: 30 };
+  }
+  const inP = (d, from, to) => d && d >= from && d <= to;
+  function periodStats(rows, decisions, from, to, days) {
+    const r = rows.filter(x => inP(x.date, from, to));
+    const revenue = sum(r, x => x.revenue), cost = sum(r, x => x.cost);
+    const d = decisions.filter(x => inP(x.date, from, to)), won = d.filter(x => x.won).length;
+    const ta = r.filter(x => x.enquiryAt && x.approvedAt).map(x => (new Date(x.approvedAt) - new Date(x.enquiryAt)) / DAY);
+    return { rows: r, revenue, cost, margin: revenue ? ((revenue - cost) / revenue) * 100 : null, won, quoted: d.length, winRate: d.length ? (won / d.length) * 100 : null, turnaround: ta.length ? ta.reduce((a, b) => a + b, 0) / ta.length : null, days };
+  }
+  const workdays = (from, to) => { let n = 0; for (let d = from; d <= to; d = kit.addDays(d, 1)) { const w = new Date(d + 'T12:00').getDay(); if (w % 6) n++; } return n; };
+  const short = c => { const d = c / 100; return d >= 1000 ? `$${(d / 1000).toFixed(d >= 100000 ? 0 : 1)}k` : `$${Math.round(d)}`; };
+  const REP = { period: '30' };
+  V.reports = () => {
+    const ui = kit.ui, per = periodOf(REP.period), rows = reportRows(), dec = quoteDecisions();
+    const cur = periodStats(rows, dec, per.from, per.to, per.days), prev = periodStats(rows, dec, per.prevFrom, per.prevTo, per.days);
+    const pctDelta = (a, b) => (b ? `${a >= b ? '+' : ''}${(((a - b) / b) * 100).toFixed(1)}%` : '');
+    const ppDelta = (a, b) => (a != null && b != null ? `${a >= b ? '+' : ''}${(a - b).toFixed(1)} pts` : '');
+    const revLabel = { '30': 'Monthly revenue', quarter: 'Quarter revenue', fy: 'FY revenue to date' }[REP.period];
+    const ta = cur.turnaround, tad = ta != null && prev.turnaround != null ? ta - prev.turnaround : null;
+    const kpis = ui.kpis([
+      { label: revLabel, value: money(cur.revenue).replace(/\.\d\d$/, ''), delta: pctDelta(cur.revenue, prev.revenue), sub: `vs ${money(prev.revenue).replace(/\.\d\d$/, '')} ${per.prevLabel}`, icon: 'dollar', tone: 'blue' },
+      { label: 'Avg. gross margin', value: cur.margin == null ? '—' : `${cur.margin.toFixed(1)}%`, delta: ppDelta(cur.margin, prev.margin), sub: `Target: 35.0% minimum${cur.margin != null && cur.margin < 35 ? ' · below target' : ''}`, icon: 'percent', tone: cur.margin != null && cur.margin < 35 ? 'amber' : 'blue' },
+      { label: 'Quote win rate', value: cur.winRate == null ? '—' : `${cur.winRate.toFixed(1)}%`, delta: ppDelta(cur.winRate, prev.winRate), sub: `${cur.won} won of ${cur.quoted} decided`, icon: 'filter', tone: 'blue' },
+      { label: 'Avg. turnaround', value: ta == null ? '—' : `${ta.toFixed(1)} days`, delta: tad == null ? '' : `${tad > 0 ? '+' : ''}${tad.toFixed(1)}d`, deltaTone: tad == null ? '' : tad <= 0 ? 'up' : 'down', sub: 'Enquiry to quote approved', icon: 'clock', tone: 'blue' },
+    ]);
+    // Monthly chart: at least 6 months, more when the financial year needs it.
+    const end = new Date(per.to + 'T12:00'), first = new Date(per.from + 'T12:00');
+    const nMonths = Math.max(6, (end.getFullYear() - first.getFullYear()) * 12 + end.getMonth() - first.getMonth() + 1);
+    const months = Array.from({ length: nMonths }, (_, i) => { const d = new Date(end.getFullYear(), end.getMonth() - (nMonths - 1 - i), 1); const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; const r = rows.filter(x => x.date?.startsWith(key)); return { key, label: d.toLocaleDateString('en-AU', { month: 'short' }), revenue: sum(r, x => x.revenue), material: sum(r, x => x.material), labour: sum(r, x => x.labour), n: r.length }; });
+    const W = 640, Hh = 250, L = 52, B = 28, T = 22, top = Math.max(1, ...months.map(m => Math.max(m.revenue, m.material, m.labour)));
+    const step = 10 ** Math.floor(Math.log10(top / 100 / 4)) * 100; const tick = [1, 2, 2.5, 5, 10].map(k => k * step).find(t => top / t <= 5) || step * 10; const ymax = Math.ceil(top / tick) * tick;
+    const y = v => T + (Hh - T - B) * (1 - v / ymax), slot = (W - L - 8) / months.length, bw = Math.min(26, slot * 0.28);
+    const grid = Array.from({ length: Math.round(ymax / tick) + 1 }, (_, i) => i * tick).map(v => `<line x1="${L}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}" class="rp-grid"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" class="rp-ax">${short(v)}</text>`).join('');
+    const bars = months.map((m, i) => { const cx = L + slot * i + slot / 2; return `<g class="rp-m" data-month="${m.key}"><title>${m.label}: revenue ${money(m.revenue)}, material ${money(m.material)}, labour ${money(m.labour)} (${m.n} jobs)</title><rect x="${L + slot * i}" y="${T}" width="${slot}" height="${Hh - T - B}" class="rp-hit"/><path d="${barPath(cx - bw - 1, y(m.revenue), bw, Hh - B)}" class="rp-rev"/><path d="${barPath(cx + 1, y(m.material), bw, Hh - B)}" class="rp-mat"/>${m.revenue ? `<text x="${cx - bw / 2 - 1}" y="${y(m.revenue) - 6}" text-anchor="middle" class="rp-val">${short(m.revenue)}</text>` : ''}<text x="${cx}" y="${Hh - 8}" text-anchor="middle" class="rp-ax">${m.label}</text></g>`; }).join('');
+    const pts = months.map((m, i) => [L + slot * i + slot / 2, y(m.labour)]);
+    const line = `<polyline points="${pts.map(p => p.join(',')).join(' ')}" class="rp-lab"/>${pts.map(([x, yy]) => `<circle cx="${x}" cy="${yy}" r="4" class="rp-dot"/>`).join('')}`;
+    const chart = `<svg viewBox="0 0 ${W} ${Hh}" class="rp-chart" role="img" aria-label="Monthly revenue, material cost and labour cost for ${months[0].label} to ${months.at(-1).label}">${grid}${bars}${line}</svg>`;
+    // Revenue by service type (period).
+    const bySvc = Object.keys(SERVICE).map(k => ({ k, v: sum(cur.rows.filter(r => r.service === k), r => r.revenue) }));
+    const svcTotal = sum(bySvc, x => x.v) || 1;
+    const stack = `<div class="rp-stack" aria-hidden="true">${bySvc.filter(x => x.v).map(x => `<i class="${SERVICE_TONE[x.k]}" style="width:${(x.v / svcTotal) * 100}%"></i>`).join('')}</div>`;
+    // Crews.
+    const wd = workdays(per.from, per.to);
+    const crews = Object.values(cur.rows.reduce((g, r) => { const c = (g[r.crew] ??= { crew: r.crew, jobs: 0, revenue: 0, cost: 0, hours: 0, ratings: [] }); c.jobs++; c.revenue += r.revenue; c.cost += r.cost; c.hours += r.hours || 0; if (r.rating != null) c.ratings.push(r.rating); return g; }, {}))
+      .map(c => ({ ...c, margin: c.revenue ? ((c.revenue - c.cost) / c.revenue) * 100 : 0, util: wd ? Math.min(100, (c.hours / (wd * 7.6 * 2)) * 100) : 0, rating: c.ratings.length ? c.ratings.reduce((a, b) => a + b, 0) / c.ratings.length : null })).sort((a, b) => b.revenue - a.revenue);
+    const vanOf = name => { const p = staffList().find(s => s.name === name); const v = p && (p.van || p.vanName); if (v) return typeof v === 'string' ? v : v.name || v.id; const first = String(name).split(' ')[0]; return M().locations.find(l => l.id !== 'WH' && l.name.endsWith(first))?.name || '—'; };
+    const marginPill = m => ui.status(`${m.toFixed(1)}%`, m >= 35 ? 'green' : m >= 25 ? 'amber' : 'red');
+    const excluded = M().invoices.filter(i => inP(i.issued, per.from, per.to));
+    const sampleN = cur.rows.filter(r => r.sample).length;
+    const controls = `<label class="ds-select">${ui.icon('calendar', 16)}<select id="rep-period" aria-label="Report period">${[['30', 'Last 30 days'], ['quarter', 'This quarter'], ['fy', 'Financial year to date']].map(([k, l]) => `<option value="${k}"${k === REP.period ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+    return ui.pageHead('Reports & analytics', 'Job profitability, crew utilisation, quote conversion and service mix. Amounts in AUD ex GST.', `<button type="button" class="btn primary ds-primary" data-act="rep-export">${ui.icon('download', 16)}Export report (CSV)</button>`, controls) +
+      `<p class="small muted" id="rep-period-label">${esc(per.label)}: ${fmtDate(per.from)} to ${fmtDate(per.to)} · compared with ${esc(per.prevLabel)} (${fmtDate(per.prevFrom)} to ${fmtDate(per.prevTo)})</p>` +
+      `<div id="rep-kpis">${kpis}</div>` +
+      `<div class="rp-grid2"><div class="card ds-card" id="rep-chart"><h3>Revenue vs material &amp; labour cost</h3><p class="small muted">Monthly billings, parts at cost and crew labour from timesheets</p>
+        <div class="rp-legend"><span><i class="rp-k rev"></i>Revenue</span><span><i class="rp-k mat"></i>Material costs</span><span><i class="rp-k lab"></i>Labour cost</span></div>${chart}
+        <details class="mt"><summary class="small">Show the numbers</summary>${table(['Month', 'Jobs', 'Revenue', 'Material', 'Labour'], months.map(m => `<tr data-month="${m.key}"><td>${m.label} ${m.key.slice(0, 4)}</td><td class="num">${m.n}</td><td class="num">${money(m.revenue)}</td><td class="num">${money(m.material)}</td><td class="num">${money(m.labour)}</td></tr>`))}</details>
+        <div class="between mt"><span class="small muted">${sampleN} of ${cur.rows.length} jobs in this period are SAMPLE history seeded for the demo.</span><a href="#/profit" class="small">View cost breakdown report →</a></div></div>
+      <div class="card ds-card" id="rep-service"><h3>Revenue by service type</h3><p class="small muted">Share of billed revenue, ${esc(per.label.toLowerCase())}</p>${stack}${bySvc.map(x => `<div data-service="${x.k}">${ui.shareBar(SERVICE[x.k], money(x.v).replace(/\.\d\d$/, ''), (x.v / svcTotal) * 100, SERVICE_TONE[x.k])}</div>`).join('')}</div></div>` +
+      `<div class="card ds-card mt" id="rep-crews"><h3>Top performing crews &amp; margin</h3><p class="small muted">By crew lead or subcontractor. Utilisation is billed crew hours ÷ (${wd} working days × 7.6 h × a 2-person crew).</p>` +
+      table(['Crew lead', 'Active van', 'Jobs completed', 'Revenue billed', 'Avg. margin', 'Utilisation', 'Rating'], crews.map(c => `<tr data-crew="${esc(c.crew)}"><td>${ui.avatar(c.crew, '', 28)} <b>${esc(c.crew)}</b></td><td>${esc(vanOf(c.crew))}</td><td class="num">${c.jobs} job${c.jobs === 1 ? '' : 's'}</td><td class="num">${money(c.revenue).replace(/\.\d\d$/, '')}</td><td>${marginPill(c.margin)}</td><td class="num">${Math.round(c.util)}%</td><td>${c.rating == null ? '<span class="muted">—</span>' : `${c.rating.toFixed(1)} <span class="rp-star" aria-hidden="true">★</span> ${c.rating >= 4.8 ? 'Excellent' : c.rating >= 4.4 ? 'High' : 'Good'}`}</td></tr>`), 'No billed jobs in this period.') + `</div>` +
+      (excluded.length ? `<p class="small muted mt">${excluded.length} invoice${excluded.length > 1 ? 's' : ''} imported from Xero in this period (${money(sum(excluded, i => i.cents))}) have no job costing, so they are left out of margin and crew figures.</p>` : '');
+  };
+  function barPath(x, yTop, w, base) { const h = Math.max(0, base - yTop), r = Math.min(4, h, w / 2); if (!h) return ''; return `M${x},${base}V${yTop + r}Q${x},${yTop} ${x + r},${yTop}H${x + w - r}Q${x + w},${yTop} ${x + w},${yTop + r}V${base}Z`; }
+  A['rep-export'] = () => {
+    const per = periodOf(REP.period), rows = reportRows().filter(r => inP(r.date, per.from, per.to)).sort((a, b) => a.date.localeCompare(b.date));
+    download(`rackvant-report-${REP.period}-${today()}.csv`, [['Job', 'Date', 'Service', 'Crew lead', 'Revenue (AUD ex GST)', 'Material', 'Labour', 'Subcontractors & other', 'Margin %', 'Source'],
+      ...rows.map(r => [r.id, r.date, SERVICE[r.service], r.crew, (r.revenue / 100).toFixed(2), (r.material / 100).toFixed(2), (r.labour / 100).toFixed(2), (r.subs / 100).toFixed(2), r.revenue ? (((r.revenue - r.cost) / r.revenue) * 100).toFixed(1) : '', r.sample ? 'Sample history' : r.imported ? 'Imported' : 'CRM'])]);
+    toast(`Exported ${rows.length} jobs for ${per.label.toLowerCase()}.`);
+  };
+  document.addEventListener('change', e => { if (e.target.id === 'rep-period') { REP.period = e.target.value; kit.render(); } });
+  kit.api.money.report = (key = '30') => { const per = periodOf(key), rows = reportRows(), dec = quoteDecisions(); return { period: per, cur: periodStats(rows, dec, per.from, per.to, per.days), prev: periodStats(rows, dec, per.prevFrom, per.prevTo, per.days) }; };
 
   // ===== Subcontractor onboarding (SUB-02) =====
   const subStatus = s => { const ok = subChecks(s).every(c => c[1]); return s.active === false ? (ok ? 'ready' : 'pending') : ok ? 'active' : 'suspended'; };
@@ -1236,8 +1543,8 @@ function install(kit) {
 export default {
   id: 'money',
   nav: [
-    { group: 'Money', items: [['quotebook', 'Quotes'], ['pricebook', 'Price book'], ['jobcost', 'Job costing'], ['ar', 'Receivables'], ['cashflow', 'Cash flow (13 weeks)'], ['profit', 'Profit report'], ['xero', 'Xero sync map'], ['sync', 'Sync & webhooks']], who: 'staff' },
-    { group: 'Supply chain', items: [['suppliers', 'Suppliers'], ['pos', 'Purchase orders'], ['stock', 'Stock by location'], ['bills', 'Bills (3-way match)']], who: 'staff' },
+    { group: 'Money', items: [['quotebook', 'Quotes'], ['pricebook', 'Price book'], ['jobcost', 'Job costing'], ['ar', 'Receivables'], ['cashflow', 'Cash flow (13 weeks)'], ['profit', 'Profit report'], ['reports', 'Reports & analytics'], ['xero', 'Xero sync map'], ['sync', 'Sync & webhooks']], who: 'staff' },
+    { group: 'Supply chain', items: [['suppliers', 'Suppliers'], ['pos', 'Purchase orders'], ['stock', 'Racking inventory'], ['bills', 'Bills (3-way match)']], who: 'staff' },
     { group: 'Team & tools', items: [['sub-onboarding', 'Subcontractor onboarding'], ['sub-work', 'Work orders'], ['sub-scorecard', 'Subcontractor scorecard']], who: 'staff' },
   ],
   roleNav: { inspector: [['stock', 'Van stock']], sub: [['sub-work', 'My work orders']] },
