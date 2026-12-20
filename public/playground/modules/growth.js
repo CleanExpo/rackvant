@@ -135,7 +135,7 @@ function assign(l) {
 // ---------- nurture ----------
 function scheduleNurture(l) {
   if (G().nurture.some(n => n.leadId === l.id)) return;
-  const base = (l.createdAt || new Date().toISOString()).slice(0, 10);
+  const base = kit.localDay(l.createdAt || new Date());
   for (const d of NURTURE_DAYS) G().nurture.push({ id: kit.next('nurture', 'NU-'), leadId: l.id, day: d, due: kit.addDays(base, d), status: 'scheduled' });
 }
 function repliedSince(l) { return G().emails.some(e => e.match?.type === 'lead' && e.match.id === l.id && e.at >= (l.createdAt || '')); }
@@ -290,7 +290,7 @@ function createProvisional(input = {}) {
 }
 
 // ---------- agreements ----------
-function addMonths(d, n) { const x = new Date(d + 'T12:00'); x.setMonth(x.getMonth() + n); return x.toISOString().slice(0, 10); }
+function addMonths(d, n) { const x = new Date(d + 'T12:00'); x.setMonth(x.getMonth() + n); return kit.localDay(x); }
 function runRenewals(windowDays = 30) {
   const made = [], skipped = [];
   for (const a of G().agreements.filter(x => x.status === 'active')) {
@@ -365,7 +365,7 @@ function viewPipeline() {
   const order = Object.keys(DEFAULT_PROBS);
   const total = kit.sum(ds, d => d.value), weighted = kit.sum(ds, d => d.weighted);
   const months = [];
-  for (let i = 0; i < 6; i++) { const d = new Date(kit.today() + 'T12:00'); d.setDate(1); d.setMonth(d.getMonth() + i); months.push(d.toISOString().slice(0, 7)); }
+  for (let i = 0; i < 6; i++) { const d = new Date(kit.today() + 'T12:00'); d.setDate(1); d.setMonth(d.getMonth() + i); months.push(kit.localDay(d).slice(0, 7)); }
   const byMonth = months.map(m => [m, kit.sum(ds.filter(d => d.close === m), d => d.weighted), kit.sum(ds.filter(d => d.close === m), d => d.value)]);
   const later = kit.sum(ds.filter(d => d.close > months[5]), d => d.weighted);
   const max = Math.max(1, ...byMonth.map(x => x[2]));
@@ -476,7 +476,7 @@ export default {
   seed(S, now, k) {
     kit = kit || k;
     const iso = d => new Date(d).toISOString();
-    const dOnly = d => iso(d).slice(0, 10);
+    const dOnly = kit.localDay;
     const DAY = 86400000;
     S.growth = { rr: 0, probs: { ...DEFAULT_PROBS }, bookings: [], busy: [], nurture: [], agreements: [], emails: [], templates: [], jobEvents: {}, lastSync: null };
     // historical attributed leads, for the funnel

@@ -1,6 +1,6 @@
 // RACKVANT CRM playground. A browser-only sandbox: all records live in localStorage.
 // Workflow rules for inspections are ported from the Lucas prototype (CleanExpo/lucas, testing-store.mjs).
-import { seed } from './data.js';
+import { seed, localDay } from './data.js';
 import { MODULES } from './modules/index.js';
 import { ui } from './ui.js';
 
@@ -14,9 +14,9 @@ const money = cents => (cents / 100).toLocaleString('en-AU', { style: 'currency'
 const fmtDate = v => v ? new Date(v.length === 10 ? v + 'T00:00' : v).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 const fmtDateTime = v => v ? new Date(v).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—';
 const ago = v => { const d = (Date.now() - new Date(v)) / DAY; if (d < 1 / 24) return 'just now'; if (d < 1) return `${Math.round(d * 24)} h ago`; if (d < 0) return fmtDate(v); return `${Math.round(d)} d ago`; };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localDay(new Date());
 const daysUntil = d => Math.round((new Date(d + 'T00:00') - new Date(today() + 'T00:00')) / DAY);
-const addDays = (d, n) => new Date(new Date(d + 'T00:00').getTime() + n * DAY + 12 * 3600000).toISOString().slice(0, 10);
+const addDays = (d, n) => localDay(new Date(d + 'T12:00').getTime() + n * DAY);
 const sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
 const $ = s => document.querySelector(s);
 class RuleError extends Error {}
@@ -437,7 +437,7 @@ V.dashboard = () => {
   const active = jobs.filter(isActive);
   const crew = fieldStaff();
   const onToday = jobs.filter(j => bookedDay(j) === t && !isDone(j));
-  const doneToday = jobs.filter(j => (j.activity || []).some(e => String(e.at || '').slice(0, 10) === t && /submitted for review|inspection completed|repair complete|marked complete|report approved/i.test(e.text)));
+  const doneToday = jobs.filter(j => (j.activity || []).some(e => e.at && localDay(e.at) === t && /submitted for review|inspection completed|repair complete|marked complete|report approved/i.test(e.text)));
   const delayedJobs = jobs.filter(j => jobStatus(j)[1] === 'red');
   const overdueSites = S.sites.filter(s => daysUntil(s.nextDue) < 0);
   const newThisWeek = jobs.filter(j => (j.activity || []).some(e => /job created|created from|repair quote drafted/i.test(e.text) && Date.now() - new Date(e.at) < 7 * DAY)).length;
@@ -565,7 +565,7 @@ V.asset = id => {
   const fs = S.jobs.flatMap(j => j.findings.filter(f => f.assetId === id).map(f => ({ j, f })));
   return head(a.id, `${esc(s.name)} · ${esc(a.run)}, bay ${a.bay} · ${riskTag(a.status)}`, '', `<a href="#/assets">Asset register</a> / <a href="#/site/${s.id}">${esc(s.name)}</a> /`) +
   `<div class="grid g2"><div class="card"><h3>Bay details</h3><div class="flex" style="align-items:flex-start;gap:20px">${qr(a.id)}<dl class="kv"><dt>Manufacturer</dt><dd>${esc(a.manufacturer)}</dd><dt>Levels</dt><dd>${a.levels}</dd><dt>Beam</dt><dd>${esc(a.beam)}</dd><dt>Rated load sign</dt><dd>${esc(a.ratedLoad)}</dd><dt>QR scan opens</dt><dd class="small">${esc(location.origin)}/playground/#/asset/${esc(a.id)}</dd></dl></div></div>
-  <div class="card"><h3>Finding history</h3><ul class="list">${[...a.history.map(h => ({ at: h.at, risk: h.status, text: h.note, ref: 'Imported' })), ...fs.map(({ j, f }) => ({ at: j.booking?.at, risk: f.risk, text: f.description + (f.action ? ` · repair ${f.action}` : ''), ref: j.id }))].map(h => `<li><span>${riskTag(h.risk)} ${esc(h.text)}<br><span class="small muted">${fmtDate(h.at?.slice(0, 10))} · ${h.ref.startsWith('J-') ? `<a href="#/job/${h.ref}">${h.ref}</a>` : esc(h.ref)}</span></span></li>`).join('') || '<li class="muted">No findings recorded for this bay yet.</li>'}</ul></div></div>`;
+  <div class="card"><h3>Finding history</h3><ul class="list">${[...a.history.map(h => ({ at: h.at, risk: h.status, text: h.note, ref: 'Imported' })), ...fs.map(({ j, f }) => ({ at: j.booking?.at, risk: f.risk, text: f.description + (f.action ? ` · repair ${f.action}` : ''), ref: j.id }))].map(h => `<li><span>${riskTag(h.risk)} ${esc(h.text)}<br><span class="small muted">${fmtDate(h.at)} · ${h.ref.startsWith('J-') ? `<a href="#/job/${h.ref}">${h.ref}</a>` : esc(h.ref)}</span></span></li>`).join('') || '<li class="muted">No findings recorded for this bay yet.</li>'}</ul></div></div>`;
 };
 
 function jobsTable(js) {
@@ -801,7 +801,7 @@ V.portal = () => {
   `<div class="portal"><div class="portal-top"><b>RACKVANT · ${esc(c.name)}</b><span class="small">${esc(c.contacts[0]?.name)}</span></div><div class="portal-body">
     ${quotes.length ? `<div class="gate"><b>Repair quote${quotes.length > 1 ? 's' : ''} waiting for your approval</b>${quotes.map(q => `<p>${q.id} · ${esc(site(q.siteId).name)} · ${money(sum(q.lines, l => l.cents))} ex GST ${btn('repair-customer-approve', 'Approve', 'small primary', `data-id="${q.id}"`)}</p>`).join('')}</div>` : ''}
     <div class="grid g2"><div><h3>Your sites</h3><ul class="list">${ss.map(s => { const as = S.assets.filter(a => a.siteId === s.id); return `<li><span><b>${esc(s.name)}</b><br><span class="small muted">Next inspection due ${fmtDate(s.nextDue)}</span></span><span class="small"><span class="dot green"></span>${as.filter(a => a.status === 'green').length} <span class="dot amber"></span>${as.filter(a => a.status === 'amber').length} <span class="dot red"></span>${as.filter(a => a.status === 'red').length}</span></li>`; }).join('')}</ul>${btn('portal-damage', 'Report new damage', '', `data-id="${cid}"`)}</div>
-    <div><h3>Reports</h3><ul class="list">${reports.map(r => `<li><span>${r.id} · ${esc(site(r.siteId).name)}<br><span class="small muted">Approved ${fmtDate(r.approval.at.slice(0, 10))}</span></span>${btn('job-report', 'View', 'small', `data-id="${r.id}"`)}</li>`).join('') || '<li class="muted">No approved reports yet.</li>'}</ul>
+    <div><h3>Reports</h3><ul class="list">${reports.map(r => `<li><span>${r.id} · ${esc(site(r.siteId).name)}<br><span class="small muted">Approved ${fmtDate(r.approval.at)}</span></span>${btn('job-report', 'View', 'small', `data-id="${r.id}"`)}</li>`).join('') || '<li class="muted">No approved reports yet.</li>'}</ul>
     <h3 class="mt">Invoices</h3><ul class="list">${js.filter(j => j.invoice).map(j => `<li><span>${j.invoice.id}</span><span>${money(j.invoice.cents)} ${tag(j.invoice.state, j.invoice.state === 'PAID' ? 'green' : 'blue')}</span></li>`).join('') || '<li class="muted">None.</li>'}</ul></div></div>
   </div></div>`;
 };
@@ -1158,7 +1158,7 @@ function init() {
 const kit = {
   get S() { return S; }, V, A, ROLES, MODULES, DASH, on, emit,
   get role() { return role; }, setRole(r) { role = r; localStorage.setItem('rackvant-playground-role', r); }, who, can, isStaff,
-  esc, money, fmtDate, fmtDateTime, ago, today, daysUntil, addDays, sum, $, rule, RuleError, toast, tag, riskTag, stageCls, qr,
+  esc, money, fmtDate, fmtDateTime, localDay, ago, today, daysUntil, addDays, sum, $, rule, RuleError, toast, tag, riskTag, stageCls, qr,
   modal, field, head, btn, wrap, save, render, log, send, next, jobAct, staffOnly, route, notFound,
   customer, site, asset, job, sub, lead, jobTotal, actions, jobStatus, jobLead, jobValue, jobPriority, fieldStaff, insuranceOk, createJob, createSite, gstRate, taxInvoice,
   // Cross-module APIs. Modules set kit.api.<name> in install(); call them at run time, never at install time.
