@@ -4,6 +4,21 @@
 // Microsoft 365 shared inbox, merge-field email templates and an Outlook calendar sync model.
 // Everything is sample data in this browser. Emails and calendar events are outbox drafts/simulations only.
 import { localDay } from '../data.js';
+// Shared with the server adapter (integrations/graph/): the Graph bodies the CRM queues are the ones the real client sends.
+import { toGraphEvent, toGraphEventPatch, toGraphCancel } from '../integrations/graph-map.js';
+const CAL_MAILBOX = 'inspections@rackvant.example'; // shared calendar mailbox (sandbox address)
+// INT-07: push a booking's Outlook event through the integration queue. Create carries a transactionId, so a
+// retried create can't double-book; confirm is a PATCH; decline is POST .../cancel (organizer only).
+function queueCalendar(op, b, l, extra = {}) {
+  const sync = kit.api.sync; if (!sync?.enqueue) return null;
+  try {
+  const who = staffName(b.staffId);
+  const ev = { ref: b.id, subject: `${op === 'create' ? 'TENTATIVE: ' : ''}${b.service} · ${l.company}`, date: b.date, start: b.start, end: b.end, location: l.location, body: `${op === 'create' ? 'Provisional' : 'Confirmed'} online booking ${b.id} with ${who}.`, tentative: op === 'create' };
+  const body = op === 'create' ? toGraphEvent(ev) : op === 'update' ? toGraphEventPatch({ ...ev, tentative: false }) : toGraphCancel(extra.comment);
+  const call = { create: `POST /users/${CAL_MAILBOX}/events`, update: `PATCH /users/${CAL_MAILBOX}/events/${b.eventId}`, cancel: `POST /users/${CAL_MAILBOX}/events/${b.eventId}/cancel` }[op];
+  return sync.enqueue({ system: 'm365', op: `event-${op}`, key: `m365:event:${b.id}${op === 'create' ? '' : `:${op}`}`, recKey: `event:${b.id}`, ref: b.id, label: `Outlook event ${op} for ${b.id} (${call})`, payload: body }).item;
+  } catch (e) { console.error(e); return null; }
+}
 
 const FALLBACK_ROSTER = [
   { id: 'ST-JORDAN', name: 'Jordan (inspector)', skills: ['inspection', 'repair'] },
@@ -280,6 +295,7 @@ function createProvisional(input = {}) {
   G().bookings.unshift(b);
   const ev = kit.send('Outlook', 'Calendar event', `${staffName(b.staffId)} · shared inspections calendar`, `TENTATIVE: ${svc[0]} · ${l.company}`, `${kit.fmtDate(b.date)} ${b.start}–${b.end}\n${l.location}\nProvisional online booking ${b.id}. Office to confirm.`, b.id, 'Simulated (tentative)');
   b.eventId = `OUT-EVT-${ev.id.slice(3)}`;
+  b.graphKey = queueCalendar('create', b, l)?.key || null;
   kit.send('Outlook', 'Auto-reply draft', l.email, `Provisional booking ${b.id}: ${kit.fmtDate(b.date)} ${b.start}`, `Hi ${l.name},\n\nThanks for booking a ${svc[0].toLowerCase()} for ${kit.fmtDate(b.date)} at ${b.start}. This is a provisional booking: we'll confirm by email within one business day once we've checked site access and travel.\n\nRACKVANT\n\n(Sandbox: not sent)`, l.id, 'Draft (not sent)');
   kit.send('Slack', 'Channel post', '#bookings', `Online booking: ${l.company}`, `${svc[0]} on ${kit.fmtDate(b.date)} ${b.start} with ${staffName(b.staffId)} (provisional)`, b.id);
   kit.S.events.unshift({ at: l.createdAt, text: `Provisional online booking ${b.id} from ${l.company}`, by: 'Website', ref: l.id });
@@ -517,7 +533,7 @@ export default {
     em({ from: 'priya@harbourline.example', fromName: 'Priya Natarajan', subject: 'Re: Port Botany access tomorrow', body: 'Hi team, gatehouse has your inspector on the list for 7:45. Please bring photo ID.\nPriya' }, 0.5);
     em({ from: 'accounts@banksiahw.example', fromName: 'Banksia Accounts', subject: 'Supplier details form', body: 'Please complete the attached supplier form (ABN, bank details) before we can raise a PO.' }, 1);
     em({ from: 'lena@sunbelt.example', fromName: 'Lena Ortiz', subject: 'Re: Indicative quote', body: 'Thanks Lena here. We are reviewing the quote with finance this week.' }, 2);
-    em({ from: 'facilities.nz@gmail.com', fromName: 'Hemi Walker', subject: 'Racking question', body: 'Saw your van in Te Rapa. Do you inspect drive-in racking?' }, 0.3);
+    em({ from: 'facilities.nz.sample@gmail.invalid', fromName: 'Hemi Walker', subject: 'Racking question', body: 'Saw your van in Te Rapa. Do you inspect drive-in racking?' }, 0.3);
     // Outlook busy time for the first two field staff (EML-03)
     const ros = roster();
     let d = dOnly(now + DAY); const nextWk = x => { let y = x; while (!weekday(y)) y = kit.addDays(y, 1); return y; };
@@ -605,6 +621,7 @@ export default {
       const b = G().bookings.find(x => x.id === el.dataset.id); kit.rule(b?.status === 'provisional', 'This booking is not provisional.');
       const l = kit.lead(b.leadId);
       b.status = 'confirmed'; b.confirmedAt = new Date().toISOString(); b.confirmedBy = kit.who().label;
+      queueCalendar('update', b, l);
       kit.send('Outlook', 'Calendar event', `${staffName(b.staffId)} · shared inspections calendar`, `${b.service} · ${l.company}`, `${kit.fmtDate(b.date)} ${b.start}–${b.end}\n${l.location}\nConfirmed online booking ${b.id}`, b.id, 'Simulated');
       kit.send('Outlook', 'Email draft', l.email, `Booking confirmed: ${kit.fmtDate(b.date)} ${b.start}`, `Hi ${l.name.split(' ')[0]},\n\nYour ${b.service.toLowerCase()} is confirmed for ${kit.fmtDate(b.date)}, arrival ${b.start}–${b.end}. ${staffName(b.staffId)} will attend.\n\nRACKVANT`, l.id, 'Draft (not sent)');
       if (l.stage === 'new') l.stage = 'contacted';
@@ -614,6 +631,7 @@ export default {
     A['booking-decline'] = el => kit.modal('Decline booking', kit.field('reason', 'Reason (goes in the reply draft)', { value: 'No inspector available in your area on that day' }), 'Decline', v => {
       kit.staffOnly(); const b = G().bookings.find(x => x.id === el.dataset.id); kit.rule(b, 'That online booking was not found.'); kit.rule(b.status !== 'declined', 'This booking is already declined.'); const l = kit.lead(b.leadId);
       b.status = 'declined'; b.reason = v.reason;
+      queueCalendar('cancel', b, l, { comment: v.reason });
       kit.send('Outlook', 'Calendar event', `${staffName(b.staffId)} · shared inspections calendar`, `CANCELLED: ${b.service} · ${l.company}`, `Tentative hold ${b.eventId} removed`, b.id, 'Simulated');
       kit.send('Outlook', 'Email draft', l.email, 'About your online booking', `Hi ${l.name.split(' ')[0]},\n\nSorry, we can't make ${kit.fmtDate(b.date)} ${b.start} work: ${v.reason}. We'll call to find another time.\n\nRACKVANT`, l.id, 'Draft (not sent)');
       kit.log(`Online booking ${b.id} declined`, l.id);
