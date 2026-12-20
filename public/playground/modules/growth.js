@@ -611,7 +611,7 @@ export default {
       kit.toast('Booking confirmed. Outlook event updated and confirmation drafted.');
     });
     A['booking-decline'] = el => kit.modal('Decline booking', kit.field('reason', 'Reason (goes in the reply draft)', { value: 'No inspector available in your area on that day' }), 'Decline', v => {
-      kit.staffOnly(); const b = G().bookings.find(x => x.id === el.dataset.id); kit.rule(b && b.status !== 'declined', 'This booking is already declined.'); const l = kit.lead(b.leadId);
+      kit.staffOnly(); const b = G().bookings.find(x => x.id === el.dataset.id); kit.rule(b, 'That online booking was not found.'); kit.rule(b.status !== 'declined', 'This booking is already declined.'); const l = kit.lead(b.leadId);
       b.status = 'declined'; b.reason = v.reason;
       kit.send('Outlook', 'Calendar event', `${staffName(b.staffId)} · shared inspections calendar`, `CANCELLED: ${b.service} · ${l.company}`, `Tentative hold ${b.eventId} removed`, b.id, 'Simulated');
       kit.send('Outlook', 'Email draft', l.email, 'About your online booking', `Hi ${l.name.split(' ')[0]},\n\nSorry, we can't make ${kit.fmtDate(b.date)} ${b.start} work: ${v.reason}. We'll call to find another time.\n\nRACKVANT`, l.id, 'Draft (not sent)');
@@ -659,6 +659,7 @@ export default {
     A['quote-decline'] = el => kit.modal('Decline quote', kit.field('reason', 'Can you tell us why? (optional)', { required: false }), 'Decline', v => {
       const j = kit.job(el.dataset.id); if (kit.role === 'customer') kit.rule(j.customerId === kit.ROLES.customer.customerId, 'Not your quote.');
       kit.rule(j.stage === 'quoted' && j.quote, `${j.id} is already ${j.stage}, so its quote can no longer be declined. Call the customer to change or cancel it.`);
+      kit.rule(j.quote.state !== 'DECLINED', `Quote ${j.quote.id} is already declined.`);
       j.quote.state = 'DECLINED'; j.quote.declineReason = v.reason || 'No reason given';
       kit.jobAct(j, `Quote ${j.quote.id} declined online: ${j.quote.declineReason}`);
       kit.send('Slack', 'Channel post', '#sales', `Quote declined: ${kit.customer(j.customerId).name}`, j.quote.declineReason, j.id);

@@ -149,7 +149,8 @@ export function generateJob(round, index, weights, seed) {
   if (twists.has('accept-other-cust')) step('customer', 'quote-accept', accept, 'refuse', 'another customer\'s quote');
   if (twists.has('decline-then-book')) { step('office', 'quote-decline', { reason: 'Too dear' }, 'ok'); step('owner', 'job-book', {}, 'refuse', 'quote was declined'); }
   const cheaper = amount - 50;
-  if (twists.has('requote')) { step('office', 'quote-decline', { reason: 'Too dear' }, 'ok'); step('owner', 'job-quote', { amount: cheaper, travel }, 'ok'); }
+  // one decline is enough: a second is refused
+  if (twists.has('requote')) { if (!twists.has('decline-then-book')) step('office', 'quote-decline', { reason: 'Too dear' }, 'ok'); step('owner', 'job-quote', { amount: cheaper, travel }, 'ok'); }
   if (['accept-online', 'accept-twice', 'decline-then-book', 'requote'].some(t => twists.has(t))) step('office', 'quote-accept', accept, 'ok');
   if (twists.has('accept-twice')) step('office', 'quote-accept', accept, 'refuse', 'already accepted');
   if (twists.has('book-bad-date')) step('owner', 'job-book', { at: 'not-a-date' }, 'refuse', 'bad date');
