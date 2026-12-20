@@ -11,6 +11,7 @@ export async function runBatch(jobs) {
   const origErr = console.error;
   console.error = (...a) => { errors.push(a.map(x => (x && x.message) || String(x)).join(' ').slice(0, 200)); };
   const out = [];
+  const keep = o => (o.kind === 'Invoice draft' ? o.body || '' : (o.body || '').slice(0, 600)); // invoices are scored, so never cut them
   for (const spec of jobs) {
     const trace = [];
     let leadId = null, jobId = null, repairId = null;
@@ -34,7 +35,8 @@ export async function runBatch(jobs) {
           if (st.act === 'finding-notice') el.dataset.f = j?.findings[st.values.k]?.id;
           const fn = kit.A[st.act];
           if (!fn) throw new Error(`no action ${st.act}`);
-          if (st.act.startsWith('repair-')) el.dataset.id = repairId;
+          if (st.act.startsWith('repair-') || st.on === 'repair') el.dataset.id = repairId;
+          if (st.act === 'lead-stage') { el.dataset.id = leadId; el.dataset.stage = st.values.to; }
           let picks = null;
           if (st.act === 'repair-from-actions') { // tick this job's open actions, as on the Actions page
             picks = document.createElement('div');
@@ -76,9 +78,9 @@ export async function runBatch(jobs) {
       site: site ? { lastInspected: site.lastInspected, nextDue: site.nextDue } : null,
       customer: cust ? { country: cust.country, name: cust.name } : null,
       assets: site ? S.assets.filter(a => a.siteId === site.id).map(a => ({ id: a.id, status: a.status })) : [],
-      outbox: S.outbox.filter(o => o.ref === jobId || o.ref === leadId).map(o => ({ channel: o.channel, kind: o.kind, to: o.to, status: o.status, body: (o.body || '').slice(0, 4000) })),
+      outbox: S.outbox.filter(o => o.ref === jobId || o.ref === leadId).map(o => ({ channel: o.channel, kind: o.kind, to: o.to, status: o.status, body: keep(o) })),
       repair: repairId ? JSON.parse(JSON.stringify(S.jobs.find(x => x.id === repairId))) : null,
-      repairOutbox: repairId ? S.outbox.filter(o => o.ref === repairId).map(o => ({ channel: o.channel, kind: o.kind, to: o.to, status: o.status, body: (o.body || '').slice(0, 4000) })) : [],
+      repairOutbox: repairId ? S.outbox.filter(o => o.ref === repairId).map(o => ({ channel: o.channel, kind: o.kind, to: o.to, status: o.status, body: keep(o) })) : [],
       viewHasInjectedImg: !!document.querySelector('#view img[src="x"]'),
     });
     window.__xss = false;
