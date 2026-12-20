@@ -11,6 +11,7 @@ export function scoreJob(r) {
 
   for (const t of r.trace) {
     if (t.got === 'crash') { fail('crash', `crash:${t.act}:${t.role}`, t.error); continue; }
+    if (t.expect === 'any') continue; // e.g. processing a queue that may already be empty
     const want = t.expect === 'ok' ? 'changed' : 'unchanged';
     if (t.got !== want) fail('step', `step:${t.act}:${t.role}:${t.expect}-but-${t.got}`, t.note || t.toast);
   }
@@ -47,6 +48,25 @@ export function scoreJob(r) {
       const a = r.assets[Number(bay) % r.assets.length];
       if (a && a.status !== risk) { fail('register', `register-not-worst:${risk}-shown-${a.status}`, a.id); break; }
     }
+  }
+  if (e.ledger) { // run 2: the invoice ledger after payments, credit notes, overpayments and voids
+    const L = r.ledger, x = e.ledger;
+    if (!L) fail('money', 'ledger-missing', 'no invoice');
+    else {
+      if (L.state !== x.state) fail('money', `invoice-state:${L.state}-not-${x.state}`, `${L.state} vs ${x.state}`);
+      for (const k of ['paid', 'credited', 'balance']) if (L[k] !== x[k]) { fail('money', `ledger-${k}-wrong`, `${L[k]} vs ${x[k]}`); break; }
+      if ((L.custCredit || 0) !== x.custCredit) fail('money', 'customer-credit-wrong', `${L.custCredit} vs ${x.custCredit}`);
+      if (x.state === 'VOIDED') {
+        const ops = (L.sync || []).map(i => i.op).reverse(), v = ops.lastIndexOf('invoice-status'); // the queue lists newest first
+        if (v < 0) fail('money', 'void-not-sent-to-xero');
+        else if (ops.slice(v + 1).some(o => /^(invoice|invoice-update|payment)$/.test(o))) fail('money', 'voided-invoice-pushed-again', ops.join(','));
+        if (L.syncRecord && L.syncRecord !== 'VOIDED') fail('money', `voided-invoice-xero-status:${L.syncRecord}`);
+      }
+    }
+  }
+  if (e.labour) {
+    const ok = (r.timesheets || []).filter(t => t.status === 'approved');
+    if (ok.length !== 1 || Math.round(ok[0].hours * 100) !== e.labour) fail('stage', 'timesheet-not-approved-once', JSON.stringify(r.timesheets));
   }
   if (e.damage) {
     if (!r.damage?.job) fail('stage', 'damage-report-no-job', 'no job opened at the damaged site');

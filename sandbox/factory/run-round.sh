@@ -18,4 +18,4 @@ else
   export JEV_SCOUT="cd '$PIDEV/dashboard' && PYTHONPATH='$JEV_SRC' vercel env run -e production --non-interactive -- '$PIDEV/.venv/bin/python' -m jev_platform scout"
 fi
 cd "$REPO"
-node sandbox/factory/loop.mjs --round="$ROUND" --jobs="$JOBS" --bench="${BENCH:-1000}" --workers="${WORKERS:-6}" --jev=1 --sample="${SAMPLE:-250}" --jev-usd=1
+node sandbox/factory/loop.mjs --round="$ROUND" --jobs="$JOBS" --bench="${BENCH:-1000}" --workers="${WORKERS:-6}" --jev=1 --sample="${SAMPLE:-250}" --jev-usd=1 --run="${RUN:-1}"

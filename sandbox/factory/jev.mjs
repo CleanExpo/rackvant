@@ -53,7 +53,7 @@ export function card(s, raw) {
 }
 
 export async function prepare(repo, round, sample, rawById) {
-  const rel = `sandbox/factory/jev/r${round}`;
+  const rel = `sandbox/factory/jev/${typeof round === 'string' ? round : `r${round}`}`;
   await rm(join(repo, rel), { recursive: true, force: true }); // a re-run replaces the round's cards, never adds to them
   await mkdir(join(repo, rel), { recursive: true });
   const manPath = join(repo, '.jev-approved.json');
