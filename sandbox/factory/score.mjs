@@ -48,6 +48,12 @@ export function scoreJob(r) {
       if (a && a.status !== risk) { fail('register', `register-not-worst:${risk}-shown-${a.status}`, a.id); break; }
     }
   }
+  if (e.second) {
+    const s = r.second;
+    if (!s) fail('stage', 'second-visit-not-created');
+    else if (s.stage !== 'invoiced') fail('stage', `second-visit-stage:${s.stage}`, 'expected invoiced');
+    else if (s.invoice?.cents !== e.second) fail('money', 'second-visit-invoice-wrong', `${s.invoice?.cents} vs ${e.second}`);
+  }
   if (e.repair) {
     const p = r.repair;
     if (!p) fail('stage', 'repair-not-created');
