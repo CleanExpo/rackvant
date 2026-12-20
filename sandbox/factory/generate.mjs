@@ -66,6 +66,12 @@ export const TWISTS = {
   'repair-paid-early':  { since: 5, sev: 3, about: 'Repair marked paid before it is invoiced' },
   'repair-paid-twice':  { since: 5, sev: 3, about: 'Repair invoice marked paid twice' },
   'requote':            { since: 6, sev: 3, about: 'Customer declines, the office sends a cheaper quote, the customer accepts' },
+  'repair-sub-flow':    { since: 7, sev: 2, about: 'Subcontractor accepts, completes and bills the repair work order' },
+  'repair-sub-declines': { since: 7, sev: 3, about: 'Subcontractor declines, the office books the repair again' },
+  'repair-sub-skips':   { since: 7, sev: 3, about: 'Work order completed before it is accepted' },
+  'repair-sub-early':   { since: 7, sev: 3, about: 'Subcontractor bills before the work is complete' },
+  'repair-sub-twice':   { since: 7, sev: 3, about: 'Subcontractor bills the same work order twice' },
+  'repair-sub-late-no': { since: 7, sev: 2, about: 'Work order declined after it was accepted' },
 };
 
 export function rng(seed) {
@@ -191,7 +197,16 @@ export function generateJob(round, index, weights, seed) {
     if (twists.has('repair-early-done')) step('office', 'repair-complete', {}, 'refuse', 'nobody is booked yet');
     step('office', 'repair-assign', {}, 'ok');
     if (twists.has('repair-early-bill')) step('office', 'repair-invoice', {}, 'refuse', 'work is not done yet');
-    step('office', 'repair-complete', {}, 'ok');
+    if (twists.has('repair-sub-declines')) { step('office', 'wo-decline', { why: 'No crew that week' }, 'ok'); step('office', 'repair-assign', {}, 'ok'); }
+    if (twists.has('repair-sub-skips')) step('office', 'wo-complete', { note: 'Done' }, 'refuse', 'work order not accepted yet');
+    if (twists.has('repair-sub-early')) step('office', 'wo-bill', { ref: 'SUB-1' }, 'refuse', 'work is not complete');
+    const viaSub = ['repair-sub-flow', 'repair-sub-twice', 'repair-sub-late-no'].some(t => twists.has(t));
+    if (viaSub) step('office', 'wo-accept', {}, 'ok');
+    if (twists.has('repair-sub-late-no')) step('office', 'wo-decline', { why: 'Changed our mind' }, 'refuse', 'already accepted');
+    if (viaSub) step('office', 'wo-complete', { note: 'Beam locks fitted and bays handed back' }, 'ok');
+    else step('office', 'repair-complete', {}, 'ok');
+    if (viaSub || twists.has('repair-sub-early')) step('office', 'wo-bill', { ref: 'SUB-1' }, 'ok');
+    if (twists.has('repair-sub-twice')) step('office', 'wo-bill', { ref: 'SUB-2' }, 'refuse', 'already billed');
     if (twists.has('repair-done-twice')) step('office', 'repair-complete', {}, 'refuse', 'already complete');
     if (twists.has('repair-paid-early')) step('office', 'job-paid', {}, 'refuse', 'no repair invoice yet', 'repair');
     step('office', 'repair-invoice', {}, 'ok');
