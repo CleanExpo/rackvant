@@ -1028,7 +1028,7 @@ A['job-invoice'] = el => wrap(() => {
   send('Xero', 'Invoice draft', customer(j.customerId).name, `Invoice ${j.invoice.id}`, `${j.quote.lines.map(l => `${l.text}: ${money(l.cents)}`).join('\n')}\n\n${taxInvoice(customer(j.customerId), j.invoice.cents)}`, j.id, 'Draft (not sent)'); emit('invoice:drafted', { job: j, invoice: j.invoice });
   jobAct(j, `Invoice ${j.invoice.id} drafted in Xero`);
 });
-A['job-paid'] = el => wrap(() => { const j = job(el.dataset.id); staffOnly(); rule(j.invoice, 'Draft the invoice before recording a payment.'); j.invoice.state = 'PAID'; j.invoice.paidAt = new Date().toISOString(); emit('invoice:paid', { job: j, invoice: j.invoice }); jobAct(j, `Xero: invoice ${j.invoice.id} paid`); });
+A['job-paid'] = el => wrap(() => { const j = job(el.dataset.id); staffOnly(); rule(j.invoice, 'Draft the invoice before recording a payment.'); if (j.invoice.state === 'PAID') return toast(`Invoice ${j.invoice.id} is already paid.`); j.invoice.state = 'PAID'; j.invoice.paidAt = new Date().toISOString(); emit('invoice:paid', { job: j, invoice: j.invoice }); jobAct(j, `Xero: invoice ${j.invoice.id} paid`); });
 A['job-update'] = el => {
   const j = job(el.dataset.id);
   modal('Team update', field('channel', 'Channel', { options: ['Slack', 'Outlook'] }) + field('message', 'Message', { type: 'textarea', value: `${j.id} at ${site(j.siteId).name}: ${nextStep(j).text}` }), 'Post (simulated)', v => { send(v.channel, v.channel === 'Slack' ? 'Channel post' : 'Internal email draft', v.channel === 'Slack' ? '#inspections' : 'office@rackvant.example', `${j.id} update`, v.message, j.id); jobAct(j, `${v.channel} update posted (simulated)`); });
