@@ -1374,7 +1374,22 @@
   "sandbox/factory/jev/r6/R6-03126.md": "10c4465f184b5ce87ba850d48ff07787a929ffd2956df468cc4b698b4e01edd7",
   "sandbox/factory/jev/r6/R6-03127.md": "ff08ca915cac3fa43c25e28a4347a48ff4d942a2110d801c83d58483b7a927d0",
   "sandbox/factory/jev/r6/R6-03120.md": "d050d2fd77837a78e460263ad54dd3e89af8663fc3f919dbe3dea8589c50e20a",
-  "sandbox/factory/jev/r6/R6-03179.md": "58b1053126aaf2db50acd40df131ca07b3b1bca88e2d8e435f9d269a4485860e"
+  "sandbox/factory/jev/r6/R6-03179.md": "58b1053126aaf2db50acd40df131ca07b3b1bca88e2d8e435f9d269a4485860e",
+  "sandbox/factory/jev/r7/R7-02248.md": "7c445a88cb238fbad78188ca0ab8c4cb64fc3656ed5d15f9c89f5f84d2ad620a",
+  "sandbox/factory/jev/r7/R7-00768.md": "4eb47bd29aa02fb979400f446e8107e2e868ce0a8b5bd65b769afe8a7cec8b98",
+  "sandbox/factory/jev/r7/R7-01299.md": "a97028e07cae0f1d725f17da24319f34fcedd040787cf4e39b89be7f9abed62f",
+  "sandbox/factory/jev/r7/R7-02323.md": "c6c930342239a6ea074426e6f4f3c6def7edd35885f74efd95f1d25ea1bda1c1",
+  "sandbox/factory/jev/r7/R7-03574.md": "46dccc4530e1b514f7146602d821a1374c5ace705176a0f1959d5b18c6a0c081",
+  "sandbox/factory/jev/r7/R7-00721.md": "7d2ad00c57b988d8f6e896b68a70b5a5899cd4a11a3243ac08bb11fef830ddea",
+  "sandbox/factory/jev/r7/R7-03517.md": "fb7820926105551dabf5ae1625e80fbf3941a3611a157a182dbdb4d87233c86e",
+  "sandbox/factory/jev/r7/R7-00814.md": "533d77d642bf61bbd96aa16061db668f038d674dd82a8dc7705e93193e4a9bf4",
+  "sandbox/factory/jev/r7/R7-01387.md": "933d32f9366a4ed976445abb0645475d19f99fd51dafcee668429c900f10a12e",
+  "sandbox/factory/jev/r7/R7-03496.md": "9a226ed60b39fffa0fe8db7e9b442d2b92a5c0a72091089c14073d8693593222",
+  "sandbox/factory/jev/r7/R7-00799.md": "4183a94fb91af296ab9b41ddbe57e516f6f40956663032c14f96589fd2aef243",
+  "sandbox/factory/jev/r7/R7-01373.md": "3affab29df6741e9087d0babad130e84bd1ed56024d07a8e6df2e16b32b25258",
+  "sandbox/factory/jev/r7/R7-01324.md": "6acef2b64f55648941df38cb1c3559f3b9d9be8dc40842087ebcfaffba3ecf5c",
+  "sandbox/factory/jev/r7/R7-01348.md": "2951627bb3c7e1799076fa75b376f85860dba46273c8698c4ac678ba4ac944d9",
+  "sandbox/factory/jev/r7/R7-00749.md": "e83279e3d996339a2e72e2918e8d4d9dab8c2f20707acebe0252c5cf207f2df0"
  },
  "questions": {
   "rv-fix-urgency-a": {
