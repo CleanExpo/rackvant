@@ -1,6 +1,7 @@
 // RACKVANT CRM playground. A browser-only sandbox: all records live in localStorage.
 // Workflow rules for inspections are ported from the Lucas prototype (CleanExpo/lucas, testing-store.mjs).
 import { seed } from './data.js';
+import { MODULES } from './modules/index.js';
 
 const KEY = 'rackvant-playground-v1';
 const INBOX = 'rackvant-sandbox-inbox';
@@ -25,12 +26,19 @@ let S;
 function load() {
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch { S = null; }
   if (!S || S.version !== 1) S = seed();
+  seedModules();
   ingestInbox(false);
   save();
 }
+function fresh() { S = seed(); seedModules(); return S; }
+function seedModules() { S.mods ??= {}; for (const m of MODULES) if (m.seed && !S.mods[m.id]) { try { m.seed(S, Date.now(), kit); } catch (e) { console.error(`seed ${m.id}`, e); } S.mods[m.id] = 1; } }
+// ---------- module event bus ----------
+const BUS = {};
+function on(name, fn) { (BUS[name] ??= []).push(fn); }
+function emit(name, data = {}) { for (const fn of [...(BUS[name] || []), ...(BUS['*'] || [])]) { try { fn(data, name); } catch (e) { console.error(`handler for ${name}`, e); } } }
 function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
 function next(kind, prefix) { S.counters[kind] = (S.counters[kind] || 1) + 1; return `${prefix}${S.counters[kind] - 1}`; }
-function log(text, ref) { S.events.unshift({ at: new Date().toISOString(), text, by: who().label, ref }); S.events.length = Math.min(S.events.length, 200); }
+function log(text, ref) { S.events.unshift({ at: new Date().toISOString(), text, by: who().label, ref }); S.events.length = Math.min(S.events.length, 200); emit('log', { text, ref }); }
 function send(channel, kind, to, subject, body, ref, status = 'Simulated') {
   const item = { id: next('outbox', 'OB-'), channel, kind, to, subject, body, ref, at: new Date().toISOString(), status };
   S.outbox.unshift(item);
@@ -42,8 +50,10 @@ function ingestInbox(announce = true) {
   if (!inbox.length) return 0;
   for (const e of inbox) {
     const lead = { id: next('lead', 'L-'), name: e.name, email: e.email, company: e.company, phone: e.phone || '', location: e.location, service: e.service, size: e.size || '', timing: e.timing || '', message: e.message || '', source: 'Website (sandbox form)', stage: 'new', createdAt: e.at || new Date().toISOString() };
+    for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'referrer', 'landing', 'channel']) if (e[k]) lead[k] = e[k];
     S.leads.unshift(lead);
     S.events.unshift({ at: lead.createdAt, text: `New website enquiry from ${lead.company}`, by: 'Website', ref: lead.id });
+    emit('lead:new', { lead, raw: e });
     send('Outlook', 'Auto-reply draft', lead.email, 'We received your inspection enquiry', `Hi ${lead.name},\n\nThanks for contacting RACKVANT. We'll review your site brief and reply within one business day.\n\n(Sandbox: not sent)`, lead.id);
     send('Slack', 'Channel post', '#leads', `New enquiry: ${lead.company}`, `${lead.service} at ${lead.location}`, lead.id);
   }
@@ -77,6 +87,11 @@ const jobTotal = j => j.quote ? sum(j.quote.lines, l => l.cents) : 0;
 const actions = () => S.jobs.filter(j => j.type === 'inspection' && ['approved', 'invoiced'].includes(j.stage))
   .flatMap(j => j.findings.filter(f => f.risk !== 'green').map(f => ({ job: j, finding: f, asset: asset(f.assetId), site: site(j.siteId) })));
 const insuranceOk = s => daysUntil(s.insuranceExpiry) >= 0;
+const gstRate = c => (c?.country === 'NZ' ? 0.15 : 0.1);
+function taxInvoice(c, cents) {
+  const gst = Math.round(cents * gstRate(c));
+  return `TAX INVOICE\nFrom: RACKVANT (sample) · ${c?.country === 'NZ' ? 'NZBN 9429000000000 · GST No. 000-000-000 (sample)' : 'ABN 00 000 000 000 (sample)'}\nTo: ${c?.name} · ${c?.country === 'NZ' ? `NZBN ${c?.nzbn || 'not recorded'}` : `ABN ${c?.abn || 'not recorded'}`}\nSubtotal ex GST: ${money(cents)}\nGST ${Math.round(gstRate(c) * 100)}%: ${money(gst)}\nTotal inc GST: ${money(cents + gst)}`;
+}
 
 // ---------- UI primitives ----------
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 3200); }
@@ -123,10 +138,17 @@ const NAV = [
   ['Portals', [['portal', 'Customer portal'], ['subportal', 'Subcontractor portal']], 'any'],
   ['Sandbox', [['sandbox', 'Sandbox controls']], 'any'],
 ];
+for (const m of MODULES) for (const n of m.nav || []) {
+  const g = NAV.find(x => x[0] === n.group);
+  if (g) g[1].push(...n.items); else NAV.splice(NAV.findIndex(x => x[0] === 'Portals'), 0, [n.group, [...n.items], n.who || 'staff']);
+}
+const modAccess = r => MODULES.flatMap(m => m.access?.[r] || []);
+const modNav = r => MODULES.flatMap(m => m.roleNav?.[r] || []);
 function navFor() {
-  if (role === 'customer') return [['Customer', [['portal', 'My sites & reports']]], ['Sandbox', [['sandbox', 'Sandbox controls']]]];
-  if (role === 'sub') return [['Subcontractor', [['subportal', 'My repair jobs']]], ['Sandbox', [['sandbox', 'Sandbox controls']]]];
-  if (role === 'inspector') return [['Field', [['field', 'My inspections'], ['jobs', 'All jobs'], ['assets', 'Asset register'], ['calendar', 'Calendar']]], ['Sandbox', [['sandbox', 'Sandbox controls']]]];
+  if (ROLES[role]?.nav) return [...ROLES[role].nav(), ['Sandbox', [['sandbox', 'Sandbox controls']]]];
+  if (role === 'customer') return [['Customer', [['portal', 'My sites & reports'], ...modNav('customer')]], ['Sandbox', [['sandbox', 'Sandbox controls']]]];
+  if (role === 'sub') return [['Subcontractor', [['subportal', 'My repair jobs'], ...modNav('sub')]], ['Sandbox', [['sandbox', 'Sandbox controls']]]];
+  if (role === 'inspector') return [['Field', [['field', 'My inspections'], ['jobs', 'All jobs'], ['assets', 'Asset register'], ['calendar', 'Calendar'], ...modNav('inspector')]], ['Sandbox', [['sandbox', 'Sandbox controls']]]];
   return NAV.filter(n => n[2] !== 'field');
 }
 function counts() {
@@ -166,8 +188,9 @@ V.dashboard = () => {
       ${subsBad.length ? `<div class="gate warn mt"><b>Subcontractor compliance</b><p>${subsBad.map(s => `${esc(s.name)}: insurance ${daysUntil(s.insuranceExpiry) < 0 ? 'expired' : 'expires in ' + daysUntil(s.insuranceExpiry) + ' d'}`).join('<br>')}</p></div>` : ''}
     </div>
     <div class="card"><h3>Latest activity</h3><ul class="list feed">${S.events.slice(0, 8).map(e => `<li>${esc(e.text)}<time>${ago(e.at)} · ${esc(e.by)}</time></li>`).join('')}</ul></div>
-  </div>`;
+  </div>${(() => { const cards = DASH.map(f => { try { return f(); } catch (e) { console.error(e); return ''; } }).filter(Boolean); return cards.length ? `<div class="grid g3 mt">${cards.join('')}</div>` : ''; })()}`;
 };
+const DASH = [];
 
 V.leads = () => {
   const cols = [['new', 'New'], ['contacted', 'Contacted'], ['quoted', 'Quoted'], ['won', 'Won'], ['lost', 'Lost']];
@@ -456,7 +479,7 @@ A.goto = el => { location.href = el.dataset.to; };
 A['open-lead'] = el => { location.hash = `#/lead/${el.dataset.id}`; };
 A['new-lead'] = () => modal('New lead', field('company', 'Company') + `<div class="row">${field('name', 'Contact name')}${field('email', 'Email', { type: 'email' })}</div>` + field('location', 'Site location', { hint: 'e.g. Geelong VIC 3220, Australia' }) + field('service', 'Service', { options: ['Racking inspection', 'Warehouse racking audit', 'Inspection records and reporting', 'Repair or install'] }) + field('message', 'Notes', { type: 'textarea', required: false }) + field('source', 'Source', { options: ['Phone', 'Referral', 'Email', 'Trade show'] }), 'Add lead', v => {
   const l = { id: next('lead', 'L-'), ...v, phone: '', size: '', timing: '', stage: 'new', createdAt: new Date().toISOString() };
-  S.leads.unshift(l); log(`Lead added: ${l.company}`, l.id); location.hash = `#/lead/${l.id}`;
+  S.leads.unshift(l); log(`Lead added: ${l.company}`, l.id); emit('lead:new', { lead: l }); location.hash = `#/lead/${l.id}`;
 });
 A['lead-stage'] = el => {
   const l = lead(el.dataset.id);
@@ -532,7 +555,7 @@ A['new-job'] = el => {
   if (cid && sid) { const j = createJob(cid, sid); log(`Job ${j.id} created`, j.id); save(); location.hash = `#/job/${j.id}`; return; }
   modal('New inspection job', field('site', 'Site', { options: S.sites.map(s => [s.id, `${customer(s.customerId).name} · ${s.name}`]), value: sid }), 'Create', v => { const s = site(v.site); const j = createJob(s.customerId, s.id); log(`Job ${j.id} created`, j.id); location.hash = `#/job/${j.id}`; });
 };
-function jobAct(j, text) { j.activity.push({ at: new Date().toISOString(), text, by: who().label }); log(`${j.id}: ${text}`, j.id); }
+function jobAct(j, text) { j.activity.push({ at: new Date().toISOString(), text, by: who().label }); log(`${j.id}: ${text}`, j.id); emit('job:activity', { job: j, text }); emit(`job:${j.type}:${j.stage}`, { job: j, text }); }
 const staffOnly = () => rule(role === 'owner' || role === 'office', 'Only the owner or office can do this. Change "Playing as".');
 A['job-quote'] = el => {
   const j = job(el.dataset.id); const bays = S.assets.filter(a => a.siteId === j.siteId).length;
@@ -637,10 +660,10 @@ A['job-invoice'] = el => wrap(() => {
   if (j.invoice) return;
   rule(j.stage === 'approved', 'A human must approve the report before drafting an invoice.');
   j.invoice = { id: next('invoice', 'XI-0'), cents: jobTotal(j), state: 'DRAFT' }; j.stage = 'invoiced';
-  send('Xero', 'Invoice draft', customer(j.customerId).name, `Invoice ${j.invoice.id}`, `${j.quote.lines.map(l => `${l.text}: ${money(l.cents)}`).join('\n')}\nTotal ex GST: ${money(j.invoice.cents)}`, j.id, 'Draft (not sent)');
+  send('Xero', 'Invoice draft', customer(j.customerId).name, `Invoice ${j.invoice.id}`, `${j.quote.lines.map(l => `${l.text}: ${money(l.cents)}`).join('\n')}\n\n${taxInvoice(customer(j.customerId), j.invoice.cents)}`, j.id, 'Draft (not sent)'); emit('invoice:drafted', { job: j, invoice: j.invoice });
   jobAct(j, `Invoice ${j.invoice.id} drafted in Xero`);
 });
-A['job-paid'] = el => wrap(() => { const j = job(el.dataset.id); j.invoice.state = 'PAID'; jobAct(j, `Xero: invoice ${j.invoice.id} paid`); });
+A['job-paid'] = el => wrap(() => { const j = job(el.dataset.id); j.invoice.state = 'PAID'; j.invoice.paidAt = new Date().toISOString(); emit('invoice:paid', { job: j, invoice: j.invoice }); jobAct(j, `Xero: invoice ${j.invoice.id} paid`); });
 A['job-update'] = el => {
   const j = job(el.dataset.id);
   modal('Team update', field('channel', 'Channel', { options: ['Slack', 'Outlook'] }) + field('message', 'Message', { type: 'textarea', value: `${j.id} at ${site(j.siteId).name}: ${nextStep(j).text}` }), 'Post (simulated)', v => { send(v.channel, v.channel === 'Slack' ? 'Channel post' : 'Internal email draft', v.channel === 'Slack' ? '#inspections' : 'office@rackvant.example', `${j.id} update`, v.message, j.id); jobAct(j, `${v.channel} update posted (simulated)`); });
@@ -686,7 +709,7 @@ A['repair-complete'] = el => wrap(() => {
   j.stage = 'completed'; jobAct(j, 'Repair completed; bays returned to green');
   toast('Repair complete. Bays are green on the register.');
 });
-A['repair-invoice'] = el => wrap(() => { const j = job(el.dataset.id); staffOnly(); j.invoice = { id: next('invoice', 'XI-0'), cents: sum(j.lines, l => l.cents), state: 'DRAFT' }; j.stage = 'invoiced'; send('Xero', 'Invoice draft', customer(j.customerId).name, `Invoice ${j.invoice.id}`, `Repairs: ${money(j.invoice.cents)} ex GST`, j.id, 'Draft (not sent)'); jobAct(j, `Invoice ${j.invoice.id} drafted in Xero`); });
+A['repair-invoice'] = el => wrap(() => { const j = job(el.dataset.id); staffOnly(); j.invoice = { id: next('invoice', 'XI-0'), cents: sum(j.lines, l => l.cents), state: 'DRAFT' }; j.stage = 'invoiced'; send('Xero', 'Invoice draft', customer(j.customerId).name, `Invoice ${j.invoice.id}`, `Repairs\n\n${taxInvoice(customer(j.customerId), j.invoice.cents)}`, j.id, 'Draft (not sent)'); emit('invoice:drafted', { job: j, invoice: j.invoice }); jobAct(j, `Invoice ${j.invoice.id} drafted in Xero`); });
 A.remind = el => wrap(() => { const s = site(el.dataset.id), c = customer(s.customerId); send('Outlook', 'Email draft', c.contacts[0]?.email, `Annual racking inspection due ${fmtDate(s.nextDue)}`, `Hi ${c.contacts[0]?.name},\n\n${s.name} is due for its annual racking inspection on ${fmtDate(s.nextDue)}. Reply with a few dates that suit and we'll book it in.\n\nRACKVANT`, s.id, 'Draft (not sent)'); log(`Re-inspection reminder drafted for ${s.name}`); toast('Reminder drafted in the Outlook outbox.'); });
 A['new-sub'] = () => modal('New subcontractor', field('name', 'Business name') + field('trade', 'Trade', { value: 'Racking repair & install' }) + field('regions', 'Regions') + field('expiry', 'Insurance expiry', { type: 'date', value: addDays(today(), 365) }) + field('competence', 'Competence evidence', { required: false }), 'Add', v => { S.subcontractors.push({ id: `SC-${String(S.subcontractors.length + 1).padStart(2, '0')}`, name: v.name, trade: v.trade, regions: v.regions, insuranceExpiry: v.expiry, competence: v.competence || 'Not recorded', rating: 0, active: true }); log(`Subcontractor added: ${v.name}`); });
 A['renew-sub'] = el => modal('Record new insurance certificate', field('expiry', 'New expiry date', { type: 'date', value: addDays(today(), 365) }), 'Save', v => { const s = sub(el.dataset.id); s.insuranceExpiry = v.expiry; s.competence = s.competence.replace('Insurance certificate expired', 'Certificate renewed (sample)'); log(`Insurance renewed: ${s.name}`); });
@@ -697,27 +720,30 @@ A['portal-damage'] = el => modal('Report new damage', field('site', 'Site', { op
 });
 A['outbox-filter'] = el => { V.outbox.ch = el.dataset.ch; render(); };
 A['cal-move'] = el => { const d = Number(el.dataset.d); if (!d) V.calendar.month = null; else { const [y, m] = (V.calendar.month || today().slice(0, 7)).split('-').map(Number); const nd = new Date(y, m - 1 + d, 1); V.calendar.month = `${nd.getFullYear()}-${String(nd.getMonth() + 1).padStart(2, '0')}`; } render(); };
-A.reset = () => modal('Reset the sandbox?', '<p>All your changes in this browser are replaced with the sample business.</p>', 'Reset', () => { S = seed(); toast('Sandbox reset.'); location.hash = '#/dashboard'; });
+A.reset = () => modal('Reset the sandbox?', '<p>All your changes in this browser are replaced with the sample business.</p>', 'Reset', () => { fresh(); toast('Sandbox reset.'); location.hash = '#/dashboard'; });
 A.export = () => { const url = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = `rackvant-sandbox-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
 
 // ---------- render ----------
 function route() { const [, name = 'dashboard', id] = (location.hash || '#/dashboard').split('/'); return { name, id: id && decodeURIComponent(id) }; }
 function allowed(name) {
-  if (role === 'customer') return ['portal', 'sandbox', 'job'].includes(name);
-  if (role === 'sub') return ['subportal', 'sandbox', 'job'].includes(name);
-  if (role === 'inspector') return ['field', 'jobs', 'job', 'assets', 'asset', 'site', 'calendar', 'sandbox'].includes(name);
+  if (ROLES[role]?.views) return [...ROLES[role].views, 'sandbox'].includes(name);
+  if (role === 'customer') return ['portal', 'sandbox', 'job', ...modAccess('customer')].includes(name);
+  if (role === 'sub') return ['subportal', 'sandbox', 'job', ...modAccess('sub')].includes(name);
+  if (role === 'inspector') return ['field', 'jobs', 'job', 'assets', 'asset', 'site', 'calendar', 'sandbox', ...modAccess('inspector')].includes(name);
   return true;
 }
 function render() {
   let { name, id } = route();
-  if (!allowed(name) || !V[name]) { name = { customer: 'portal', sub: 'subportal', inspector: 'field' }[role] || 'dashboard'; id = undefined; }
+  if (!allowed(name) || !V[name]) { name = ROLES[role]?.home || { customer: 'portal', sub: 'subportal', inspector: 'field' }[role] || 'dashboard'; id = undefined; }
   if (name === 'job' && role === 'customer' && job(id)?.customerId !== ROLES.customer.customerId) name = 'portal';
   renderNav(name === 'job' ? 'jobs' : name === 'lead' ? 'leads' : name === 'customer' || name === 'site' ? 'customers' : name === 'asset' ? 'assets' : name);
   $('#view').innerHTML = V[name](id);
+  emit('render', { name, id });
   document.title = `RACKVANT CRM playground | ${name[0].toUpperCase() + name.slice(1)}`;
 }
 
 function init() {
+  if (!ROLES[role]) role = 'owner';
   load();
   const sel = $('#role');
   sel.innerHTML = Object.entries(ROLES).map(([k, r]) => `<option value="${k}" ${k === role ? 'selected' : ''}>${esc(r.label)}</option>`).join('');
@@ -736,7 +762,7 @@ function init() {
     if (e.target.id === 'sub-pick') { V.subportal.sid = e.target.value; render(); }
     if (e.target.id === 'import-file') {
       const f = e.target.files[0]; if (!f) return;
-      f.text().then(t => { const d = JSON.parse(t); rule(d && d.version === 1 && Array.isArray(d.jobs), 'That file is not a playground export.'); S = d; save(); render(); toast('Scenario loaded.'); }).catch(err => toast(err instanceof RuleError ? err.message : 'Could not read that file.'));
+      f.text().then(t => { const d = JSON.parse(t); rule(d && d.version === 1 && Array.isArray(d.jobs), 'That file is not a playground export.'); S = d; seedModules(); save(); render(); toast('Scenario loaded.'); }).catch(err => toast(err instanceof RuleError ? err.message : 'Could not read that file.'));
     }
   });
   window.addEventListener('hashchange', () => { render(); $('#main').focus({ preventScroll: true }); window.scrollTo(0, 0); });
@@ -744,4 +770,16 @@ function init() {
   window.addEventListener('focus', () => { if (ingestInbox()) render(); });
   render();
 }
+// ---------- module kit ----------
+const kit = {
+  get S() { return S; }, V, A, ROLES, MODULES, DASH, on, emit,
+  get role() { return role; }, setRole(r) { role = r; localStorage.setItem('rackvant-playground-role', r); }, who, can, isStaff,
+  esc, money, fmtDate, fmtDateTime, ago, today, daysUntil, addDays, sum, $, rule, RuleError, toast, tag, riskTag, stageCls, qr,
+  modal, field, head, btn, wrap, save, render, log, send, next, jobAct, staffOnly, route, notFound,
+  customer, site, asset, job, sub, lead, jobTotal, actions, insuranceOk, createJob, createSite, gstRate, taxInvoice,
+  // Cross-module APIs. Modules set kit.api.<name> in install(); call them at run time, never at install time.
+  api: {}, searchProviders: [],
+};
+for (const m of MODULES) { try { m.install?.(kit); } catch (e) { console.error(`install ${m.id}`, e); } }
+window.RV = kit;
 init();
