@@ -16,7 +16,7 @@ export async function runBatch(jobs) {
     const trace = [];
     let leadId = null, jobId = null, repairId = null;
     const t0 = performance.now();
-    const fp = () => { const S = kit.S; const j = jobId && S.jobs.find(x => x.id === jobId); return JSON.stringify([j, S.leads.length, S.customers.length, S.outbox.length, leadId && S.leads.find(l => l.id === leadId)?.stage, repairId && S.jobs.find(x => x.id === repairId)]); };
+    const fp = () => { const S = kit.S; const j = jobId && S.jobs.find(x => x.id === jobId); return JSON.stringify([j, S.leads.length, S.customers.length, S.outbox.length, leadId && S.leads.find(l => l.id === leadId)?.stage, repairId && [S.jobs.find(x => x.id === repairId), S.money?.workOrders.filter(w => w.jobId === repairId), S.money?.bills.filter(b => b.jobId === repairId)]]); };
     for (const st of spec.steps) {
       const s0 = performance.now();
       errors.length = 0; toastEl.textContent = '';
@@ -36,6 +36,7 @@ export async function runBatch(jobs) {
           const fn = kit.A[st.act];
           if (!fn) throw new Error(`no action ${st.act}`);
           if (st.act.startsWith('repair-') || st.on === 'repair') el.dataset.id = repairId;
+          if (st.act.startsWith('wo-')) el.dataset.id = [...(kit.S.money?.workOrders || [])].filter(w => w.jobId === repairId).sort((a, b) => ['declined', 'cancelled'].includes(a.status) - ['declined', 'cancelled'].includes(b.status))[0]?.id;
           if (st.act === 'lead-stage') { el.dataset.id = leadId; el.dataset.stage = st.values.to; }
           let picks = null;
           if (st.act === 'repair-from-actions') { // tick this job's open actions, as on the Actions page
