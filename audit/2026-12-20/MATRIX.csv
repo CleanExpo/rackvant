@@ -1,0 +1,13 @@
+journey,step,roles,desktop,tablet,mobile,happy,unhappy,unexpected,persistence,downstream_check,claude_result,second_agent_result,evidence,linear,status
+J1,Browse every website page,public,pass,pass,pass,pass,404 page returns HTTP 404,n/a,n/a,axe WCAG AA 0 violations,PASS,not run,docs/browser-verification.json,,CLAIMED
+J2,Enquiry before launch,public,pass,n/a,pass,brief downloads,empty/invalid fields refused (unit),endpoint without config returns 503,n/a,no email sent; status says not sent,PASS,not run,docs/browser-verification.json; tests/enquiry.test.mjs,,CLAIMED
+J3,Website enquiry lands as CRM lead,public>office,pass,n/a,n/a,lead + UTM,n/a,n/a,reload,Outlook auto-reply draft; Slack post,PASS,not run,full-run.json journeys[0]; capability WEB-01/02,,CLAIMED
+J4,Lead to paid inspection,office+inspector,pass,n/a,n/a,pass,submit without photos refused,double-click quote = 1 draft,reload after each of 10 steps,Xero quote+invoice; Outlook booking+report; register; next due,PASS (after fix),not run,full-run.json; shots/journey-final-job.png,UNI-4151,CLAIMED
+J5,Corrective repair to paid,office+sub,pass,n/a,n/a,pass,book before approval refused (capability),n/a,reload after each of 7 steps,bays green; Xero drafts; work order; calendar,PASS (after fix),not run,full-run.json; shots/journey-final-repair.png,UNI-4151,CLAIMED
+J6,Customer portal,customer,pass,pass,pass,own records,staff pages + other customers' jobs refused,n/a,role switch + reload,approve quote / damage report land for office (capability SVC),PASS,not run,full-run.json (access 0); shots/customer-mobile-portal.png,UNI-4154,CLAIMED
+J7,Subcontractor portal,sub,pass,pass,pass,own jobs,other subs' jobs + staff pages refused,n/a,role switch + reload,repair completion updates register (capability SUB),PASS,not run,full-run.json; shots/sub-mobile-subportal.png,UNI-4154,CLAIMED
+J8,Inspector field day,inspector,pass,pass,pass,pass,approve/invoice/leads refused,n/a,reload,Slack review post,PASS,not run,full-run.json; shots/inspector-mobile-field.png,UNI-4154,CLAIMED
+J9,Persistence and return,all,pass,n/a,n/a,pass,corrupt saved data recovers,3000-char + script-like input saved and escaped,role switch + reload unchanged,n/a,PASS,not run,full-run.json journeys (unhappy),,CLAIMED
+J10,Live enquiry in production,public,blocked,blocked,blocked,,,,,Resend email to office,BLOCKED,not run,launch not approved (RACKVANT_LAUNCH_APPROVED),,BLOCKED
+J11,Real Xero / Microsoft 365 / Slack,office,blocked,blocked,blocked,,,,,real API calls,BLOCKED,not run,sandbox simulates; adapters in PR 6,,BLOCKED
+ALL,Every role x page x width sweep,all 5,pass,pass,pass,196 role-pages,146 actions clicked + modals submitted,n/a,n/a,n/a,PASS (0 findings),not run,full-run.json,UNI-4152;UNI-4155,CLAIMED

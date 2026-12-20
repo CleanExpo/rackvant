@@ -55,7 +55,7 @@ for (const cap of catalogue.capabilities) {
       await page.goto(`${base}/playground/${hash}`);
       await page.waitForFunction(() => window.RV && document.querySelector('#view')?.children.length);
     },
-    async role(r) { await page.selectOption('#role', r); await page.waitForTimeout(50); },
+    async role(r) { if (!(await page.locator('#role').isVisible()) && await page.locator('#nav-toggle').isVisible()) await page.click('#nav-toggle'); await page.selectOption('#role', r); await page.waitForTimeout(50); },
     async go(hash) { await page.evaluate(x => { location.hash = x; }, hash); await page.waitForTimeout(60); },
     state: () => page.evaluate(() => JSON.parse(JSON.stringify(window.RV.S))),
     view: () => page.locator('#view').innerText(),
