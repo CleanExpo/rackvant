@@ -1938,7 +1938,13 @@
   "sandbox/factory/jev/run2-r5/R16-07843.md": "d0d45d49baf219daeef15cc23d60f1b33d1fdb03527b81374209b3e594ec58bd",
   "sandbox/factory/jev/run2-r5/R16-07795.md": "8b50cbb059fcdcdd705aebcb2d66c8d43943213c202b898a0b75387905c6ce0c",
   "sandbox/factory/jev/run2-r6/R17-07744.md": "eb3eb0e24c609b22a183604bc8e854718ae179f26a9ccbb9e2556fdaffe5d880",
-  "sandbox/factory/jev/run2-r6/R17-08399.md": "e6c0c727a99012e1bd27f3d754f06dabb198c3e21ea2089605cfa7e4e27535be"
+  "sandbox/factory/jev/run2-r6/R17-08399.md": "e6c0c727a99012e1bd27f3d754f06dabb198c3e21ea2089605cfa7e4e27535be",
+  "sandbox/factory/jev/run2-r7/R18-06799.md": "c44ae0202c15199cd49fcc1787b40c29faf1297528c06e93dc83758e1d71ef67",
+  "sandbox/factory/jev/run2-r7/R18-06724.md": "e2c3707f2c02d301dc848d834df9e2c8c5bd9744605ac2d329a20ba6cc0179ab",
+  "sandbox/factory/jev/run2-r7/R18-04271.md": "b9217a4945fcb1cf6989b1800debb1f3504f9edc6ac46ae6b87a67b450816f52",
+  "sandbox/factory/jev/run2-r7/R18-06749.md": "3f1908b3a85f19e3ec1356eff146e8c6c51acfc6e4e058b787e7f91d9508c8f1",
+  "sandbox/factory/jev/run2-r7/R18-09562.md": "9a3386211b986e2d0e9e5cd479035e194d0bddcf3e9bc7d4059c20f826f4ccc3",
+  "sandbox/factory/jev/run2-r7/R18-06771.md": "bb1f548c0e751395f0f2efeb95c716f6d092b6deb7e766c66b170d5c98b1e539"
  },
  "questions": {
   "rv-fix-urgency-a": {
