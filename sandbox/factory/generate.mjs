@@ -53,6 +53,18 @@ export const TWISTS = {
   'repair-bill-twice':  { since: 4, sev: 3, about: 'Office clicks repair invoice twice' },
   'repair-unapproved':  { since: 4, sev: 3, about: 'Subcontractor booked before the customer approved the repair quote' },
   'repair-other-cust':  { since: 4, sev: 3, about: 'A different customer tries to approve the repair quote' },
+  'convert-twice':      { since: 5, sev: 3, about: 'Office converts the same enquiry to a customer twice' },
+  'lost-after-won':     { since: 5, sev: 2, about: 'Office marks an enquiry lost after it became a customer' },
+  'accept-online':      { since: 5, sev: 1, about: 'Customer accepts the quote before it is booked' },
+  'accept-twice':       { since: 5, sev: 2, about: 'The same quote is accepted twice' },
+  'accept-other-cust':  { since: 5, sev: 3, about: 'A different customer tries to accept the quote' },
+  'decline-then-book':  { since: 5, sev: 3, about: 'Office books a declined quote; the customer then changes their mind' },
+  'decline-late':       { since: 5, sev: 3, about: 'Quote declined after the inspection is booked' },
+  'blank-notice':       { since: 5, sev: 3, about: 'Red-finding conversation recorded with only spaces' },
+  'blank-return':       { since: 5, sev: 2, about: 'Report returned with only spaces as the reason' },
+  'repair-done-twice':  { since: 5, sev: 2, about: 'Repair marked complete twice' },
+  'repair-paid-early':  { since: 5, sev: 3, about: 'Repair marked paid before it is invoiced' },
+  'repair-paid-twice':  { since: 5, sev: 3, about: 'Repair invoice marked paid twice' },
 };
 
 export function rng(seed) {
@@ -97,26 +109,35 @@ export function generateJob(round, index, weights, seed) {
     const x = r();
     findings.push({ bay: Math.floor(r() * nBays), risk: x < 0.15 ? 'red' : x < 0.5 ? 'amber' : 'green', description: pick(r, DAMAGE) });
   }
+  if (twists.has('blank-notice') && !findings.some(f => f.risk === 'red')) findings[0].risk = 'red';
   if (twists.has('red-no-notice') && !findings.some(f => f.risk === 'red')) findings[0].risk = 'red';
   const repair = [...twists].some(t => t.startsWith('repair'));
   if (repair && findings[0].risk === 'green') findings[0].risk = 'amber'; // a repair needs something to repair
   if (twists.has('same-bay-mixed')) { findings.push({ bay: 0, risk: 'red', description: 'Upright split at base' }); findings.push({ bay: 0, risk: 'green', description: 'Bay label checked' }); }
 
   const S = []; // steps
-  const step = (role, act, values, expect, note) => S.push({ role, act, values: values || {}, expect, note });
+  const step = (role, act, values, expect, note, on) => S.push({ role, act, values: values || {}, expect, note, ...(on ? { on } : {}) });
   const lead = { name: contact, email: `${contact.toLowerCase().replace(/[^a-z]/g, '.')}@example.test`, company, location, service: 'Racking inspection' };
 
   step('owner', 'inbox-lead', lead, 'ok');
   step('owner', 'convert-lead', { country: nz ? 'NZ' : 'AU', runs, bays }, 'ok');
+  if (twists.has('convert-twice')) step('owner', 'convert-lead', { country: nz ? 'NZ' : 'AU', runs, bays }, 'noop', 'already a customer');
+  if (twists.has('lost-after-won')) step('owner', 'lead-stage', { to: 'lost', reason: 'Clicked the wrong row' }, 'refuse', 'already a customer');
   if (twists.has('book-before-quote')) step('owner', 'job-book', {}, 'refuse', 'no quote yet');
   if (twists.has('sub-quotes')) step('sub', 'job-quote', { amount, travel }, 'refuse', 'subcontractor cannot quote');
   if (twists.has('quote-zero')) step('owner', 'job-quote', { amount: 0, travel }, 'refuse', 'zero quote');
   step('owner', 'job-quote', { amount, travel }, 'ok');
   if (twists.has('quote-twice')) step('owner', 'job-quote', { amount: amount + 100, travel }, 'refuse', 'already quoted');
+  const accept = { name: contact, agree: true };
+  if (twists.has('accept-other-cust')) step('customer', 'quote-accept', accept, 'refuse', 'another customer\'s quote');
+  if (twists.has('decline-then-book')) { step('office', 'quote-decline', { reason: 'Too dear' }, 'ok'); step('owner', 'job-book', {}, 'refuse', 'quote was declined'); }
+  if (['accept-online', 'accept-twice', 'decline-then-book'].some(t => twists.has(t))) step('office', 'quote-accept', accept, 'ok');
+  if (twists.has('accept-twice')) step('office', 'quote-accept', accept, 'refuse', 'already accepted');
   if (twists.has('book-bad-date')) step('owner', 'job-book', { at: 'not-a-date' }, 'refuse', 'bad date');
   if (twists.has('inspector-books')) step('inspector', 'job-book', {}, 'refuse', 'inspector cannot book');
   if (twists.has('book-past')) step('owner', 'job-book', { at: '2020-01-06T09:00' }, 'refuse', 'date already gone');
   step('owner', 'job-book', {}, 'ok'); // take the CRM's suggested free slot and inspector
+  if (twists.has('decline-late')) step('office', 'quote-decline', { reason: 'Changed our mind' }, 'refuse', 'already booked');
   if (twists.has('quote-after-book')) step('owner', 'job-quote', { amount: amount + 100, travel }, 'refuse', 'already booked at the quoted price');
   if (twists.has('reschedule-past')) step('owner', 'job-reschedule', { date: '2020-01-06', start: '09:00' }, 'refuse', 'date already gone');
   if (twists.has('reschedule')) step('office', 'job-reschedule', {}, 'ok'); // take the CRM's suggested other day
@@ -129,6 +150,7 @@ export function generateJob(round, index, weights, seed) {
   findings.forEach((f, k) => step('inspector', 'job-finding', f, k >= 50 ? 'refuse' : 'ok', k >= 50 ? 'over 50 findings' : undefined));
   const reds = findings.slice(0, 50).map((f, k) => ({ ...f, k })).filter(f => f.risk === 'red');
   if (twists.has('red-no-notice')) step('inspector', 'job-submit', {}, 'refuse', 'red finding without conversation');
+  if (twists.has('blank-notice') && reds.length) step('inspector', 'finding-notice', { k: reds[0].k, text: '   ' }, 'refuse', 'no conversation written down');
   for (const f of reds) step('inspector', 'finding-notice', { k: f.k }, 'ok');
   if (twists.has('inspector-invoices')) step('inspector', 'job-invoice', {}, 'refuse', 'inspector cannot invoice');
   if (twists.has('invoice-early')) step('owner', 'job-invoice', {}, 'refuse', 'not approved yet');
@@ -137,6 +159,7 @@ export function generateJob(round, index, weights, seed) {
   if (twists.has('finding-late')) step('inspector', 'job-finding', { bay: 0, risk: 'green', description: 'Late extra' }, 'refuse', 'report is in review');
   if (twists.has('reschedule-late')) step('owner', 'job-reschedule', {}, 'refuse', 'report is in review');
   if (twists.has('inspector-returns')) step('inspector', 'job-return', { why: 'Changed my mind' }, 'refuse', 'inspector cannot return');
+  if (twists.has('blank-return')) step('office', 'job-return', { why: '   ' }, 'refuse', 'no reason given');
   const lateRed = twists.has('return-new-red') && findings.length < 50 ? { bay: 0, risk: 'red', description: 'Upright split, found on the second look' } : null;
   if (lateRed) {
     step('office', 'job-return', { why: 'Check bay 1 again' }, 'ok');
@@ -166,8 +189,11 @@ export function generateJob(round, index, weights, seed) {
     step('office', 'repair-assign', {}, 'ok');
     if (twists.has('repair-early-bill')) step('office', 'repair-invoice', {}, 'refuse', 'work is not done yet');
     step('office', 'repair-complete', {}, 'ok');
+    if (twists.has('repair-done-twice')) step('office', 'repair-complete', {}, 'refuse', 'already complete');
+    if (twists.has('repair-paid-early')) step('office', 'job-paid', {}, 'refuse', 'no repair invoice yet', 'repair');
     step('office', 'repair-invoice', {}, 'ok');
     if (twists.has('repair-bill-twice')) step('office', 'repair-invoice', {}, 'noop', 'second click');
+    if (twists.has('repair-paid-twice')) { step('office', 'job-paid', {}, 'ok', undefined, 'repair'); step('office', 'job-paid', {}, 'noop', 'second click', 'repair'); }
   }
 
   const kept = findings.slice(0, 50);
