@@ -1,0 +1,343 @@
+{
+  "label": "baseline",
+  "at": "2026-12-20T09:57:53.407Z",
+  "passed": 9,
+  "total": 65,
+  "results": [
+    {
+      "id": "WEB-01",
+      "pass": true,
+      "ms": 439,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "WEB-02",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "WEB-03",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "WEB-04",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "WEB-05",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "WEB-06",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "WEB-07",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "WEB-08",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SAL-01",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SAL-02",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SAL-03",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SAL-04",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SAL-05",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "OPS-01",
+      "pass": true,
+      "ms": 6404,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "OPS-02",
+      "pass": true,
+      "ms": 128,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "OPS-03",
+      "pass": true,
+      "ms": 883,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "OPS-04",
+      "pass": true,
+      "ms": 719,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "OPS-05",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "OPS-06",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SCH-01",
+      "pass": true,
+      "ms": 114,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "SCH-02",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SCH-03",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SCH-04",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SCH-05",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SCH-06",
+      "pass": true,
+      "ms": 234,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "PPL-01",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "PPL-02",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "PPL-03",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "PPL-04",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "PPL-05",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "PPL-06",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "PPL-07",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "PPL-08",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "PPL-09",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SUB-01",
+      "pass": true,
+      "ms": 734,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "SUB-02",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SUB-03",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SUB-04",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SUB-05",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SUP-01",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SUP-02",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SUP-03",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SUP-04",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SUP-05",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SUP-06",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "FIN-01",
+      "pass": false,
+      "why": "tax invoice fields (ABN + GST) missing",
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "FIN-02",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "FIN-03",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "FIN-04",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "FIN-05",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "FIN-06",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "EML-01",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "EML-02",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "EML-03",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SVC-01",
+      "pass": true,
+      "ms": 132,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "SVC-02",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SVC-03",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "SVC-04",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "PLT-01",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "PLT-02",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "PLT-03",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "PLT-04",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "PLT-05",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "PLT-06",
+      "pass": false,
+      "why": "no check"
+    },
+    {
+      "id": "PLT-07",
+      "pass": false,
+      "why": "no check"
+    }
+  ]
+}
