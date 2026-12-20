@@ -2,8 +2,8 @@
 import { site, enquiryOpen } from '../lib/site.js';
 ---
 <section class="enquiry-box" aria-labelledby="enquiry-heading">
-  <div class="form-heading"><span class="eyebrow">Your site brief</span><h2 id="enquiry-heading">{enquiryOpen ? 'Request an inspection quote' : 'Prepare an inspection enquiry'}</h2><p>{enquiryOpen ? 'Send the details below so we can clarify the scope and availability.' : 'Online enquiries are not open yet. You can prepare and download a brief on your device. Nothing is sent to RACKVANT.'}</p></div>
-  <form id="enquiry-form" data-open={String(enquiryOpen)}>
+  <div class="form-heading"><span class="eyebrow">Your site brief</span><h2 id="enquiry-heading">{site.sandbox ? 'Send a test enquiry to the CRM playground' : enquiryOpen ? 'Request an inspection quote' : 'Prepare an inspection enquiry'}</h2><p>{site.sandbox ? 'Sandbox: this enquiry lands in the CRM playground in this browser as a new lead. Nothing is emailed or sent to RACKVANT.' : enquiryOpen ? 'Send the details below so we can clarify the scope and availability.' : 'Online enquiries are not open yet. You can prepare and download a brief on your device. Nothing is sent to RACKVANT.'}</p></div>
+  <form id="enquiry-form" data-open={String(enquiryOpen)} data-sandbox={String(site.sandbox)}>
     <div class="form-grid">
       <div class="field"><label for="name">Your name <span>(required)</span></label><input id="name" name="name" autocomplete="name" required maxlength="100" /></div>
       <div class="field"><label for="email">Work email <span>(required)</span></label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254" /></div>
@@ -19,7 +19,7 @@ import { site, enquiryOpen } from '../lib/site.js';
     <label class="checkbox-field"><input name="consent" type="checkbox" required /><span>{enquiryOpen ? 'I agree that RACKVANT can use these details to respond to this service enquiry.' : 'I understand this creates a local planning brief and does not send or book an inspection.'} <a href="/privacy/">Read the privacy information.</a></span></label>
     {enquiryOpen && <><div class="cf-turnstile" data-sitekey={site.turnstile} data-action="inspection_enquiry" data-theme="light"></div><script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script></>}
     <p id="form-status" class="form-status" role="status" aria-live="polite"></p>
-    <button class="button" id="form-submit" type="submit">{enquiryOpen ? 'Send inspection enquiry' : 'Download my site brief'}<span aria-hidden="true">↗</span></button>
+    <button class="button" id="form-submit" type="submit">{site.sandbox ? 'Send to the CRM playground' : enquiryOpen ? 'Send inspection enquiry' : 'Download my site brief'}<span aria-hidden="true">↗</span></button>
     <noscript><p class="field-help">The form needs JavaScript to prepare or send a brief. You can use the <a href="/downloads/rackvant-site-preparation-checklist.html">printable planning worksheet</a>{site.email && <> or email <a href={'mailto:' + site.email}>{site.email}</a></>}.</p></noscript>
   </form>
 </section>
@@ -35,6 +35,14 @@ import { site, enquiryOpen } from '../lib/site.js';
     if (!form.reportValidity() || !submit || !status) return;
     const data = new FormData(form);
     const values = Object.fromEntries(data.entries());
+    if (form.dataset.sandbox === 'true') {
+      const inbox = JSON.parse(localStorage.getItem('rackvant-sandbox-inbox') || '[]');
+      inbox.push({ ...values, at: new Date().toISOString() });
+      localStorage.setItem('rackvant-sandbox-inbox', JSON.stringify(inbox));
+      status.textContent = 'Sent to the CRM playground. Opening Leads…';
+      setTimeout(() => window.location.assign('/playground/#/leads'), 700);
+      return;
+    }
     if (form.dataset.open !== 'true') {
       const labels = { name: 'Name', email: 'Work email', company: 'Company', phone: 'Phone', location: 'Site location', service: 'Service interest', size: 'Approximate size', timing: 'Timing', message: 'Site brief' };
       const lines = ['RACKVANT — inspection planning brief', 'Prepared locally. Not submitted or booked.', '', ...Object.entries(labels).map(([key, label]) => `${label}: ${values[key] || 'Not supplied'}`)];

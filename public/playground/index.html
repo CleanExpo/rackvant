@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RACKVANT CRM playground | Sandbox</title>
+  <meta name="description" content="Sandbox playground for the RACKVANT CRM: leads, customers, sites, rack asset register, inspections, repairs, Xero, Outlook and Slack, all on sample data in your browser.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://rackvant-sandbox.invalid/playground/">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"RACKVANT CRM playground (sandbox)","applicationCategory":"BusinessApplication"}]}</script>
+  <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/playground/playground.css">
+  <script type="module" src="/playground/app.js"></script>
+</head>
+<body>
+  <div class="sandbox-bar" role="note"><b>SANDBOX</b> Sample data only. Everything you do is saved in this browser and nothing is sent to a real customer, inbox, calendar or accounting file. <a href="/">Open the website</a></div>
+  <div class="shell">
+    <aside class="side">
+      <a class="logo" href="/playground/"><span class="logo-mark">R</span><span>RACKVANT<small>CRM playground</small></span></a>
+      <nav id="nav" aria-label="CRM sections"></nav>
+      <div class="side-foot">
+        <label for="role">Playing as</label>
+        <select id="role"></select>
+        <p id="role-note"></p>
+      </div>
+    </aside>
+    <main id="main" tabindex="-1">
+      <h1 class="sr-only">RACKVANT CRM playground</h1>
+      <div id="view"></div>
+    </main>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="modal"><form method="dialog" id="modal-form"><div id="modal-body"></div></form></dialog>
+</body>
+</html>

@@ -1,0 +1,53 @@
+{
+  "id": "rackwise-lucas",
+  "name": "Lucas",
+  "owner": "Rackwise",
+  "environment": "local-acceptance",
+  "backend": {
+    "mode": "synthetic",
+    "storage": "Lucas local SQLite",
+    "target": "Dedicated staging backend"
+  },
+  "ai": {
+    "provider": "Anthropic",
+    "requiredForAi": true,
+    "fallback": false
+  },
+  "support": {
+    "owner": "Project maintainer",
+    "spm": "not-installed",
+    "command": ""
+  },
+  "billing": {
+    "currency": "AUD",
+    "maintenanceMonthly": null,
+    "maintenanceStatus": "Set by the project owner",
+    "vendors": [
+      {
+        "name": "DigitalOcean",
+        "purpose": "Application hosting",
+        "status": "Pending architecture and sizing"
+      },
+      {
+        "name": "Supabase",
+        "purpose": "Database and private evidence storage",
+        "status": "Pending backend compatibility"
+      },
+      {
+        "name": "Microsoft 365",
+        "purpose": "Business email and shared Outlook calendar",
+        "status": "Pending account selection"
+      },
+      {
+        "name": "Xero",
+        "purpose": "Quote and invoice drafts",
+        "status": "Demo Company to test"
+      },
+      {
+        "name": "Anthropic",
+        "purpose": "Rackwise BYOK usage",
+        "status": "Paid directly by Rackwise if used"
+      }
+    ]
+  }
+}
