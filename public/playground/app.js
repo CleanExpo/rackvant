@@ -984,6 +984,7 @@ A['finding-photo'] = el => {
 };
 A['finding-notice'] = el => {
   const j = job(el.dataset.id), f = j.findings.find(x => x.id === el.dataset.f), c = customer(j.customerId);
+  if (!f) return toast('Record the finding before the conversation about it.');
   modal('Record red-finding conversation', field('text', 'What was said, and to whom', { type: 'textarea', value: `Called ${c.contacts[0]?.name} on site. Bay ${f.assetId} offloaded and isolated; forklifts excluded until repaired.` }) + `<div><label><input type="checkbox" name="sms" checked style="width:auto"> Also queue an SMS alert to the site contact</label></div>`, 'Record', v => {
     fieldOnly(); rule(j.stage === 'booked', 'Notifications are recorded before review.');
     f.notice = { at: new Date().toISOString(), text: v.text.trim() };
