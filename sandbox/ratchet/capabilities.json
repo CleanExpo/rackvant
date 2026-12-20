@@ -1,5 +1,5 @@
 {
- "version": 2,
+ "version": 3,
  "pinned": "2026-12-20",
  "purpose": "What an Australian/NZ field-service start-up needs in one CRM to grow from 1 to 50 staff with contractors, subcontractors and suppliers. Each capability passes only when its browser check drives the playground UI and the outcome is visible in the UI or the saved state.",
  "domains": {
@@ -17,7 +17,8 @@
   "SEC": "Tenancy and access (proved adversarially)",
   "CMP": "AU/NZ compliance detail",
   "INT": "Integration reliability",
-  "UX": "Usability at 50 staff"
+  "UX": "Usability at 50 staff",
+  "DS": "Design system parity with the client templates"
  },
  "capabilities": [
   {
@@ -335,7 +336,44 @@
   {
    "id": "UX-02",
    "t": "Command palette (Ctrl/Cmd+K) to jump to any view or quick-create a lead, job, timesheet or case"
+  },
+  {
+   "id": "DS-01",
+   "t": "App shell matches the templates: white sidebar with an outline icon per item and a pale-blue active pill, top bar with search and round bell (unread count), messages and settings buttons, page title with subtitle and a primary action with a plus icon; no sideways scroll at 390px on every main view"
+  },
+  {
+   "id": "DS-02",
+   "t": "KPI card component (label, large value, tinted round icon chip, delta pill, sub line) computed from live data on Dashboard, Technicians, Inventory, Automation and Reports"
+  },
+  {
+   "id": "DS-03",
+   "t": "Dashboard in the template layout: KPI row, Alerts & delays list with typed tags and working action links, Recent activity table with status pills, crew locations panel drawn from real site regions (no invented street map)"
+  },
+  {
+   "id": "DS-04",
+   "t": "Dispatch & routes day timeline: hour axis 7am-5pm, job blocks placed by real start and duration, travel blocks, current-time line, crew status, unassigned jobs list with hours and value that books through the same rules"
+  },
+  {
+   "id": "DS-05",
+   "t": "Jobs board: filter pills with counts, stage columns, cards with ID chip, site, value, lead, date and priority pill; switch between board and list"
+  },
+  {
+   "id": "DS-06",
+   "t": "Technicians & crews: card grid with avatar, presence dot and status pill, role, van, current job, licence chips, certification expiry line coloured by urgency, tabs by type and filter by licence"
+  },
+  {
+   "id": "DS-07",
+   "t": "Racking inventory: category pills, SKU table with warehouse, allocated and available quantities, In stock / Low / Out pills, search, pagination and CSV export"
+  },
+  {
+   "id": "DS-08",
+   "t": "Automation & workflows: KPI row, category tabs with counts, rule cards with WHEN/THEN, toggle switch, target, frequency, runs and tags; toggling a card really switches the rule"
+  },
+  {
+   "id": "DS-09",
+   "t": "Reports & analytics: period selector, KPI row with deltas, revenue vs material & labour chart from real job data, revenue by service type bars, crew performance table, CSV export"
   }
  ],
- "pinned_v2": "2026-12-20 after round 1 judge (openai/gpt-5.2, 37/50)"
+ "pinned_v2": "2026-12-20 after round 1 judge (openai/gpt-5.2, 37/50)",
+ "pinned_v3": "2026-12-20: client design templates (sandbox/ratchet/design/1-7) become the design system"
 }
