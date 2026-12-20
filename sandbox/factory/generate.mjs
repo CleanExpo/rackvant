@@ -65,6 +65,7 @@ export const TWISTS = {
   'repair-done-twice':  { since: 5, sev: 2, about: 'Repair marked complete twice' },
   'repair-paid-early':  { since: 5, sev: 3, about: 'Repair marked paid before it is invoiced' },
   'repair-paid-twice':  { since: 5, sev: 3, about: 'Repair invoice marked paid twice' },
+  'requote':            { since: 6, sev: 3, about: 'Customer declines, the office sends a cheaper quote, the customer accepts' },
 };
 
 export function rng(seed) {
@@ -131,7 +132,9 @@ export function generateJob(round, index, weights, seed) {
   const accept = { name: contact, agree: true };
   if (twists.has('accept-other-cust')) step('customer', 'quote-accept', accept, 'refuse', 'another customer\'s quote');
   if (twists.has('decline-then-book')) { step('office', 'quote-decline', { reason: 'Too dear' }, 'ok'); step('owner', 'job-book', {}, 'refuse', 'quote was declined'); }
-  if (['accept-online', 'accept-twice', 'decline-then-book'].some(t => twists.has(t))) step('office', 'quote-accept', accept, 'ok');
+  const cheaper = amount - 50;
+  if (twists.has('requote')) { step('office', 'quote-decline', { reason: 'Too dear' }, 'ok'); step('owner', 'job-quote', { amount: cheaper, travel }, 'ok'); }
+  if (['accept-online', 'accept-twice', 'decline-then-book', 'requote'].some(t => twists.has(t))) step('office', 'quote-accept', accept, 'ok');
   if (twists.has('accept-twice')) step('office', 'quote-accept', accept, 'refuse', 'already accepted');
   if (twists.has('book-bad-date')) step('owner', 'job-book', { at: 'not-a-date' }, 'refuse', 'bad date');
   if (twists.has('inspector-books')) step('inspector', 'job-book', {}, 'refuse', 'inspector cannot book');
@@ -204,7 +207,7 @@ export function generateJob(round, index, weights, seed) {
     id: `R${round}-${String(index).padStart(5, '0')}`, round, twists: [...twists], lead, nz, runs, bays,
     steps: S,
     expect: {
-      finalStage: 'invoiced', paid: !twists.has('not-paid'), totalCents: (amount + travel) * 100,
+      finalStage: 'invoiced', paid: !twists.has('not-paid'), totalCents: ((twists.has('requote') ? cheaper : amount) + travel) * 100,
       gstPct: nz ? 15 : 10, findings: kept.length, worstByBay: worst, ...(repair ? { repair: true } : {}),
     },
   };
