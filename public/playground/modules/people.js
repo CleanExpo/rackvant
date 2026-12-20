@@ -1,6 +1,7 @@
 // People & operations module: team directory, onboarding, licences, timesheets -> Xero Payroll draft, leave,
 // permissions matrix (custom roles), org chart, WHS register, training, dispatch board, pre-start SWMS/JHA and the growth plan.
 // Owns kit.api.people. All sample data; nothing leaves the browser.
+import { localDay } from '../data.js';
 
 const NS = 'ppl';
 const CASUAL_LOADING = 0.25;
@@ -79,6 +80,14 @@ const ROADMAP = [
   [36, 50, 'General manager operations, finance manager, training coordinator', 'Owner moves to strategy. Each state runs its own dispatch board; the CRM roles matrix keeps access tight.'],
 ];
 
+// Vans (DS-04 / DS-06): the fleet each field crew drives. crew[0] is the crew lead. Sample regos.
+const VANS = [
+  { id: 'VAN-01', name: 'Van 01', model: 'Ford Transit', rego: 'RVN-101 (NSW)', base: 'Sydney NSW', crew: ['P-01'] },
+  { id: 'VAN-02', name: 'Van 02', model: 'Toyota HiAce', rego: 'RVN-102 (NSW)', base: 'Sydney NSW', crew: ['P-03', 'P-06'] },
+  { id: 'VAN-03', name: 'Van 03', model: 'Mercedes Sprinter', rego: 'RVN-103 (QLD)', base: 'Brisbane QLD', crew: ['P-05'] },
+  { id: 'VAN-04', name: 'Van 04', model: 'Ford Transit', rego: 'RVN104 (NZ)', base: 'Christchurch', crew: ['P-04'] },
+];
+
 let kit;
 const P = () => kit.S[NS];
 const esc = v => kit.esc(v);
@@ -107,6 +116,14 @@ function hoursWhy(j) {
   return `${bays} bays × ${HOURS_PER_BAY} h a bay${bays * HOURS_PER_BAY < MIN_JOB_HOURS ? `, minimum ${MIN_JOB_HOURS} h` : ''}`;
 }
 const estHours = j => Number(j?.booking?.hours) || jobHours(j);
+// A site too big for one day is visited over several: kit.visits lists every day; here day 1 also gets estimated hours.
+const VISIT_MAX = 10, VISIT_SPLIT = 8;
+const totalHours = j => Number(j?.booking?.totalHours) || estHours(j);
+const visits = j => kit.visits(j).map((v, i) => i ? v : { ...v, hours: estHours(j) });
+const visitOn = (j, date) => visits(j).find(v => v.date === date);
+const lastVisit = j => visits(j).at(-1)?.date;
+const leaveClashes = l => kit.S.jobs.filter(j => j.stage === 'booked' && jobStaffId(j) === l.staffId && visits(j).some(v => v.date >= l.from && v.date <= l.to));
+const daysText = j => visits(j).length > 1 ? `${visits(j).length} days on site: ${visits(j).map(v => `${kit.fmtDate(v.date)} ${v.start} (${v.hours} h)`).join(', ')}` : '';
 const toMin = t => { const [h, m] = String(t || '').split(':').map(Number); return h * 60 + (m || 0); };
 const toTime = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
 const fmtMins = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
@@ -182,6 +199,7 @@ function dayBlock(p, date) {
   if (p.status === 'inactive') return `${p.name} no longer works here.`;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return 'Pick a valid date.';
   if (p.start && date < p.start) return `${p.name} does not start until ${kit.fmtDate(p.start)}.`;
+  if (p.leaving && date > p.leaving) return `${p.name}'s employment ends on ${kit.fmtDate(p.leaving)}.`;
   if (dow(date) === 0 || dow(date) === 6) return `${kit.fmtDate(date)} is a weekend.`;
   if (holiday(date, p.country)) return `${kit.fmtDate(date)} is a public holiday (${holiday(date, p.country)}) for ${p.name}.`;
   const lv = onLeave(p.id, date);
@@ -192,9 +210,10 @@ function dayBlock(p, date) {
 function commitments(staffId, date, exceptJobId) {
   const out = [];
   for (const j of kit.S.jobs) {
-    if (j.id === exceptJobId || !j.booking?.at || bookingDate(j) !== date || jobStaffId(j) !== staffId) continue;
-    const from = toMin(j.booking.at.slice(11, 16));
-    out.push({ from, to: from + Math.round(estHours(j) * 60), region: siteRegion(kit.site(j.siteId)), label: `${j.id} at ${kit.site(j.siteId)?.name || 'site'}`, ref: j.id });
+    const vis = j.id === exceptJobId || jobStaffId(j) !== staffId ? null : visitOn(j, date);
+    if (!vis) continue;
+    const from = toMin(vis.start);
+    out.push({ from, to: from + Math.round(vis.hours * 60), region: siteRegion(kit.site(j.siteId)), label: `${j.id} at ${kit.site(j.siteId)?.name || 'site'}`, ref: j.id });
   }
   for (const b of kit.S.growth?.bookings || []) if (b.staffId === staffId && b.date === date && ['provisional', 'confirmed'].includes(b.status) && !b.jobId) out.push({ from: toMin(b.start), to: b.end ? toMin(b.end) : toMin(b.start) + 120, region: regionOf(kit.lead(b.leadId)?.location), label: `online booking ${b.id}`, ref: b.id });
   for (const b of kit.S.growth?.busy || []) if (b.staffId === staffId && b.date === date) out.push({ from: toMin(b.start), to: toMin(b.end), region: null, label: 'Outlook busy time', ref: b.id });
@@ -272,7 +291,9 @@ function freeSlots(fromDate = kit.today(), days = 10, jobType = 'inspection', op
   return out;
 }
 function labourCents(jobId) { return kit.sum((P()?.timesheets || []).filter(t => t.jobId === jobId && ['approved', 'exported'].includes(t.status)), t => tsCost(t)); }
-function tsCost(t) { const p = person(t.staffId); if (!p) return 0; return Math.round(t.hours * rates(p, t.date).cost * (t.kind === 'Overtime' ? 1.5 : 1)); }
+// Job labour cost: award-covered staff are costed on what they are actually paid for the hours (PAY-06: overtime,
+// weekend and public holiday rates, casual minimum engagement), times the same on-cost factor; others as before.
+function tsCost(t) { const p = person(t.staffId); if (!p) return 0; if (awardCovered(p)) { const r = rates(p, t.date); return Math.round(tsPay(t) * r.cost / r.base); } return Math.round(t.hours * rates(p, t.date).cost * (t.kind === 'Overtime' ? 1.5 : 1)); }
 
 // ---------- booking and rescheduling (dispatch board, job page, Today view) ----------
 const liveEvent = (o, jobId) => o.ref === jobId && o.channel === 'Outlook' && o.kind === 'Calendar event' && !/^CANCELLED/.test(o.subject || '');
@@ -286,30 +307,39 @@ function assign(jobId, staffId, date, start = '08:00', hours, opts = {}) {
   const j = kit.job(jobId);
   kit.rule(j && j.type === 'inspection', 'Pick an inspection job.');
   kit.rule(['quoted', 'booked'].includes(j.stage), j.stage === 'enquiry' ? `${j.id} needs a quote before it can be booked. Draft the quote on the job first.` : `${j.id} is already ${j.stage}; it cannot be rebooked.`);
+  kit.rule(j.stage !== 'quoted' || j.quote?.state !== 'DECLINED', `The customer declined the quote for ${j.id}. They need to accept it before it can be booked.`);
   const p = person(staffId); kit.rule(p, 'Pick a team member.');
   const q = qualified(staffId, 'inspection'); kit.rule(q.ok, q.why);
   kit.rule(/^\d{2}:\d{2}$/.test(start || ''), 'Enter a start time like 08:00.');
   kit.rule(/^\d{4}-\d{2}-\d{2}$/.test(date || '') && date >= kit.today(), 'That day has passed. Pick today or a later date.');
-  const h = Number(hours) > 0 ? Math.round(Number(hours) * 4) / 4 : estHours(j);
-  kit.rule(h >= 0.5 && h <= 10, 'A booking is between half an hour and 10 hours on site. Split a bigger site over several days.');
-  const prev = j.stage === 'booked' && j.booking?.at ? { at: j.booking.at, staffId: jobStaffId(j), hours: estHours(j), name: person(jobStaffId(j))?.name || j.inspector } : null;
-  if (prev) kit.rule(!(prev.at === `${date}T${start}` && prev.staffId === staffId && prev.hours === h), 'That is the booking it already has. Pick a new time or person.');
+  const total = Number(hours) > 0 ? Math.round(Number(hours) * 4) / 4 : totalHours(j);
+  kit.rule(total >= 0.5 && total <= 80, 'A booking is between half an hour and 80 hours on site.');
+  const h = total > VISIT_MAX ? VISIT_SPLIT : total; // day 1; the rest follows on this person's next free days
+  const prev = j.stage === 'booked' && j.booking?.at ? { at: j.booking.at, staffId: jobStaffId(j), hours: totalHours(j), name: person(jobStaffId(j))?.name || j.inspector } : null;
+  if (prev) kit.rule(!(prev.at === `${date}T${start}` && prev.staffId === staffId && prev.hours === total), 'That is the booking it already has. Pick a new time or person.');
   const a = isAvailable(staffId, date, { start, hours: h, siteId: j.siteId, exceptJobId: j.id }); kit.rule(a.ok, a.why);
+  const moreDays = [];
+  for (let left = total - h, d = date, i = 0; left > 0; i++) {
+    kit.rule(i < 60, `${p.name} does not have enough free days in the next 60 to finish this ${total} h site. Pick another start or person.`);
+    d = kit.addDays(d, 1); const dayHours = Math.min(VISIT_SPLIT, left);
+    if (isAvailable(staffId, d, { start, hours: dayHours, siteId: j.siteId, exceptJobId: j.id }).ok) { moreDays.push({ date: d, start, hours: dayHours }); left -= dayHours; }
+  }
   const s = kit.site(j.siteId), c = kit.customer(j.customerId);
   const trip = travelPlan(p, date, toMin(start), siteRegion(s), j.id);
   const old = j.booking || {};
-  j.booking = { ...old, at: `${date}T${start}`, end: toTime(toMin(start) + Math.round(h * 60)), calendarId: old.calendarId || `OUT-CAL-${kit.next('cal', '')}`, hours: h, staffId, travelMins: trip.mins, travelFrom: trip.from };
+  j.booking = { ...old, at: `${date}T${start}`, end: toTime(toMin(start) + Math.round(h * 60)), calendarId: old.calendarId || `OUT-CAL-${kit.next('cal', '')}`, hours: h, staffId, travelMins: trip.mins, travelFrom: trip.from, totalHours: moreDays.length ? total : undefined, moreDays: moreDays.length ? moreDays : undefined };
+  const span = daysText(j);
   j.inspector = p.label; j.inspectorId = p.id;
   if (j.stage === 'quoted') { j.stage = 'booked'; if (j.quote) j.quote.state = 'ACCEPTED'; }
   const when = kit.fmtDateTime(j.booking.at);
-  const evTo = `${p.email}; Shared inspections calendar`, evSubject = `Inspection: ${s.name} (${j.id})`, evBody = eventText(j, p, date, start, h, trip);
-  const smsBody = `RACKVANT: reminder, ${firstName(p)} arrives ${kit.fmtDate(date)} at ${start} for your racking inspection at ${s.name}. Reply STOP to opt out.\n(Queued to send ${kit.fmtDate(prevWorkDay(date))} 9:00 am)`;
-  const smsStatus = `Scheduled for ${prevWorkDay(date)} 09:00 (simulated)`;
+  const evTo = `${p.email}; Shared inspections calendar`, evSubject = `Inspection: ${s.name} (${j.id})`, evBody = eventText(j, p, date, start, h, trip) + (span ? `\n${span}` : '');
+  // One day-before reminder for every day on site. Returns the first.
+  const remind = () => visits(j).map(v => kit.send('SMS', 'Day-before reminder (scheduled)', c.contacts[0]?.phone || 'site contact', `Reminder for ${kit.fmtDate(v.date)}`, `RACKVANT: reminder, ${firstName(p)} arrives ${kit.fmtDate(v.date)} at ${v.start} for your racking inspection at ${s.name}. Reply STOP to opt out.\n(Queued to send ${kit.fmtDate(prevWorkDay(v.date))} 9:00 am)`, j.id, `Scheduled for ${prevWorkDay(v.date)} 09:00 (simulated)`))[0];
   if (!prev) {
     j.booking.eventOb = kit.send('Outlook', 'Calendar event', evTo, evSubject, evBody, j.id).id;
-    j.booking.noticeOb = kit.send('Outlook', 'Booking confirmation draft', c.contacts[0]?.email || c.name, `Racking inspection confirmed: ${kit.fmtDate(date)}`, `Hi ${c.contacts[0]?.name || ''},\n\nYour racking inspection at ${s.name} is booked for ${when}. ${firstName(p)} from RACKVANT will arrive at ${start} and needs about ${h} hours on site.\n\nPlease reply in writing to confirm aisles will be clear and forklift traffic paused in the runs being inspected.\n\nKind regards,\nRACKVANT`, j.id, 'Draft (not sent)').id;
-    j.booking.smsOb = kit.send('SMS', 'Day-before reminder (scheduled)', c.contacts[0]?.phone || 'site contact', `Reminder for ${kit.fmtDate(date)}`, smsBody, j.id, smsStatus).id;
-    kit.jobAct(j, `Booked for ${when} to ${j.booking.end} (${h} h) with ${p.name}; travel ${fmtMins(trip.mins)} from ${trip.from}`);
+    j.booking.noticeOb = kit.send('Outlook', 'Booking confirmation draft', c.contacts[0]?.email || c.name, `Racking inspection confirmed: ${kit.fmtDate(date)}`, `Hi ${c.contacts[0]?.name || ''},\n\nYour racking inspection at ${s.name} is booked for ${when}. ${firstName(p)} from RACKVANT will arrive at ${start} and needs about ${total} hours on site${span ? ` over ${moreDays.length + 1} days.\n${span}` : ''}.\n\nPlease reply in writing to confirm aisles will be clear and forklift traffic paused in the runs being inspected.\n\nKind regards,\nRACKVANT`, j.id, 'Draft (not sent)').id;
+    j.booking.smsOb = remind().id;
+    kit.jobAct(j, `Booked for ${when} to ${j.booking.end} (${h} h) with ${p.name}${span ? `; ${span}` : ''}; travel ${fmtMins(trip.mins)} from ${trip.from}`);
     kit.emit('people:assigned', { job: j, staffId, date });
     return j;
   }
@@ -323,10 +353,10 @@ function assign(jobId, staffId, date, start = '08:00', hours, opts = {}) {
   for (const o of kit.S.outbox.filter(x => liveEvent(x, j.id) && x !== ev)) { o.status = 'Cancelled'; o.subject = `CANCELLED: ${o.subject}`; o.cancelledAt = stamp; } // tidy any stray duplicate events
   const cancelled = [];
   for (const o of kit.S.outbox.filter(x => reminderSms(x, j.id) && x.status !== 'Cancelled')) { o.status = 'Cancelled'; o.cancelledAt = stamp; o.body = `${o.body}\n(Cancelled ${kit.fmtDateTime(stamp)}: booking moved to ${when})`; cancelled.push(o.id); }
-  const sms = kit.send('SMS', 'Day-before reminder (scheduled)', c.contacts[0]?.phone || 'site contact', `Reminder for ${kit.fmtDate(date)}`, smsBody, j.id, smsStatus);
+  const sms = remind();
   for (const o of kit.S.outbox.filter(x => customerNotice(x, j.id))) { o.status = 'Superseded (not sent)'; o.supersededAt = stamp; }
   const reason = String(opts.reason || '').trim();
-  const notice = kit.send('Outlook', 'Reschedule notice draft', c.contacts[0]?.email || c.name, `Racking inspection moved to ${kit.fmtDate(date)} ${start}`, `Hi ${c.contacts[0]?.name?.split(' ')[0] || ''},\n\nWe need to move your racking inspection at ${s.name}.\n\nWas: ${kit.fmtDateTime(prev.at)}\nNow: ${when} to ${j.booking.end} with ${p.name}${reason ? `\nWhy: ${reason}` : ''}\n\n${moved ? 'Because the day has changed, please reply in writing again to confirm aisles will be clear and forklift traffic paused in the runs being inspected on the new day.' : 'Everything else stays the same.'}\n\nSorry for the change, and thanks for your patience.\nRACKVANT`, j.id, 'Draft (not sent)');
+  const notice = kit.send('Outlook', 'Reschedule notice draft', c.contacts[0]?.email || c.name, `Racking inspection moved to ${kit.fmtDate(date)} ${start}`, `Hi ${c.contacts[0]?.name?.split(' ')[0] || ''},\n\nWe need to move your racking inspection at ${s.name}.\n\nWas: ${kit.fmtDateTime(prev.at)}\nNow: ${when} to ${j.booking.end} with ${p.name}${span ? `\n${span}` : ''}${reason ? `\nWhy: ${reason}` : ''}\n\n${moved ? 'Because the day has changed, please reply in writing again to confirm aisles will be clear and forklift traffic paused in the runs being inspected on the new day.' : 'Everything else stays the same.'}\n\nSorry for the change, and thanks for your patience.\nRACKVANT`, j.id, 'Draft (not sent)');
   Object.assign(j.booking, { eventOb: ev.id, smsOb: sms.id, noticeOb: notice.id, reschedules: (old.reschedules || 0) + 1, previous: [...(old.previous || []), { at: prev.at, staffId: prev.staffId, hours: prev.hours, movedAt: stamp, reason }] });
   const cleared = [];
   if (moved && j.acknowledgement) { (j.ackHistory ||= []).push({ ...j.acknowledgement, forDate: prev.at.slice(0, 10) }); j.acknowledgement = null; cleared.push('site reply (ask the site to confirm the new day)'); }
@@ -342,7 +372,7 @@ function prevWorkDay(d) { let x = kit.addDays(d, -1); for (let i = 0; i < 7 && d
 
 // ---------- seed ----------
 function seed(S, now) {
-  const d = n => new Date(now + n * 86400000).toISOString().slice(0, 10);
+  const d = n => localDay(now + n * 86400000);
   const L = (kind, expires, number = '') => ({ id: `LC-${Math.random().toString(36).slice(2, 7)}`, kind, cat: LICENCE_KINDS.find(k => k[0] === kind)?.[1] || 'other', expires, number });
   const done = (country, type, except = []) => Object.fromEntries([...(ONBOARD[country]), ...(EXTRA_ONBOARD[type] || [])].map(([k]) => [k, !except.includes(k)]));
   const staff = [
@@ -387,7 +417,18 @@ function seed(S, now) {
     { id: 'WHS-2', kind: 'Near miss', date: d(-40), siteId: 'S-003', jobId: null, staffId: 'P-04', severity: 'High', notifiable: false, description: 'Freezer door closed behind inspector during a 40-minute entry; door release worked.', status: 'closed',
       actions: [{ id: 'CA-2', text: 'Buddy system and radio check-in every 15 minutes for freezer entries', control: 'Administrative', ownerId: 'P-04', due: d(-30), done: true }] },
   ];
-  S[NS] = { staff, leave, timesheets, training, incidents, roles: [], payruns: [], payRules: DEFAULT_PAY_RULES.map(r => ({ ...r })), extraDemand: 0, hireTriggered: null };
+  // PAY-01..07 seed: award coverage, STP settings, leave loading, allowances and opening leave balances (hours).
+  const payset = { 'P-01': { award: 'none', leaveLoading: 0, openA: 190, openP: 60 }, 'P-02': { award: 'none', leaveLoading: 0.175, openA: 120, openP: 52 }, 'P-03': { award: 'annualised', leaveLoading: 0.175, openA: 96, openP: 45 }, 'P-04': { award: 'none', leaveLoading: 0, studentLoan: true, earningsBeforeCents: Math.round(4200 * 40 * 250 / 7) }, 'P-05': { award: 'MA000010', leaveLoading: 0.175, allowances: { firstAid: true, tools: false } }, 'P-06': { award: 'MA000010', leaveLoading: 0.175, allowances: { firstAid: false, tools: true } }, 'P-07': { award: 'MA000010', leaveLoading: 0 } };
+  const leaveLedger = [];
+  for (const p of staff) {
+    const c = payset[p.id] || {};
+    Object.assign(p, { award: c.award || 'none', incomeType: 'SAW', taxTreatment: 'RTXXXX', leaveLoading: c.leaveLoading || 0, allowances: c.allowances || { firstAid: false, tools: false }, studentLoan: !!c.studentLoan, earningsBeforeCents: c.earningsBeforeCents || 0 });
+    if (p.country !== 'AU' || p.type === 'Casual') continue;
+    const days = Math.max(0, (now - new Date(p.start + 'T12:00').getTime()) / 86400000), accr = days / 7 * p.hoursPerWeek;
+    const a = c.openA ?? Math.round(accr * ANNUAL_PER_HOUR * 100) / 100, pp = c.openP ?? Math.round(accr * PERSONAL_PER_HOUR * 100) / 100;
+    leaveLedger.push({ id: `LL-${leaveLedger.length + 1}`, staffId: p.id, type: 'annual', hours: a, why: 'Opening balance (sample)', ref: null, date: p.start }, { id: `LL-${leaveLedger.length + 2}`, staffId: p.id, type: 'personal', hours: pp, why: 'Opening balance (sample)', ref: null, date: p.start });
+  }
+  S[NS] = { staff, leave, timesheets, training, incidents, roles: [], payruns: [], leaveLedger, leavePay: [], finalPays: [], classifications: [], stpFinal: {}, cashOuts: [], payConfig: { ...DEFAULT_PAYCFG }, award: { ...DEFAULT_AWARD }, payRules: DEFAULT_PAY_RULES.map(r => ({ ...r })), extraDemand: 0, hireTriggered: null, vans: VANS.map(v => ({ ...v, crew: [...v.crew] })) };
   const j3 = S.jobs.find(j => j.id === 'J-2003'); if (j3) { j3.inspectorId = 'P-04'; j3.prestart = { by: 'P-04', name: 'Ana Silva', at: new Date(now - 2 * 86400000).toISOString(), items: PRESTART.map(() => true), hazards: 'Freezer: buddy system and 15-minute radio check-ins in place.' }; }
   for (const id of ['J-2001', 'J-2002', 'J-2004']) { const j = S.jobs.find(x => x.id === id); if (j && !j.inspectorId) j.inspectorId = staff.find(p => p.label === j.inspector)?.id; }
 }
@@ -451,7 +492,7 @@ function vLeave() {
   const mine = me();
   const list = [...P().leave].filter(l => mgr || l.staffId === mine?.id).sort((a, b) => b.from.localeCompare(a.from));
   return kit.head('Leave', 'Request leave here. Once a manager approves it, the dispatch board will not let anyone book that person on those days.', kit.btn('leave-new', '+ Leave request', 'primary')) +
-  `<div class="table-wrap"><table><thead><tr><th>Person</th><th>Type</th><th>From</th><th>To</th><th>Working days</th><th>Note</th><th>Status</th><th></th></tr></thead><tbody>${list.map(l => { const p = person(l.staffId); const n = workDaysBetween(l.from, l.to, p?.country).length; const clash = kit.S.jobs.filter(j => j.booking && jobStaffId(j) === l.staffId && bookingDate(j) >= l.from && bookingDate(j) <= l.to && j.stage === 'booked'); return `<tr><td>${personLink(p)}</td><td>${esc(l.kind)}</td><td>${kit.fmtDate(l.from)}</td><td>${kit.fmtDate(l.to)}</td><td>${n}</td><td class="small">${esc(l.note || '')}${clash.length ? `<br><span class="tag red">clashes with ${clash.map(j => j.id).join(', ')}</span>` : ''}</td><td>${pill(l.status, l.status === 'approved' ? 'green' : l.status === 'pending' ? 'amber' : 'grey')}${l.decidedBy ? `<br><span class="small muted">${esc(l.decidedBy)}</span>` : ''}</td><td class="actions">${l.status === 'pending' && mgr ? kit.btn('leave-approve', 'Approve', 'small primary', `data-id="${l.id}"`) + kit.btn('leave-decline', 'Decline', 'small', `data-id="${l.id}"`) : ''}</td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">No leave requests.</td></tr>'}</tbody></table></div>
+  `<div class="table-wrap"><table><thead><tr><th>Person</th><th>Type</th><th>From</th><th>To</th><th>Working days</th><th>Note</th><th>Status</th><th></th></tr></thead><tbody>${list.map(l => { const p = person(l.staffId); const n = workDaysBetween(l.from, l.to, p?.country).length; const clash = leaveClashes(l); return `<tr><td>${personLink(p)}</td><td>${esc(l.kind)}</td><td>${kit.fmtDate(l.from)}</td><td>${kit.fmtDate(l.to)}</td><td>${n}</td><td class="small">${esc(l.note || '')}${clash.length ? `<br><span class="tag red">clashes with ${clash.map(j => j.id).join(', ')}</span>` : ''}</td><td>${pill(l.status, l.status === 'approved' ? 'green' : l.status === 'pending' ? 'amber' : 'grey')}${l.decidedBy ? `<br><span class="small muted">${esc(l.decidedBy)}</span>` : ''}</td><td class="actions">${l.status === 'pending' && mgr ? kit.btn('leave-approve', 'Approve', 'small primary', `data-id="${l.id}"`) + kit.btn('leave-decline', 'Decline', 'small', `data-id="${l.id}"`) : ''}</td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">No leave requests.</td></tr>'}</tbody></table></div>
   <p class="small muted mt">Australia: 4 weeks annual leave and 10 days personal/carer's leave a year for full-time staff under the National Employment Standards (casuals get a loading instead). New Zealand: 4 weeks annual holidays and 10 days sick leave after 6 months (Holidays Act 2003).</p>`;
 }
 function workDaysBetween(a, b, country) { const out = []; for (let d = a, i = 0; d <= b && i < 400; d = kit.addDays(d, 1), i++) if (isWorkDay(d, country)) out.push(d); return out; }
@@ -499,17 +540,17 @@ function vDispatch() {
   const unbooked = kit.S.jobs.filter(j => j.type === 'inspection' && ['enquiry', 'quoted'].includes(j.stage));
   const mgr = isManager();
   const cell = (p, d) => {
-    const jobs = kit.S.jobs.filter(j => j.booking && bookingDate(j) === d && jobStaffId(j) === p.id).sort((a, b) => a.booking.at.localeCompare(b.booking.at));
+    const jobs = kit.S.jobs.filter(j => visitOn(j, d) && jobStaffId(j) === p.id).sort((a, b) => visitOn(a, d).start.localeCompare(visitOn(b, d).start));
     const lv = onLeave(p.id, d);
     const hol = holiday(d, p.country);
-    const bits = jobs.map(j => { const from = toMin(j.booking.at.slice(11, 16)); return `<div class="evrow"><a class="ev ${j.type === 'repair' ? 'repair' : ''}" href="#/job/${j.id}" title="${esc(kit.site(j.siteId)?.name)} · ${estHours(j)} h on site">${esc(toTime(from))}–${esc(toTime(from + Math.round(estHours(j) * 60)))} ${esc(j.id)}<br>${esc(kit.site(j.siteId)?.name)}</a>${mgr && j.stage === 'booked' ? `<button class="btn small dmove" data-act="job-reschedule" data-id="${j.id}" title="Move ${esc(j.id)} to another time or person">Move</button>` : ''}</div>`; }).join('');
+    const bits = jobs.map(j => { const vis = visitOn(j, d), from = toMin(vis.start); return `<div class="evrow"><a class="ev ${j.type === 'repair' ? 'repair' : ''}" href="#/job/${j.id}" title="${esc(kit.site(j.siteId)?.name)} · ${vis.hours} h on site">${esc(toTime(from))}–${esc(toTime(from + Math.round(vis.hours * 60)))} ${esc(j.id)}<br>${esc(kit.site(j.siteId)?.name)}</a>${mgr && j.stage === 'booked' ? `<button class="btn small dmove" data-act="job-reschedule" data-id="${j.id}" title="Move ${esc(j.id)} to another time or person">Move</button>` : ''}</div>`; }).join('');
     const free = !lv && !hol ? freeHours(p, d) : 0;
     const mark = lv ? `<span class="tag grey">${esc(lv.kind.split(' ')[0])} leave</span>` : hol ? `<span class="tag grey">${esc(hol)}</span>` : jobs.length ? `<span class="small muted">${hrs(free)} free</span>` : '';
     return `<td class="dcell ${lv || hol ? 'off' : ''}" data-staff="${p.id}" data-date="${d}">${mark}${bits}${mgr ? `<button class="btn small dplus" data-act="dispatch-assign" data-staff="${p.id}" data-date="${d}" title="Book ${esc(p.name)} on ${kit.fmtDate(d)}">+</button>` : ''}</td>`;
   };
   const q = p => qualified(p.id, 'inspection');
-  return kit.head('Dispatch board', 'Field staff by day for the next 10 working days, 07:00 to 17:00. Press + to book, Move to reschedule. Each job takes its on-site hours (0.1 h a bay, at least 2 h) plus travel between sites; the board refuses overlaps, too little travel time, leave, public holidays, unfinished onboarding and expired tickets.', kit.btn('dispatch-move', '‹ Week', '', 'data-d="-7"') + kit.btn('dispatch-move', 'Today', '', 'data-d="0"') + kit.btn('dispatch-move', 'Week ›', '', 'data-d="7"')) +
-  `<div class="table-wrap"><table class="dispatch"><thead><tr><th>Person</th>${days.map(d => `<th class="small">${new Date(d + 'T12:00').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' })}</th>`).join('')}</tr></thead><tbody>${st.map(p => `<tr><td><b>${personLink(p)}</b><br><span class="small muted">${esc(p.base)}</span><br>${q(p).ok ? pill('inspection', 'green') : `<span class="tag amber" title="${esc(q(p).why)}">${p.skills.includes('inspection') ? 'blocked' : 'not an inspector'}</span>`}</td>${days.map(d => cell(p, d)).join('')}</tr>`).join('')}</tbody></table></div>
+  return U().pageHead('Dispatch & routes', 'Field staff by day for the next 10 working days, 07:00 to 17:00. Press + to book, Move to reschedule. Each job takes its on-site hours (0.1 h a bay, at least 2 h) plus travel between sites; the board refuses overlaps, too little travel time, leave, public holidays, unfinished onboarding and expired tickets.', '', kit.btn('dispatch-move', '‹ Week', '', 'data-d="-7"') + kit.btn('dispatch-move', 'Today', '', 'data-d="0"') + kit.btn('dispatch-move', 'Week ›', '', 'data-d="7"')) +
+  `<div class="between" style="margin-bottom:12px">${U().tabs([{ key: 'day', label: 'Day' }, { key: 'week', label: 'Week' }], 'week', 'dispatch-view')}<span class="small muted">10 working days from ${esc(kit.fmtDate(days[0]))}</span></div><div class="table-wrap"><table class="dispatch"><thead><tr><th>Person</th>${days.map(d => `<th class="small">${new Date(d + 'T12:00').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' })}</th>`).join('')}</tr></thead><tbody>${st.map(p => `<tr><td><b>${personLink(p)}</b><br><span class="small muted">${esc(p.base)}</span><br>${q(p).ok ? pill('inspection', 'green') : `<span class="tag amber" title="${esc(q(p).why)}">${p.skills.includes('inspection') ? 'blocked' : 'not an inspector'}</span>`}</td>${days.map(d => cell(p, d)).join('')}</tr>`).join('')}</tbody></table></div>
   <div class="grid g2 mt"><div class="card"><h3>Waiting to be booked <small>inspection jobs</small></h3><ul class="list">${unbooked.map(j => `<li><span><a href="#/job/${j.id}">${esc(j.id)}</a> · ${esc(kit.site(j.siteId)?.name)}<br><span class="small muted">${esc(kit.customer(j.customerId)?.name)} · ${jobHours(j)} h on site (${esc(hoursWhy(j))})</span></span>${j.stage === 'quoted' ? pill('ready to book', 'blue') : pill('needs a quote first', 'grey')}</li>`).join('') || '<li class="muted">Every inspection job is booked.</li>'}</ul></div>
   <div class="card"><h3>Who cannot be booked right now</h3><ul class="list">${st.filter(p => p.skills.includes('inspection') && !q(p).ok).map(p => `<li><span>${personLink(p)}<br><span class="small muted">${esc(q(p).why)}</span></span></li>`).join('') || '<li class="muted">Everyone is clear.</li>'}</ul>
   <p class="small muted">Travel between sites: 45 min in the same metro region, 1.5 to 4.5 h for regional drives (e.g. Sydney to Canberra 3 h), 4 h interstate or between islands by air, 8 h trans-Tasman.</p></div></div>`;
@@ -517,18 +558,192 @@ function vDispatch() {
 let dispatchOffset = 0;
 function V_dispatchStart() { return kit.addDays(kit.today(), dispatchOffset); }
 
+// ---------- DS-04: Dispatch & routes day timeline (template 2) ----------
+// One row per field person (with their van), hour axis 07:00-17:00, job blocks placed by the real booking start and
+// on-site hours (jobHours), travel blocks from travelMins, a current-time line, crew status from the booking times
+// against the clock, and a right-hand panel: a schematic route per region and the unassigned jobs to book.
+const U = () => kit.ui;
+const SPAN = DAY_END - DAY_START;
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const pctOf = m => Math.max(0, Math.min(100, ((m - DAY_START) / SPAN) * 100));
+const ampm = m => { const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+const FIELD_SKILLS = ['inspection', 'repair', 'install', 'install-assist'];
+const isFieldPerson = p => p.skills.some(s => FIELD_SKILLS.includes(s));
+function vans() { const p = P(); if (!Array.isArray(p.vans)) p.vans = VANS.map(v => ({ ...v, crew: [...v.crew] })); return p.vans; }
+const vanOf = id => vans().find(v => v.crew.includes(id));
+const vanText = v => v ? `${v.name} · ${v.model} (${v.rego})` : '';
+function defaultDay() { const t = kit.today(); return isWorkDay(t) ? t : workDays(t, 1)[0]; }
+const DONE = ['review', 'approved', 'invoiced', 'paid', 'closed', 'completed'];
+// Everything on one person's day, with minutes from midnight: job blocks, the travel before each, other busy time.
+function dayPlan(p, date) {
+  const jobs = kit.S.jobs.filter(j => visitOn(j, date) && jobStaffId(j) === p.id).sort((a, b) => visitOn(a, date).start.localeCompare(visitOn(b, date).start));
+  const blocks = [];
+  for (const j of jobs) {
+    const vis = visitOn(j, date), from = toMin(vis.start), to = from + Math.round(vis.hours * 60);
+    const region = siteRegion(kit.site(j.siteId));
+    // the stored trip is day 1's
+    const trip = date === bookingDate(j) && j.booking.travelMins != null && j.booking.travelFrom ? { mins: j.booking.travelMins, from: j.booking.travelFrom, how: travelHow(j.booking.travelMins) } : travelPlan(p, date, from, region, j.id);
+    if (trip.mins) blocks.push({ kind: 'travel', from: from - trip.mins, to: from, mins: trip.mins, label: `Travel ${fmtMins(trip.mins)}`, why: `from ${trip.from} (${trip.how})`, job: j });
+    blocks.push({ kind: 'job', from, to, job: j, region, early: trip.mins && from - trip.mins < DAY_START ? trip.mins : 0 });
+  }
+  for (const c of commitments(p.id, date)) if (!kit.job(c.ref)) blocks.push({ kind: 'busy', from: c.from, to: c.to, label: c.label });
+  return blocks.sort((a, b) => a.from - b.from || (a.kind === 'travel' ? -1 : 1));
+}
+// Crew status right now (or the plan for another day). tone feeds the pill, dot the avatar presence dot.
+function crewStatus(p, date = kit.today(), m = nowMin()) {
+  if (p.status === 'inactive') return { text: 'Inactive', tone: 'grey', dot: '' };
+  if (onboardLeft(p).length) return { text: 'Onboarding', tone: 'amber', dot: '' };
+  const lv = onLeave(p.id, date);
+  if (lv) return { text: 'Leave', tone: 'grey', dot: 'red', why: `${lv.kind} to ${kit.fmtDate(lv.to)}` };
+  const blocked = dayBlock(p, date);
+  if (blocked) return { text: 'Off', tone: 'grey', dot: '', why: blocked };
+  const plan = dayPlan(p, date);
+  const v = vanOf(p.id), lead = v && v.crew[0] !== p.id ? person(v.crew[0]) : null;
+  if (lead && !plan.some(b => b.kind === 'job')) { const ls = crewStatus(lead, date, m); if (!['Leave', 'Off', 'Inactive', 'Onboarding'].includes(ls.text)) return { ...ls, why: `With ${lead.name} in ${v.name}` }; }
+  if (date !== kit.today()) { const n = plan.filter(b => b.kind === 'job').length; return n ? { text: `${n} job${n === 1 ? '' : 's'} booked`, tone: 'blue', dot: 'blue' } : { text: 'Free', tone: 'grey', dot: 'blue' }; }
+  const at = plan.find(b => b.from <= m && m < b.to && b.kind !== 'busy');
+  if (at?.kind === 'job') return { text: 'On site', tone: 'green', dot: 'green', job: at.job };
+  if (at?.kind === 'travel') return { text: 'Travel', tone: 'amber', dot: 'amber', job: at.job };
+  return { text: 'Idle', tone: 'grey', dot: 'blue' };
+}
+function jobBlock(b, date) {
+  const j = b.job, s = kit.site(j.siteId), m = nowMin(), isToday = date === kit.today();
+  const live = isToday && b.from <= m && m < b.to;
+  const st = DONE.includes(j.stage) || (isToday && m >= b.to) ? ['Completed', 'green'] : live ? ['On site', 'green'] : ['Scheduled', 'blue'];
+  const prog = live ? Math.round(((m - b.from) / (b.to - b.from)) * 100) : 0;
+  return `<a class="dsp-job${live ? ' live' : ''}${st[0] === 'Completed' ? ' done' : ''}" href="#/job/${esc(j.id)}" data-job="${esc(j.id)}" data-from="${b.from}" data-to="${b.to}" style="left:${pctOf(b.from)}%;width:${pctOf(b.to) - pctOf(b.from)}%" title="${esc(`${j.id} · ${s?.name} · ${toTime(b.from)}–${toTime(b.to)} (${hoursWhy(j)})`)}"><b>#${esc(j.id)} · ${esc(s?.name || 'site')}</b><span>${esc(j.type[0].toUpperCase() + j.type.slice(1))} · ${toTime(b.from)}–${toTime(b.to)}${b.early ? ` · left ${toTime(b.from - b.early)}` : ''}</span>${live ? `<i class="dsp-prog"><i style="width:${prog}%"></i></i>` : ''}${U().status(st[0], st[1])}</a>`;
+}
+function vDay(date) {
+  const ui = U(), mgr = isManager(), today = kit.today(), isToday = date === today, m = nowMin();
+  const regions = [...new Set(P().staff.filter(p => p.status !== 'inactive' && isFieldPerson(p)).map(baseRegion))];
+  const st = P().staff.filter(p => p.status !== 'inactive' && isFieldPerson(p) && (!dayRegion || baseRegion(p) === dayRegion))
+    .sort((a, b) => (vanOf(a.id)?.name || 'Z').localeCompare(vanOf(b.id)?.name || 'Z') || (vanOf(a.id)?.crew.indexOf(a.id) ?? 0) - (vanOf(b.id)?.crew.indexOf(b.id) ?? 0));
+  const hours = Array.from({ length: SPAN / 60 + 1 }, (_, i) => DAY_START + i * 60);
+  const dlabel = new Date(date + 'T12:00').toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+  // A crew member who rides with their van's lead and has no bookings of their own shares the lead's row.
+  const rowFor = p => { const v = vanOf(p.id); return !v || v.crew[0] === p.id || dayPlan(p, date).some(b => b.kind === 'job') || !person(v.crew[0]) || person(v.crew[0]).status === 'inactive'; };
+  const row = p => {
+    const v = vanOf(p.id), cs = crewStatus(p, date), plan = dayPlan(p, date);
+    const riders = v && v.crew[0] === p.id ? v.crew.slice(1).map(person).filter(x => x && !rowFor(x)) : [];
+    const lead = v && v.crew[0] === p.id, role = v ? (lead ? `Crew lead · ${v.crew.length} member${v.crew.length === 1 ? '' : 's'}${riders.length ? ` (with ${riders.map(x => x.name).join(', ')})` : ''}` : `Crew member, ${v.name} (lead ${person(v.crew[0])?.name || '—'})`) : 'No van assigned';
+    const blocks = plan.map(b => b.kind === 'job' ? jobBlock(b, date) : b.kind === 'travel' ? `<div class="dsp-travel${b.to - DAY_START < 30 ? ' stub' : ''}" data-travel-for="${esc(b.job.id)}" data-mins="${b.mins}" data-from="${b.from}" style="left:${pctOf(b.from)}%;width:${pctOf(b.to) - pctOf(b.from)}%" title="${esc(`${b.label} ${b.why}`)}">${b.to - DAY_START < 30 ? `<span class="sr-only">${esc(b.label)} ${esc(b.why)}</span>` : esc(b.label)}</div>` : `<div class="dsp-busy" style="left:${pctOf(b.from)}%;width:${pctOf(b.to) - pctOf(b.from)}%" title="${esc(b.label)}">${esc(b.label)}</div>`).join('');
+    const off = cs.text === 'Leave' || cs.text === 'Off';
+    return `<div class="dsp-row" data-staff="${p.id}" data-status="${esc(cs.text)}"><div class="dsp-who">${ui.avatar(p.name, cs.dot, 34)}<div><b>${v ? `${esc(v.name)} · ` : ''}${personLink(p)}</b><small>${esc(role)}</small></div><span class="dsp-pill" title="${esc(cs.why || '')}">${ui.status(cs.text, cs.tone)}</span></div><div class="dsp-track${off ? ' off' : ''}">${off ? `<div class="dsp-offnote">${esc(cs.why || cs.text)}</div>` : ''}${blocks}${mgr && !off ? `<button class="dsp-add" data-act="dispatch-assign" data-staff="${p.id}" data-date="${date}" title="Book ${esc(p.name)} on ${esc(kit.fmtDate(date))}" aria-label="Book ${esc(p.name)} on ${esc(kit.fmtDate(date))}">${ui.icon('plus', 14)}</button>` : ''}</div></div>`;
+  };
+  const nowLine = isToday && m >= DAY_START && m <= DAY_END ? `<div class="dsp-now" data-now="${m}" style="left:${pctOf(m)}%"><span>Now ${ampm(m)}</span></div>` : '';
+  // right panel: schematic route per region (base -> sites in time order), not a street map
+  const legs = {};
+  for (const p of P().staff.filter(x => x.status !== 'inactive')) {
+    const jobs = dayPlan(p, date).filter(b => b.kind === 'job');
+    if (!jobs.length) continue;
+    const r = jobs[0].region || baseRegion(p);
+    (legs[r] ||= []).push({ p, jobs, travel: dayPlan(p, date).filter(b => b.kind === 'travel') });
+  }
+  const route = Object.keys(legs).length ? Object.entries(legs).map(([r, list]) => `<div class="dsp-region" data-region="${esc(r)}"><div class="between"><b>${esc(r)}</b>${ui.chip(countryOfRegion(r) === 'NZ' ? 'New Zealand' : 'Australia')}</div>${list.map(({ p, jobs, travel }) => `<ol class="dsp-route" data-route-staff="${p.id}"><li class="base"><i></i><span>${esc(vanOf(p.id)?.name || p.name)} leaves ${esc(p.base)} base</span></li>${jobs.map(b => { const t = travel.find(x => x.job === b.job); return `${t ? `<li class="leg"><span>${esc(fmtMins(t.mins))} · ${esc(travelHow(t.mins))}</span></li>` : ''}<li class="stop"><i></i><span><a href="#/job/${esc(b.job.id)}">${esc(kit.site(b.job.siteId)?.name)}</a> · ${toTime(b.from)}–${toTime(b.to)}<small>${esc(kit.site(b.job.siteId)?.address || '')}</small></span></li>`; }).join('')}</ol>`).join('')}</div>`).join('') : `<p class="muted small">No site visits on ${esc(kit.fmtDate(date))}.</p>`;
+  const un = unassigned();
+  const unCards = un.map(j => { const h = jobHours(j), val = kit.jobTotal(j); return `<div class="dsp-un" data-unassigned="${esc(j.id)}"><div class="between"><b>#${esc(j.id)} · ${esc(kit.site(j.siteId)?.name)}</b>${ui.icon('grip', 16)}</div><small>${esc(kit.customer(j.customerId)?.name || '')} · ${esc(siteRegion(kit.site(j.siteId)) || '')}</small><div class="small">${h} h on site | ${val ? `Quote ${money(val)} ex GST` : 'No quote yet'}</div>${j.stage === 'quoted' ? (mgr ? `<button class="btn small primary" data-act="dispatch-book-job" data-id="${esc(j.id)}">Book a slot</button>` : '') : `<a class="btn small" href="#/job/${esc(j.id)}">Needs a quote first</a>`}</div>`; }).join('') || '<p class="muted small">Every inspection job is booked.</p>';
+  const nav = `<div class="dsp-daynav">${kit.btn('dispatch-day', ui.icon('chevron', 16, 'flip'), 'small', 'data-d="-1" aria-label="Previous working day"')}<button class="btn small" data-act="dispatch-day" data-d="0">${ui.icon('calendar', 16)} ${isToday ? 'Today, ' : ''}${esc(new Date(date + 'T12:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }))}</button>${kit.btn('dispatch-day', ui.icon('chevron', 16), 'small', 'data-d="1" aria-label="Next working day"')}</div>`;
+  return ui.pageHead('Dispatch & routes', 'Schedule field crews and vans, plan travel between sites, and see who is on site right now.', mgr && un.some(j => j.stage === 'quoted') ? ui.primaryBtn('dispatch-book-job', 'Book next job', `data-id="${esc(un.find(j => j.stage === 'quoted').id)}"`) : '', nav) +
+  `<div class="dsp-grid"><section class="card dsp-tl" id="dsp-day" data-date="${date}"><div class="between dsp-tlhead"><div><h3>Crew & van timeline</h3><p class="small muted">${esc(dlabel)} · on-site hours from the bays at each site, travel from the last job or base</p></div><div class="flex">${ui.tabs([{ key: 'day', label: 'Day' }, { key: 'week', label: 'Week' }], 'day', 'dispatch-view')}<select id="dsp-region" aria-label="Filter crews by region"><option value="">All crews (${P().staff.filter(p => p.status !== 'inactive' && isFieldPerson(p)).length})</option>${regions.map(r => `<option value="${esc(r)}" ${r === dayRegion ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></div></div>
+  <div class="dsp-scroll"><div class="dsp-inner"><div class="dsp-axis">${hours.map(h => `<span style="left:${pctOf(h)}%">${ampm(h).replace(':00', '')}</span>`).join('')}</div>${nowLine}${st.filter(rowFor).map(row).join('') || '<p class="muted">No field crews in this region.</p>'}</div></div></section>
+  <aside class="dsp-side"><section class="card" id="dsp-routes"><h3>Route plan by region</h3><p class="small muted">Schematic of each van's stops in order with travel time. Open the address in your maps app from the job.</p>${route}</section>
+  <section class="card" id="dsp-unassigned"><h3>Unassigned jobs (${un.length})</h3>${unCards}</section></aside></div>`;
+}
+let dayRegion = '';
+const unassigned = () => kit.S.jobs.filter(j => j.type === 'inspection' && ['enquiry', 'quoted'].includes(j.stage) && !j.booking?.at);
+
+// ---------- DS-06: Technicians & crews (template 4) ----------
+const LIC_SHORT = { 'White card (general construction induction)': 'White card', 'Site Safe passport (NZ)': 'Site Safe', 'Forklift licence (LF)': 'Forklift LF', 'Forklift OSH certificate + F endorsement (NZ)': 'Forklift F (NZ)', 'EWP high risk licence (WP, boom 11 m+)': 'EWP boom WP', 'EWP yellow card (under 11 m)': 'EWP yellow card', 'First aid (HLTAID011)': 'First aid', 'Driver licence': 'Driver licence' };
+const LIC_FILTER = [['induction', 'White card / Site Safe', /white card|induction|site safe/i], ['forklift', 'Forklift', /forklift/i], ['ewp', 'EWP', /ewp/i], ['firstaid', 'First aid', /first aid/i], ['driver', 'Driver licence', /driver/i]];
+const TECH_TABS = [['all', 'All'], ['inspector', 'Inspectors'], ['apprentice', 'Apprentices'], ['sub', 'Subcontractors'], ['office', 'Office']];
+let techTab = 'all', techLic = '';
+// Worst certificate first: expired (red), renewing within 60 days (amber), otherwise all active (green).
+function certLine(list) {
+  const dated = list.filter(x => x.expires).map(x => ({ ...x, d: kit.daysUntil(x.expires) })).sort((a, b) => a.d - b.d);
+  const w = dated[0];
+  if (w && w.d < 0) return { tone: 'red', text: `${w.name} expired ${-w.d} d ago` };
+  if (w && w.d <= 60) return { tone: 'amber', text: `${w.name} renews in ${w.d} d` };
+  return { tone: 'green', text: 'All active' };
+}
+function techList() {
+  const staff = P().staff.filter(p => p.status !== 'inactive').map(p => ({ kind: 'staff', id: p.id, p, group: p.type === 'Apprentice' ? 'apprentice' : p.skills.some(s => ['inspection', 'repair', 'install'].includes(s)) ? 'inspector' : 'office' }));
+  const subs = (kit.S.subcontractors || []).map(s => ({ kind: 'sub', id: s.id, s, group: 'sub' }));
+  return [...staff, ...subs];
+}
+function techMatchesLic(t, cat) {
+  if (!cat) return true;
+  const re = LIC_FILTER.find(f => f[0] === cat)?.[2];
+  if (t.kind === 'staff') return t.p.licences.some(l => l.cat === cat && (!l.expires || kit.daysUntil(l.expires) >= 0));
+  return re ? re.test(`${t.s.competence} ${t.s.trade}`) : false;
+}
+function nextJob(p) {
+  const today = kit.today();
+  return kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking?.at && j.stage === 'booked' && lastVisit(j) >= today).sort((a, b) => kit.visitAt(a).localeCompare(kit.visitAt(b)))[0];
+}
+function utilisation(from, days) {
+  const field = P().staff.filter(p => p.status !== 'inactive' && isFieldPerson(p) && !onboardLeft(p).length);
+  let cap = 0, booked = 0;
+  const range = days > 0 ? workDays(from, days) : (() => { const out = []; let d = kit.addDays(from, -1); for (let i = 0; out.length < -days && i < 60; i++) { if (isWorkDay(d)) out.push(d); d = kit.addDays(d, -1); } return out; })();
+  for (const p of field) for (const d of range) { if (dayBlock(p, d)) continue; cap += p.hoursPerWeek / 5; booked += kit.sum(dayPlan(p, d).filter(b => b.kind === 'job'), b => (b.to - b.from) / 60); }
+  return { cap, booked, pct: cap ? Math.round((booked / cap) * 100) : 0 };
+}
+function techCard(t) {
+  const ui = U();
+  if (t.kind === 'sub') {
+    const s = t.s, ins = kit.daysUntil(s.insuranceExpiry);
+    const stt = !s.active ? ['Onboarding', 'amber', ''] : ins < 0 ? ['Blocked: insurance', 'red', 'red'] : ['Available', 'blue', 'blue'];
+    const cert = certLine([{ name: 'Public liability insurance', expires: s.insuranceExpiry }]);
+    const wo = (kit.S.money?.workOrders || []).filter(w => w.subId === s.id && ['offered', 'accepted'].includes(w.status));
+    return `<article class="ds-tech" data-tech="${esc(s.id)}" data-group="sub" data-search="${esc(`${s.name} ${s.trade} ${s.regions} ${s.competence}`.toLowerCase())}"><div class="ds-tech-top">${ui.avatar(s.name, stt[2], 48)}<div><h3>${esc(s.name)}</h3><p>Subcontractor · ${esc(s.trade)}</p></div>${ui.status(stt[0], stt[1])}</div>
+    ${ui.chip(`Own vehicle · ${s.regions}`)}<p class="ds-tech-job">Current job: ${wo.length ? `<b>${wo.map(w => esc(`${w.id} (${w.jobId})`)).join(', ')}</b>` : '<span class="muted">No open work orders</span>'}</p><div>${ui.chip(s.competence)}${s.rating ? ui.chip(`Rating ${s.rating} / 5`) : ''}</div>
+    <p class="ds-cert" data-cert="${cert.tone}">Certification expiry: <b class="${cert.tone}">${esc(cert.text)}</b></p><a class="ds-tech-link" href="#/subcontractors">View profile & schedule ${ui.icon('chevron', 14)}</a></article>`;
+  }
+  const p = t.p, v = vanOf(p.id), cs = crewStatus(p), nj = nextJob(p), cur = cs.job;
+  const q = t.group === 'inspector' && p.skills.includes('inspection') ? qualified(p.id, 'inspection') : { ok: true };
+  const label = cs.text === 'Idle' ? (q.ok ? 'Available' : 'Not bookable') : cs.text === 'Travel' ? 'En route' : cs.text === 'On site' ? 'On-site' : cs.text;
+  const tone = cs.text === 'Idle' ? (q.ok ? 'blue' : 'red') : cs.tone;
+  const cert = certLine(p.licences.map(l => ({ name: LIC_SHORT[l.kind] || l.kind, expires: l.expires })));
+  const jobText = cur ? `<b>#${esc(cur.id)} ${esc(kit.site(cur.siteId)?.name || '')}</b>` : nj ? `Next: <b>#${esc(nj.id)} ${esc(kit.site(nj.siteId)?.name || '')}</b> <span class="muted">${esc(kit.fmtDateTime(kit.visitAt(nj)))}</span>` : t.group === 'office' ? '<span class="muted">Office based</span>' : v && v.crew[0] !== p.id ? `Assigned with ${esc(v.name)}` : '<span class="muted">No booked work</span>';
+  return `<article class="ds-tech" data-tech="${esc(p.id)}" data-group="${t.group}" data-status="${esc(label)}" title="${esc(q.ok ? cs.why || '' : q.why)}" data-search="${esc(`${p.name} ${p.role} ${p.base} ${v ? vanText(v) : ''} ${p.licences.map(l => l.kind).join(' ')}`.toLowerCase())}"><div class="ds-tech-top">${ui.avatar(p.name, cs.dot, 48)}<div><h3>${esc(p.name)}</h3><p>${esc(p.role)}</p></div>${ui.status(label, tone)}</div>
+  ${v ? ui.chip(vanText(v), 'van') : ui.chip(t.group === 'office' ? `Office · ${p.base}` : `No van · ${p.base}`)}<p class="ds-tech-job">Current job: ${jobText}</p><div>${p.licences.map(l => { const d = l.expires ? kit.daysUntil(l.expires) : 999; return ui.chip(LIC_SHORT[l.kind] || l.kind, d < 0 ? 'bad' : ''); }).join('') || '<span class="small muted">No licences on file</span>'}</div>
+  <p class="ds-cert" data-cert="${cert.tone}">Certification expiry: <b class="${cert.tone}">${esc(cert.text)}</b></p><a class="ds-tech-link" href="#/person/${esc(p.id)}">View profile & schedule ${ui.icon('chevron', 14)}</a></article>`;
+}
+function vTechnicians() {
+  const ui = U(), all = techList(), today = kit.today();
+  const fieldStaff = all.filter(t => t.kind === 'staff' && t.group !== 'office');
+  const subsActive = all.filter(t => t.kind === 'sub' && t.s.active);
+  const statuses = fieldStaff.map(t => crewStatus(t.p));
+  const onSite = statuses.filter(s => s.text === 'On site').length, travel = statuses.filter(s => s.text === 'Travel').length;
+  const lic = P().staff.filter(p => p.status !== 'inactive').flatMap(p => p.licences.filter(l => l.expires).map(l => kit.daysUntil(l.expires)));
+  const soon = lic.filter(d => d >= 0 && d <= 30).length, expired = lic.filter(d => d < 0).length;
+  const ahead = utilisation(today, 10), before = utilisation(today, -10), delta = ahead.pct - before.pct;
+  const kpis = ui.kpis([
+    { label: 'Total technicians', value: String(fieldStaff.length + subsActive.length), sub: `${fieldStaff.length} field employees, ${subsActive.length} active subcontractors`, icon: 'users', tone: 'blue' },
+    { label: 'Active on site', value: String(onSite), sub: `On a booked job right now${travel ? ` · ${travel} travelling` : ''}`, icon: 'pin', tone: 'green' },
+    { label: 'Licences expiring soon', value: String(soon), sub: `Action required within 30 days${expired ? ` · ${expired} expired` : ''}`, icon: 'alert', tone: soon || expired ? 'amber' : 'green', href: '#/licences' },
+    { label: 'Avg. utilisation', value: `${ahead.pct}%`, sub: `${hrs(Math.round(ahead.booked * 10) / 10)} booked of ${hrs(Math.round(ahead.cap))} next 10 working days`, icon: 'chart', tone: 'blue', delta: `${delta >= 0 ? '+' : ''}${delta} pts`, deltaTone: delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat' },
+  ]);
+  const inTab = t => techTab === 'all' || t.group === techTab;
+  const list = all.filter(t => inTab(t) && techMatchesLic(t, techLic));
+  const tabs = ui.tabs(TECH_TABS.map(([key, label]) => ({ key, label, count: all.filter(t => (key === 'all' || t.group === key) && techMatchesLic(t, techLic)).length })), techTab, 'tech-tab');
+  return ui.pageHead('Technicians & field crews', 'Crew availability, high risk work licences and the vans each crew drives. Status comes from today\'s bookings, leave and the clock.', isManager() ? ui.primaryBtn('ppl-new', 'Add technician') : '') + kpis +
+  `<div class="ds-tech-bar">${tabs}<div class="flex"><label class="ds-search">${ui.icon('search', 16)}<input id="tech-q" type="search" placeholder="Search name, licence, van…" aria-label="Search technicians"></label><label class="ds-select">${ui.icon('filter', 16)}<select id="tech-lic" aria-label="Filter by licence"><option value="">Filter by licence</option>${LIC_FILTER.map(([k, l]) => `<option value="${k}" ${k === techLic ? 'selected' : ''}>${esc(l)} (in date)</option>`).join('')}</select></label></div></div>
+  <div class="ds-tech-grid" id="tech-grid">${list.map(techCard).join('') || '<div class="empty">Nobody matches this tab and licence filter.</div>'}</div>`;
+}
+
 // ---------- SCH-09: the inspector's Today view (built for a phone) ----------
 const mapsLink = address => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address || '')}`;
 function vToday(id) {
   const p = (id && isManager() ? person(id) : null) || me();
   const day = kit.today();
   if (!p) return kit.head('Today', 'This role is not linked to a team member. Managers can open #/today/P-03 to see someone\'s day.');
-  const jobs = kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking?.at && bookingDate(j) === day).sort((a, b) => a.booking.at.localeCompare(b.booking.at));
-  const next = kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking?.at && bookingDate(j) > day && j.stage === 'booked').sort((a, b) => a.booking.at.localeCompare(b.booking.at)).slice(0, 3);
+  const nextAfter = j => { const v = visits(j).find(x => x.date > day); return `${v.date}T${v.start}`; };
+  const jobs = kit.S.jobs.filter(j => jobStaffId(j) === p.id && visitOn(j, day)).sort((a, b) => visitOn(a, day).start.localeCompare(visitOn(b, day).start));
+  const next = kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.stage === 'booked' && lastVisit(j) > day).sort((a, b) => nextAfter(a).localeCompare(nextAfter(b))).slice(0, 3);
   const blocked = dayBlock(p, day);
   const card = j => {
     const s = kit.site(j.siteId), c = kit.customer(j.customerId);
-    const from = toMin(j.booking.at.slice(11, 16)), to = from + Math.round(estHours(j) * 60);
+    const vis = visitOn(j, day), from = toMin(vis.start), to = from + Math.round(vis.hours * 60);
     const trip = travelPlan(p, day, from, siteRegion(s), j.id);
     const booked = j.stage === 'booked';
     const missing = j.findings.filter(f => !f.photo).length, redOpen = j.findings.filter(f => f.risk === 'red' && !f.notice).length;
@@ -557,7 +772,7 @@ function vToday(id) {
   return `<div class="today">` + kit.head(`Today · ${firstName(p)}`, `${new Date(day + 'T12:00').toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })} · ${jobs.length} site visit${jobs.length === 1 ? '' : 's'}`, kit.btn('whs-new', 'Report a hazard') + kit.btn('ts-new', '+ Timesheet')) +
     (blocked && !jobs.length ? `<div class="gate">${esc(blocked)}</div>` : '') +
     (jobs.map(card).join('') || '<div class="empty">Nothing booked for you today.</div>') +
-    (next.length ? `<div class="card mt"><h3>Coming up</h3><ul class="list">${next.map(j => `<li><span><a href="#/job/${j.id}">${esc(j.id)}</a> · ${esc(kit.site(j.siteId)?.name)}<br><span class="small muted">${kit.fmtDateTime(j.booking.at)}</span></span></li>`).join('')}</ul></div>` : '') + `</div>`;
+    (next.length ? `<div class="card mt"><h3>Coming up</h3><ul class="list">${next.map(j => `<li><span><a href="#/job/${j.id}">${esc(j.id)}</a> · ${esc(kit.site(j.siteId)?.name)}<br><span class="small muted">${kit.fmtVisits(j, kit.addDays(day, 1))}</span></span></li>`).join('')}</ul></div>` : '') + `</div>`;
 }
 
 // ---------- CMP-01: payroll rules settings page ----------
@@ -577,9 +792,9 @@ function vMe() {
   const p = me();
   if (!p) return kit.head('My time, leave and tickets', 'This role is not linked to a team member.');
   const ts = P().timesheets.filter(t => t.staffId === p.id).sort((a, b) => b.date.localeCompare(a.date));
-  const mine = kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking && bookingDate(j) >= kit.today()).sort((a, b) => a.booking.at.localeCompare(b.booking.at));
+  const mine = kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking && lastVisit(j) >= kit.today()).sort((a, b) => kit.visitAt(a).localeCompare(kit.visitAt(b)));
   return kit.head(`Hi ${firstName(p)}`, 'Your bookings, timesheets, leave and tickets.', kit.btn('ts-new', '+ Timesheet', 'primary') + kit.btn('leave-new', '+ Leave request') + kit.btn('whs-new', 'Report a hazard')) +
-  `<div class="grid g2"><div class="card"><h3>Your upcoming site visits</h3><ul class="list">${mine.map(j => `<li><span><a href="#/job/${j.id}">${esc(j.id)}</a> · ${esc(kit.site(j.siteId)?.name)}<br><span class="small muted">${kit.fmtDateTime(j.booking.at)}</span></span>${j.prestart ? pill('pre-start signed', 'green') : pill('pre-start to sign', 'amber')}</li>`).join('') || '<li class="muted">Nothing booked.</li>'}</ul></div>
+  `<div class="grid g2"><div class="card"><h3>Your upcoming site visits</h3><ul class="list">${mine.map(j => `<li><span><a href="#/job/${j.id}">${esc(j.id)}</a> · ${esc(kit.site(j.siteId)?.name)}<br><span class="small muted">${kit.fmtVisits(j, kit.today())}</span></span>${j.prestart ? pill('pre-start signed', 'green') : pill('pre-start to sign', 'amber')}</li>`).join('') || '<li class="muted">Nothing booked.</li>'}</ul></div>
   <div class="card"><h3>Your tickets</h3><ul class="list">${p.licences.map(l => { const s = licStatus(l); return `<li><span>${esc(l.kind)}</span>${pill(s.text, s.cls)}</li>`; }).join('')}</ul></div></div>
   <div class="card mt"><h3>Your timesheets</h3>${tsTable(ts, false)}</div>
   <div class="card mt"><h3>Your leave</h3><ul class="list">${P().leave.filter(l => l.staffId === p.id).map(l => `<li><span>${esc(l.kind)} · ${kit.fmtDate(l.from)} to ${kit.fmtDate(l.to)}</span>${pill(l.status, l.status === 'approved' ? 'green' : 'amber')}</li>`).join('') || '<li class="muted">None.</li>'}</ul></div>`;
@@ -592,11 +807,11 @@ function moduleCatalogue() {
     ['customers', 'Customers, sites and assets', ['customers', 'customer', 'site', 'assets', 'asset', 'reminders']],
     ['jobs', 'Jobs, calendar and corrective actions', ['jobs', 'job', 'actions', 'calendar', 'field']],
     ['dispatch', 'Dispatch board', ['dispatch']],
-    ['team', 'Team, org chart, licences, training', ['team', 'person', 'orgchart', 'licences', 'training']],
-    ['timesheets', 'Timesheets and payroll', ['timesheets', 'me', 'today', 'payrules']],
+    ['team', 'Team, technicians, org chart, licences, training', ['team', 'technicians', 'person', 'orgchart', 'licences', 'training']],
+    ['timesheets', 'Timesheets and payroll', ['timesheets', 'me', 'today', 'payrules', 'payroll', 'award']],
     ['leave', 'Leave', ['leave']],
     ['whs', 'WHS register', ['whs']],
-    ['subs', 'Subcontractors', ['subcontractors', 'subportal']],
+    ['subs', 'Subcontractors', ['subcontractors', 'subportal', 'contractors']],
     ['comms', 'Outbox, connections, assistant', ['outbox', 'integrations', 'assistant']],
     ['growthplan', 'Growth plan', ['growthplan']],
     ['permissions', 'Roles and permissions', ['permissions']],
@@ -627,7 +842,7 @@ function registerRole(r) {
   if (sel && !sel.querySelector(`option[value="${r.key}"]`)) sel.insertAdjacentHTML('beforeend', `<option value="${esc(r.key)}">${esc(r.label)}</option>`);
   else if (sel) sel.querySelector(`option[value="${r.key}"]`).textContent = r.label;
 }
-const NAV_LABEL = { dashboard: 'Dashboard', leads: 'Leads', customers: 'Customers & sites', assets: 'Asset register', reminders: 'Re-inspections', jobs: 'Jobs', actions: 'Corrective actions', calendar: 'Calendar', dispatch: 'Dispatch board', team: 'Team', orgchart: 'Org chart', licences: 'Licences & tickets', training: 'Training', timesheets: 'Timesheets', leave: 'Leave', whs: 'WHS register', subcontractors: 'Subcontractors', outbox: 'Outbox', integrations: 'Connections', assistant: 'AI assistant', growthplan: 'Growth plan', permissions: 'Roles & permissions' };
+const NAV_LABEL = { dashboard: 'Dashboard', leads: 'Leads', customers: 'Customers & sites', assets: 'Asset register', reminders: 'Re-inspections', jobs: 'Jobs', actions: 'Corrective actions', calendar: 'Calendar', dispatch: 'Dispatch board', technicians: 'Technicians & crews', team: 'Team', orgchart: 'Org chart', licences: 'Licences & tickets', training: 'Training', timesheets: 'Timesheets', leave: 'Leave', whs: 'WHS register', subcontractors: 'Subcontractors', outbox: 'Outbox', integrations: 'Connections', assistant: 'AI assistant', growthplan: 'Growth plan', permissions: 'Roles & permissions' };
 function navLabel(v) { for (const m of kit.MODULES) for (const n of m.nav || []) for (const [k, l] of n.items) if (k === v) return l; return null; }
 function syncRoles() {
   const S = kit.S; if (!S?.[NS]) return;
@@ -656,7 +871,7 @@ function growthWeeks() {
     const ws = kit.addDays(start, w * 7), we = kit.addDays(ws, 6);
     let cap = 0;
     for (const p of field) { const days = workDaysBetween(ws, kit.addDays(ws, 4), p.country).filter(d => !onLeave(p.id, d)); cap += (p.hoursPerWeek / 5) * days.length * p.fieldShare * (qualified(p.id, 'inspection').ok ? 1 : 0); }
-    const booked = kit.sum(kit.S.jobs.filter(j => j.booking && bookingDate(j) >= ws && bookingDate(j) <= we), j => estHours(j));
+    const booked = kit.sum(kit.S.jobs.flatMap(visits).filter(v => v.date >= ws && v.date <= we), v => v.hours);
     const due = kit.S.sites.filter(s => s.nextDue >= ws && s.nextDue <= we && !kit.S.jobs.some(j => j.siteId === s.id && j.booking && bookingDate(j) >= kit.addDays(s.nextDue, -60)));
     const dueHours = kit.sum(due, s => jobHours({ type: 'inspection', siteId: s.id }));
     const demand = booked + dueHours + Number(P().extraDemand || 0);
@@ -724,14 +939,528 @@ function bookingCard(j) {
   if (!j.booking?.at || !['booked', 'review'].includes(j.stage)) return '';
   const p = person(jobStaffId(j)); const from = toMin(j.booking.at.slice(11, 16)); const h = estHours(j);
   const trip = j.booking.travelMins != null ? { mins: j.booking.travelMins, from: j.booking.travelFrom } : p ? travelPlan(p, bookingDate(j), from, siteRegion(kit.site(j.siteId)), j.id) : null;
-  return `<div class="gate" id="booking-card"><b>On site ${kit.fmtDate(bookingDate(j))} ${toTime(from)}–${toTime(from + Math.round(h * 60))} · ${h} h</b><p>${esc(hoursWhy(j))}${trip ? ` · travel ${fmtMins(trip.mins)} from ${esc(trip.from)}` : ''}${j.booking.calendarId ? ` · Outlook event ${esc(j.booking.calendarId)}${j.booking.reschedules ? ` (moved ${j.booking.reschedules} time${j.booking.reschedules === 1 ? '' : 's'})` : ''}` : ''}</p></div>`;
+  return `<div class="gate" id="booking-card"><b>On site ${kit.fmtDate(bookingDate(j))} ${toTime(from)}–${toTime(from + Math.round(h * 60))} · ${h} h</b><p>${daysText(j) ? `<b>${esc(daysText(j))}</b><br>` : ''}${esc(hoursWhy(j))}${trip ? ` · travel ${fmtMins(trip.mins)} from ${esc(trip.from)}` : ''}${j.booking.calendarId ? ` · Outlook event ${esc(j.booking.calendarId)}${j.booking.reschedules ? ` (moved ${j.booking.reschedules} time${j.booking.reschedules === 1 ? '' : 's'})` : ''}` : ''}</p></div>`;
 }
 
 // ---------- install ----------
+// =====================================================================================================
+// PAY-01..07: payroll depth. Leave balances and accruals, leave loading and cash-out, termination pay,
+// the award rules engine, STP Phase 2 pay events, NZ payday filing and the contractor guardrail.
+// Every rate below is a configurable sample value. Rules were checked on 20 Dec 2026 against the sources
+// in the comments; Xero Payroll does the real calculation, the CRM only prepares and checks drafts.
+// =====================================================================================================
+const pad2 = n => String(n).padStart(2, '0');
+const round2 = n => Math.round(n * 100) / 100;
+// Award modelled: Manufacturing and Associated Industries and Occupations Award 2020 [MA000010].
+// https://awards.fairwork.gov.au/MA000010.html : cl 17.2(a) day workers average 38 ordinary hours a week, cl 17.2(b) up to
+// 8 a day; cl 11.1(a)(ii) casual loading 25%; cl 11.2 casual minimum 4 consecutive hours (3 if agreed); cl 17.2(h) public
+// holiday 250%. Overtime (cl 32): 150% for the first 3 hours then 200%, Sunday 200%, public holiday 250%
+// (https://www.fairwork.gov.au/tools-and-resources/library/K600602_Calculating-overtime-pay-in-the-Manufacturing-Award).
+// Allowances (cl 30, Schedule D): first aid and tool allowances are weekly dollar amounts that change each 1 July, so the
+// figures below are SAMPLE values; set them from the current Fair Work pay guide.
+const DEFAULT_AWARD = {
+  code: 'MA000010', name: 'Manufacturing and Associated Industries and Occupations Award 2020',
+  ordinaryWeekly: 38, ordinaryDaily: 8, otFirstHours: 3, otFirstRate: 1.5, otAfterRate: 2,
+  saturdayFirstHours: 3, saturdayFirstRate: 1.5, saturdayAfterRate: 2, sundayRate: 2, publicHolidayRate: 2.5,
+  casualLoading: 0.25, casualMinEngagement: 4, firstAidWeeklyCents: 2160, toolWeeklyCents: 2050,
+  loadingOnTermination: true, // cl 34 annual leave loading: confirm against the current award before relying on it
+};
+const AWARD_FIELDS = [
+  ['ordinaryWeekly', 'Ordinary hours a week', 'h', 'cl 17.2(a)'], ['ordinaryDaily', 'Ordinary hours a day (then overtime)', 'h', 'cl 17.2(b)'],
+  ['otFirstHours', 'Overtime hours at the first rate (each day)', 'h', 'cl 32'], ['otFirstRate', 'Overtime first rate', '×', 'cl 32'], ['otAfterRate', 'Overtime after that', '×', 'cl 32'],
+  ['saturdayFirstHours', 'Saturday hours at the first rate', 'h', 'cl 32'], ['saturdayFirstRate', 'Saturday first rate', '×', 'cl 32'], ['saturdayAfterRate', 'Saturday after that', '×', 'cl 32'],
+  ['sundayRate', 'Sunday', '×', 'cl 32/33'], ['publicHolidayRate', 'Public holiday', '×', 'cl 17.2(h)'],
+  ['casualLoading', 'Casual loading', '%', 'cl 11.1(a)(ii)'], ['casualMinEngagement', 'Casual minimum engagement', 'h', 'cl 11.2'],
+  ['firstAidWeeklyCents', 'First aid allowance a week (sample)', '$', 'cl 30, Sch D'], ['toolWeeklyCents', 'Tool allowance a week (sample)', '$', 'cl 30.2(c)'],
+];
+// NES leave, https://www.fairwork.gov.au/leave/annual-leave and https://www.fairwork.gov.au/leave/sick-and-carers-leave :
+// full-time and part-time employees accrue 4 weeks annual leave and 10 days personal/carer's leave a year, progressively,
+// by ordinary hours worked (4/52 and 2/52 of ordinary hours). Casuals accrue neither; they get the 25% loading.
+const ANNUAL_PER_HOUR = 4 / 52, PERSONAL_PER_HOUR = 2 / 52;
+// Cash-out, https://www.fairwork.gov.au/leave/annual-leave/cashing-out-annual-leave : separate signed written agreement each
+// time, at least 4 weeks must remain, award model term caps it at 2 weeks in any 12 months, paid as if the leave were taken.
+const DEFAULT_PAYCFG = { cashOutMaxWeeks: 2, cashOutsPer12m: 2, smallBusinessLimit: 15 };
+// NES notice, https://www.fairwork.gov.au/ending-employment/notice-and-final-pay/notice-period : up to 1 year 1 week,
+// 1-3 years 2 weeks, 3-5 years 3 weeks, over 5 years 4 weeks; plus 1 week if 45 or older with at least 2 years' service.
+const noticeWeeksFor = years => years <= 1 ? 1 : years <= 3 ? 2 : years <= 5 ? 3 : 4;
+// NES redundancy, https://www.fairwork.gov.au/ending-employment/redundancy/redundancy-pay-and-entitlements : weeks by
+// completed years of service; nothing under 1 year; small business employers (fewer than 15 employees, counting associated
+// entities) are exempt. Casuals are not entitled.
+const REDUNDANCY = [[1, 4], [2, 6], [3, 7], [4, 8], [5, 10], [6, 11], [7, 13], [8, 14], [9, 16], [10, 12]];
+const redundancyWeeks = years => { let w = 0; for (const [y, n] of REDUNDANCY) if (years >= y) w = n; return w; };
+// STP Phase 2, https://www.ato.gov.au/businesses-and-organisations/hiring-and-paying-your-workers/single-touch-payroll/in-detail/single-touch-payroll-phase-2-employer-reporting-guidelines/stp-phase-2-reporting-quick-reference-guide :
+// gross is disaggregated (salary and wages, overtime, allowances by type, paid leave by type, ...). Paid leave types
+// C cash out in service, U unused leave on termination, P paid parental, W workers' compensation, A ancillary/defence, O other
+// (annual leave taken and its loading, personal leave). Allowance types AD CD KN LD OD QN RD TD. Finalise by 14 July.
+const INCOME_TYPES = { SAW: 'Salary and wages', CHP: 'Closely held payees', IAA: 'Inbound assignees to Australia', WHM: 'Working holiday makers', SWP: 'Seasonal worker programme', FEI: 'Foreign employment income', JPD: 'Joint petroleum development area', VOL: 'Voluntary agreement', LAB: 'Labour hire', OSP: 'Other specified payments' };
+const LEAVE_TYPES = ['C', 'U', 'P', 'W', 'A', 'O'];
+const ALLOWANCE_TYPES = ['AD', 'CD', 'KN', 'LD', 'OD', 'QN', 'RD', 'TD'];
+const EMPLOYMENT_BASIS = { 'Full-time': 'F', 'Part-time': 'P', Casual: 'C', Apprentice: 'F' };
+// Tax treatment codes are 6 characters: a 2-letter category then 4 option characters (X = none). The categories this
+// business uses: RT regular, WH working holiday maker, ND no TFN quoted.
+const TT_CATEGORIES = { RT: 'Regular', WH: 'Working holiday maker', ND: 'No TFN quoted' };
+const SAMPLE_PAYER = { abn: '51 824 753 556', branch: '001', name: 'RACKVANT Pty Ltd (sample)' };
+// PAYG withholding ESTIMATE only (Xero Payroll applies the ATO tax tables from each TFN declaration). Resident rates
+// 2026-27: 0 to $18,200 nil, 15% to $45,000 (16% before 1 July 2026), 30% to $135,000, 37% to $190,000, 45% above, plus 2%
+// Medicare levy. https://www.ato.gov.au/tax-rates-and-codes/tax-rates-australian-residents
+function auTaxYear(annual, date) {
+  const low = date >= '2026-07-01' ? 0.15 : 0.16;
+  const bands = [[18200, 0], [45000, low], [135000, 0.30], [190000, 0.37], [Infinity, 0.45]];
+  let tax = 0, prev = 0; for (const [top, r] of bands) { if (annual > prev) tax += (Math.min(annual, top) - prev) * r; prev = top; }
+  return tax + annual * 0.02;
+}
+// NZ estimates (tax code M), checked against the 1 April 2026 payroll changes summary and ird.govt.nz:
+// PAYE 10.5% to $15,600, 17.5% to $53,500, 30% to $78,100, 33% to $180,000, 39% above
+// (https://www.ird.govt.nz/income-tax/income-tax-for-individuals/tax-codes-and-tax-rates-for-individuals/tax-rates-for-individuals);
+// ACC earners' levy 1.75% from 1 April 2026 (1.67% before) up to $156,641; KiwiSaver default employee rate 3.5% from
+// 1 April 2026 (https://www.ird.govt.nz/kiwisaver/kiwisaver-employers); ESCT bands on the employee's annual earnings plus
+// employer contributions: 10.5% to $18,720, 17.5% to $64,200, 30% to $93,720, 33% to $216,000, 39% above
+// (https://www.ird.govt.nz/kiwisaver/kiwisaver-employers/making-deductions-and-contributions/employer-superannuation-contribution-tax-esct);
+// student loan 12% of pay over the repayment threshold, $24,128 a year ($464 a week) for 2026-27, unchanged
+// (https://www.ird.govt.nz/student-loans/living-in-new-zealand-with-a-student-loan/repaying-my-student-loan-when-i-earn-salary-or-wages).
+function nzPayeYear(annual, date) {
+  const bands = [[15600, 0.105], [53500, 0.175], [78100, 0.30], [180000, 0.33], [Infinity, 0.39]];
+  let tax = 0, prev = 0; for (const [top, r] of bands) { if (annual > prev) tax += (Math.min(annual, top) - prev) * r; prev = top; }
+  const acc = date >= '2026-04-01' ? 0.0175 : 0.0167, accMax = date >= '2026-04-01' ? 156641 : 152790;
+  return tax + Math.min(annual, accMax) * acc;
+}
+const ESCT_BANDS = [[18720, 0.105], [64200, 0.175], [93720, 0.30], [216000, 0.33], [Infinity, 0.39]];
+const esctRate = annual => ESCT_BANDS.find(([top]) => annual <= top)[1];
+const SL_WEEKLY_THRESHOLD_CENTS = 46400, SL_RATE = 0.12;
+const ksEmployeeDefault = date => date >= '2026-04-01' ? 0.035 : 0.03;
+
+// ---------- calendars: public holidays and working days ----------
+function easter(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  return `${y}-${pad2(Math.floor((h + l - 7 * m + 114) / 31))}-${pad2(((h + l - 7 * m + 114) % 31) + 1)}`;
+}
+const nthMonday = (y, mo, n) => { let d = `${y}-${pad2(mo)}-01`; while (dow(d) !== 1) d = kit.addDays(d, 1); return kit.addDays(d, 7 * (n - 1)); };
+// Christmas/Boxing and 1/2 January pairs move to the next working days when they fall on a weekend.
+function pairDays(a, out, names) {
+  const b = kit.addDays(a, 1);
+  if (dow(a) === 6) { out[kit.addDays(a, 2)] = `${names[0]} (observed)`; out[kit.addDays(a, 3)] = `${names[1]} (observed)`; }
+  else if (dow(a) === 0) { out[b] = names[1]; out[kit.addDays(a, 2)] = `${names[0]} (observed)`; }
+  else { out[a] = names[0]; if (dow(b) === 6) out[kit.addDays(b, 2)] = `${names[1]} (observed)`; else out[b] = names[1]; }
+}
+const mondayise = (d, name, out) => { out[dow(d) === 6 ? kit.addDays(d, 2) : dow(d) === 0 ? kit.addDays(d, 1) : d] = name; };
+// NZ national public holidays (Holidays Act 2003 s44, Mondayised; Matariki dates fixed by the Te Kāhui o Matariki Public
+// Holiday Act 2022). https://www.employment.govt.nz/leave-and-holidays/public-holidays/public-holidays-and-anniversary-dates
+// Regional anniversary days are not included.
+const MATARIKI = { 2024: '2024-06-28', 2025: '2025-06-20', 2026: '2026-07-10', 2027: '2027-06-25', 2028: '2028-07-14', 2029: '2029-07-06', 2030: '2030-06-21' };
+const holCache = {};
+function nzHolidays(y) {
+  if (holCache[`NZ${y}`]) return holCache[`NZ${y}`];
+  const out = {}; const e = easter(y);
+  pairDays(`${y}-01-01`, out, ["New Year's Day", 'Day after New Year']);
+  mondayise(`${y}-02-06`, 'Waitangi Day', out); mondayise(`${y}-04-25`, 'Anzac Day', out);
+  out[kit.addDays(e, -2)] = 'Good Friday'; out[kit.addDays(e, 1)] = 'Easter Monday';
+  out[nthMonday(y, 6, 1)] = "King's Birthday"; if (MATARIKI[y]) out[MATARIKI[y]] = 'Matariki'; out[nthMonday(y, 10, 4)] = 'Labour Day';
+  pairDays(`${y}-12-25`, out, ['Christmas Day', 'Boxing Day']);
+  return (holCache[`NZ${y}`] = out);
+}
+// AU national public holidays only (state days such as Labour Day or the Melbourne Cup are not modelled).
+// https://www.fairwork.gov.au/employment-conditions/public-holidays
+function auHolidays(y) {
+  if (holCache[`AU${y}`]) return holCache[`AU${y}`];
+  const out = {}; const e = easter(y);
+  mondayise(`${y}-01-01`, "New Year's Day", out); mondayise(`${y}-01-26`, 'Australia Day', out);
+  out[kit.addDays(e, -2)] = 'Good Friday'; out[kit.addDays(e, 1)] = 'Easter Monday'; out[`${y}-04-25`] = 'Anzac Day';
+  out[nthMonday(y, 6, 2)] = "King's Birthday (most states)"; pairDays(`${y}-12-25`, out, ['Christmas Day', 'Boxing Day']);
+  return (holCache[`AU${y}`] = out);
+}
+const payHoliday = (d, country) => (country === 'NZ' ? nzHolidays : auHolidays)(Number(d.slice(0, 4)))[d] || HOLIDAYS[country]?.[d];
+// IRD working days for payday filing exclude weekends, public holidays and 25 December to 15 January.
+// https://www.ird.govt.nz/updates/news-folder/2026/end-of-year-closedown-and-payment-dates-over-the-holiday-season
+const nzFilingDay = d => dow(d) % 6 !== 0 && !payHoliday(d, 'NZ') && !(d.slice(5) >= '12-25' || d.slice(5) <= '01-15');
+// Employment information is due within 2 working days after payday when filed electronically.
+// https://www.ird.govt.nz/employing-staff/payday-filing/overview-of-payday-filing
+function eiDue(payday) { let d = payday, n = 0; for (let i = 0; n < 2 && i < 60; i++) { d = kit.addDays(d, 1); if (nzFilingDay(d)) n++; } return d; }
+const fyOf = d => { const y = Number(d.slice(0, 4)), s = Number(d.slice(5, 7)) >= 7 ? y : y - 1; return { key: `${s}-${pad2((s + 1) % 100)}`, start: `${s}-07-01`, end: `${s + 1}-06-30`, due: `${s + 1}-07-14` }; };
+const yearsBetween = (a, b) => (new Date(b + 'T12:00') - new Date(a + 'T12:00')) / (365.25 * 86400000);
+const dailyHours = p => (p.hoursPerWeek || 38) / 5;
+
+// ---------- payroll state (lazy so older saved states upgrade) ----------
+function pay() {
+  const s = P();
+  s.leaveLedger ||= []; s.leavePay ||= []; s.finalPays ||= []; s.classifications ||= []; s.stpFinal ||= {}; s.cashOuts ||= [];
+  s.payConfig = { ...DEFAULT_PAYCFG, ...(s.payConfig || {}) };
+  s.award = { ...DEFAULT_AWARD, ...(s.award || {}) };
+  for (const p of s.staff) {
+    if (p.incomeType == null) p.incomeType = 'SAW';
+    if (p.taxTreatment == null) p.taxTreatment = 'RTXXXX';
+    if (p.award === undefined) p.award = p.country === 'AU' && !/owner|admin/i.test(p.role) ? 'MA000010' : 'none';
+    if (p.leaveLoading == null) p.leaveLoading = p.country === 'AU' && p.type !== 'Casual' && p.award !== 'none' ? 0.175 : 0;
+    p.allowances ||= { firstAid: false, tools: false };
+    if (p.studentLoan == null) p.studentLoan = false;
+  }
+  return s;
+}
+const awardCfg = () => pay().award;
+const awardCovered = p => { if (p.award === undefined) pay(); return p.country === 'AU' && p.award === 'MA000010'; };
+const accrues = p => p.type !== 'Casual';
+
+// ---------- PAY-01 leave balances ----------
+// AU: a ledger in hours (opening balance, accruals per pay run, deductions for leave taken or cashed out).
+// NZ: annual holidays are an entitlement of 4 weeks at each 12-month anniversary (Holidays Act 2003 s16); sick leave is
+// 10 days after 6 months and every 12 months after, carrying over to a 20-day maximum (s63, s66).
+// https://www.employment.govt.nz/leave-and-holidays/annual-holidays and .../sick-leave
+function bucketFor(p, kind) {
+  if (/annual/i.test(kind)) return 'annual';
+  if (/personal|carer|sick/i.test(kind) && !/compassion/i.test(kind)) return p.country === 'NZ' ? 'sick' : 'personal';
+  return null;
+}
+function nzGrants(p, type, at = kit.today()) {
+  if (!p.start || at < p.start) return 0;
+  const yrs = yearsBetween(p.start, at);
+  if (type === 'annual') return Math.floor(yrs) * 4 * p.hoursPerWeek;
+  if (type === 'sick') return yrs >= 0.5 ? Math.floor(yrs - 0.5 + 1) * 10 * dailyHours(p) : 0;
+  return 0;
+}
+function balance(p, type, at = kit.today()) {
+  const led = kit.sum(pay().leaveLedger.filter(e => e.staffId === p.id && e.type === type && (e.date || '') <= at), e => e.hours);
+  if (p.country === 'NZ') { const b = nzGrants(p, type, at) + led; return type === 'sick' ? Math.min(b, 20 * dailyHours(p)) : b; }
+  return led;
+}
+function balances(p) {
+  if (p.country === 'NZ') return [['annual', 'Annual holidays', balance(p, 'annual')], ['sick', 'Sick leave', balance(p, 'sick')]];
+  return [['annual', 'Annual leave', balance(p, 'annual')], ['personal', "Personal/carer's leave", balance(p, 'personal')]];
+}
+function nzNextEntitlement(p, type) {
+  if (!p.start) return null;
+  const months = type === 'annual' ? 12 : 6;
+  const d = new Date(p.start + 'T12:00'); d.setMonth(d.getMonth() + months);
+  const first = localDay(d.getTime());
+  return first > kit.today() ? first : null;
+}
+const pendingHours = (p, type, exceptId) => kit.sum(P().leave.filter(l => l.staffId === p.id && l.status === 'pending' && l.id !== exceptId && bucketFor(p, l.kind) === type), l => leaveHours(p, l));
+function leaveHours(p, l) { return workDaysBetween(l.from, l.to, p.country).filter(d => !payHoliday(d, p.country)).length * dailyHours(p); }
+// Throws a RuleError with a plain-English reason when this request would take a balance below zero.
+function checkLeave(p, l, approving) {
+  const type = bucketFor(p, l.kind);
+  if (!type) return null;
+  const label = balances(p).find(b => b[0] === type)?.[1] || type;
+  kit.rule(!(p.country === 'AU' && p.type === 'Casual'), `${p.name} is a casual. Casuals do not get paid annual or personal leave under the National Employment Standards; their 25% casual loading is paid instead. Record this as unpaid leave.`);
+  const need = leaveHours(p, l);
+  const have = balance(p, type) - (approving ? 0 : 0) - pendingHours(p, type, l.id);
+  if (p.country === 'NZ' && type === 'annual' && nzNextEntitlement(p, 'annual') && need > have) kit.rule(false, `${p.name} is not entitled to annual holidays until 12 months' continuous employment (${kit.fmtDate(nzNextEntitlement(p, 'annual'))}). Holidays in advance need a written agreement; until then use unpaid leave.`);
+  if (p.country === 'NZ' && type === 'sick' && nzNextEntitlement(p, 'sick') && need > have) kit.rule(false, `${p.name} is not entitled to sick leave until 6 months' continuous employment (${kit.fmtDate(nzNextEntitlement(p, 'sick'))}).`);
+  kit.rule(need <= have + 1e-6, `Not enough ${label.toLowerCase()}: ${p.name} has ${round2(Math.max(0, have))} h available${pendingHours(p, type, l.id) ? ' after other pending requests' : ''} and this request needs ${round2(need)} h (${workDaysBetween(l.from, l.to, p.country).length} working days × ${round2(dailyHours(p))} h). Balances cannot go negative: shorten the request or take the rest as unpaid leave.`);
+  return { type, hours: need };
+}
+function ledger(staffId, type, hours, why, ref, date = kit.today()) { pay().leaveLedger.push({ id: `LL-${pay().leaveLedger.length + 1}`, staffId, type, hours: round2(hours), why, ref, date }); }
+// Paid leave becomes pay items in the pay week it falls in (STP paid leave type O; cash-out C).
+function queueLeavePay(p, l, type) {
+  const days = workDaysBetween(l.from, l.to, p.country).filter(d => !payHoliday(d, p.country));
+  const byWeek = {}; for (const d of days) { const e = periodEnd(d); byWeek[e] = (byWeek[e] || 0) + dailyHours(p); }
+  for (const [end, hours] of Object.entries(byWeek)) pay().leavePay.push({ id: `LP-${pay().leavePay.length + 1}`, staffId: p.id, leaveId: l.id, stp: 'O', bucket: type, hours, loading: type === 'annual' ? (p.leaveLoading || 0) : 0, periodEnd: end, status: 'pending', label: type === 'annual' ? (p.country === 'NZ' ? 'Annual holidays' : 'Annual leave') : p.country === 'NZ' ? 'Sick leave' : "Personal/carer's leave" });
+}
+
+// ---------- PAY-06 award engine ----------
+// One person's week of timesheets -> pay items. Award-covered staff get the MA000010 rules; everyone else is paid
+// ordinary hours at their rate and "Overtime" entries at time and a half (the existing behaviour).
+function payWeek(p, list, end) {
+  const items = [], per = {};
+  const add = (code, label, hours, rateCents, tsId, kind, ote) => { const cents = Math.round(hours * rateCents); items.push({ code, label, hours: round2(hours), rateCents: Math.round(rateCents), cents, tsId, kind, ote }); if (tsId) per[tsId] = (per[tsId] || 0) + cents; };
+  if (!awardCovered(p)) {
+    const r = rates(p, end).base;
+    for (const t of list) t.kind === 'Overtime' ? add('OT', 'Overtime (time and a half)', t.hours, r * 1.5, t.id, 'overtime', false) : add('ORD', 'Ordinary Hours', t.hours, r, t.id, 'saw', true);
+    return { items, per };
+  }
+  const A = awardCfg(), base = p.payCents, casual = p.type === 'Casual';
+  const ordRate = casual ? base * (1 + A.casualLoading) : base;
+  let weekOrd = 0;
+  for (const d of [...new Set(list.map(t => t.date))].sort()) {
+    const ts = list.filter(t => t.date === d), w = dow(d), hol = payHoliday(d, 'AU');
+    if (hol) { for (const t of ts) add('PH', `Public holiday, ${hol} (${A.publicHolidayRate * 100}%)`, t.hours, base * A.publicHolidayRate, t.id, 'overtime', false); }
+    else if (w === 0) { for (const t of ts) add('SUN', `Sunday (${A.sundayRate * 100}%)`, t.hours, base * A.sundayRate, t.id, 'overtime', false); }
+    else if (w === 6) {
+      let used = 0;
+      for (const t of ts) { const first = Math.max(0, Math.min(t.hours, A.saturdayFirstHours - used)); used += t.hours; if (first) add('SAT1', `Saturday first ${A.saturdayFirstHours} h (${A.saturdayFirstRate * 100}%)`, first, base * A.saturdayFirstRate, t.id, 'overtime', false); if (t.hours - first > 1e-9) add('SAT2', `Saturday after ${A.saturdayFirstHours} h (${A.saturdayAfterRate * 100}%)`, t.hours - first, base * A.saturdayAfterRate, t.id, 'overtime', false); }
+    } else {
+      let dayOrd = 0, dayOt = 0;
+      for (const t of ts) {
+        const ord = t.kind === 'Overtime' ? 0 : Math.max(0, Math.min(t.hours, A.ordinaryDaily - dayOrd, A.ordinaryWeekly - weekOrd));
+        const ot = t.hours - ord;
+        if (ord) add('ORD', 'Ordinary Hours', ord, ordRate, t.id, 'saw', true);
+        if (ot > 1e-9) { const first = Math.max(0, Math.min(ot, A.otFirstHours - dayOt)); dayOt += ot; if (first) add('OT1', `Overtime first ${A.otFirstHours} h (${A.otFirstRate * 100}%)`, first, base * A.otFirstRate, t.id, 'overtime', false); if (ot - first > 1e-9) add('OT2', `Overtime after ${A.otFirstHours} h (${A.otAfterRate * 100}%)`, ot - first, base * A.otAfterRate, t.id, 'overtime', false); }
+        dayOrd += ord; weekOrd += ord;
+      }
+    }
+    const worked = kit.sum(ts, t => t.hours);
+    if (casual && worked < A.casualMinEngagement) add('MIN', `Casual minimum engagement top-up to ${A.casualMinEngagement} h`, A.casualMinEngagement - worked, ordRate, ts[0].id, 'saw', true);
+  }
+  if (list.length && p.allowances?.firstAid) add('FA', 'First aid allowance (weekly)', 1, A.firstAidWeeklyCents, null, 'allowance:QN', true);
+  if (list.length && p.allowances?.tools) add('TOOL', 'Tool allowance (weekly)', 1, A.toolWeeklyCents, null, 'allowance:TD', true);
+  return { items, per };
+}
+const COUNTED = ['approved', 'exported'];
+// Gross pay attributable to one timesheet (penalties and minimum engagement included), used for job labour cost.
+function tsPay(t) {
+  const p = person(t.staffId); if (!p) return 0;
+  const end = periodEnd(t.date);
+  const week = P().timesheets.filter(x => x.staffId === t.staffId && periodEnd(x.date) === end && (x.id === t.id || COUNTED.includes(x.status)));
+  return payWeek(p, week, end).per[t.id] || 0;
+}
+
+// ---------- pay run building blocks ----------
+function lineFor(p, ts, leaveItems, end, country, rule) {
+  const r = rates(p, end), { items } = payWeek(p, ts, end);
+  for (const x of leaveItems) {
+    const c = Math.round(x.hours * p.payCents);
+    items.push({ code: x.stp === 'C' ? 'CASH' : 'LEAVE', label: `${x.label}${x.stp === 'C' ? ' cashed out (written agreement)' : ' taken'}`, hours: x.hours, rateCents: p.payCents, cents: c, kind: `leave:${x.stp}`, ote: x.stp === 'O', leavePayId: x.id });
+    if (x.loading) items.push({ code: 'LOAD', label: `Annual leave loading ${pct(x.loading)}`, hours: 0, rateCents: 0, cents: Math.round(c * x.loading), kind: `leave:${x.stp}`, ote: x.stp === 'O' });
+  }
+  const sumOf = f => kit.sum(items.filter(f), i => i.cents), hOf = f => kit.sum(items.filter(f), i => i.hours);
+  const ordItems = i => i.code === 'ORD';
+  const ord = round2(hOf(ordItems)), ot = round2(hOf(i => i.kind === 'overtime'));
+  const ordC = sumOf(ordItems), otC = sumOf(i => i.kind === 'overtime');
+  const gross = sumOf(() => true), ote = sumOf(i => i.ote);
+  const sup = country === 'NZ' ? Math.round(gross * rule.rate) : Math.round(ote * rule.rate);
+  const line = { staffId: p.id, name: p.name, type: p.type, ord, ot, ordC, otC, gross, ote, super: sup, rate: awardCovered(p) && p.type === 'Casual' ? Math.round(p.payCents * (1 + awardCfg().casualLoading)) : awardCovered(p) ? p.payCents : r.base, items };
+  if (country === 'AU') line.paygw = Math.round(auTaxYear(gross / 100 * 52, end) / 52) * 100;
+  else {
+    const annual = gross / 100 * 52, ksE = p.ksRate ?? ksEmployeeDefault(end);
+    line.paye = Math.round(nzPayeYear(annual, end) / 52 * 100);
+    line.ksEmployee = Math.round(gross * ksE); line.ksRateEmployee = ksE;
+    line.esctRate = esctRate(annual + annual * rule.rate); line.esct = Math.round(sup * line.esctRate);
+    line.studentLoan = p.studentLoan ? Math.max(0, Math.round((gross - SL_WEEKLY_THRESHOLD_CENTS) * SL_RATE)) : 0;
+  }
+  return line;
+}
+function lineText(l, country, rule) {
+  const extra = l.items.filter(i => i.code !== 'ORD').map(i => `  ${i.label}: ${i.hours && !/allowance|loading/i.test(i.label) ? `${hrs(i.hours)} @ ${money(i.rateCents)} = ` : ''}${money(i.cents)}`).join('\n');
+  return `${l.name} (${l.type})${l.ord ? `\n  Ordinary Hours: ${hrs(l.ord)} @ ${money(l.rate)} = ${money(l.ordC)}` : ''}${extra ? `\n${extra}` : ''}\n  Gross: ${money(l.gross)}\n  ${country === 'NZ' ? `KiwiSaver employer contribution ${pct(rule.rate)}: ${money(l.super)} (ESCT applies)` : `Superannuation guarantee ${pct(rule.rate)} of OTE: ${money(l.super)} (overtime excluded)`}` +
+    (country === 'NZ' ? `\n  Estimates for checking: PAYE ${money(l.paye)} · KiwiSaver employee ${pct(l.ksRateEmployee)} ${money(l.ksEmployee)} · ESCT ${pct(l.esctRate)} ${money(l.esct)}${l.studentLoan ? ` · student loan ${money(l.studentLoan)}` : ''}` : `\n  PAYG withholding estimate: ${money(l.paygw)}`) +
+    (l.accrued ? `\n  Leave accrued: annual ${round2(l.accrued.annual)} h, personal/carer's ${round2(l.accrued.personal)} h` : '');
+}
+// AU leave accrues on ordinary hours worked plus paid leave taken (not on overtime, cash-outs or casual hours).
+function accrueFor(run) {
+  if (run.country !== 'AU') return;
+  for (const l of run.lines) {
+    const p = person(l.staffId); if (!p || !accrues(p)) continue;
+    const base = kit.sum(l.items.filter(i => i.code === 'ORD' || i.code === 'LEAVE'), i => i.hours);
+    if (!base) continue;
+    l.accrued = { annual: base * ANNUAL_PER_HOUR, personal: base * PERSONAL_PER_HOUR };
+    ledger(p.id, 'annual', l.accrued.annual, `Accrued in ${run.id} (${round2(base)} ordinary h × 4/52)`, run.id, run.payDate);
+    ledger(p.id, 'personal', l.accrued.personal, `Accrued in ${run.id} (${round2(base)} ordinary h × 2/52)`, run.id, run.payDate);
+  }
+}
+
+// ---------- PAY-04 STP Phase 2 pay event ----------
+const abnOk = v => { const d = String(v || '').replace(/\s/g, ''); if (!/^\d{11}$/.test(d)) return false; const w = [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19]; return d.split('').reduce((s, c, i) => s + (Number(c) - (i ? 0 : 1)) * w[i], 0) % 89 === 0; };
+function disaggregate(l) {
+  const by = f => kit.sum(l.items.filter(f), i => i.cents);
+  const allowances = ALLOWANCE_TYPES.map(type => ({ type, amountCents: by(i => i.kind === `allowance:${type}`) })).filter(a => a.amountCents);
+  const paidLeave = LEAVE_TYPES.map(type => ({ type, amountCents: by(i => i.kind === `leave:${type}`) })).filter(a => a.amountCents);
+  return { grossCents: by(i => i.kind === 'saw'), overtimeCents: by(i => i.kind === 'overtime'), allowances, paidLeave };
+}
+const totalOf = g => g.grossCents + g.overtimeCents + kit.sum(g.allowances, a => a.amountCents) + kit.sum(g.paidLeave, a => a.amountCents);
+function ytdFor(staffId, fy, uptoRun) {
+  const runs = pay().payruns.filter(r => r.country === 'AU' && fyOf(r.payDate).key === fy && (r === uptoRun || r.payDate <= uptoRun.payDate));
+  const acc = { grossCents: 0, overtimeCents: 0, allowances: {}, paidLeave: {}, paygwCents: 0, superCents: 0, oteCents: 0 };
+  for (const r of runs) for (const l of r.lines.filter(x => x.staffId === staffId)) {
+    const g = disaggregate(l);
+    acc.grossCents += g.grossCents; acc.overtimeCents += g.overtimeCents; acc.paygwCents += l.paygw || 0; acc.superCents += l.super; acc.oteCents += l.ote;
+    for (const a of g.allowances) acc.allowances[a.type] = (acc.allowances[a.type] || 0) + a.amountCents;
+    for (const a of g.paidLeave) acc.paidLeave[a.type] = (acc.paidLeave[a.type] || 0) + a.amountCents;
+  }
+  return { grossCents: acc.grossCents, overtimeCents: acc.overtimeCents, allowances: Object.entries(acc.allowances).map(([type, amountCents]) => ({ type, amountCents })), paidLeave: Object.entries(acc.paidLeave).map(([type, amountCents]) => ({ type, amountCents })), paygwCents: acc.paygwCents, superLiabilityCents: acc.superCents, oteCents: acc.oteCents };
+}
+function payee(p, extra = {}) { return { payeeId: p.id, name: p.name, employmentBasis: EMPLOYMENT_BASIS[p.type] || 'F', incomeType: p.incomeType, taxTreatment: p.taxTreatment, startDate: p.start, ...extra }; }
+function buildPayEvent(run) {
+  const fy = fyOf(run.payDate).key;
+  return {
+    event: 'PAYEVNT', stpPhase: 2, simulated: true, payer: { ...SAMPLE_PAYER }, runId: run.id, payDate: run.payDate, periodStart: run.periodStart, periodEnd: run.periodEnd, financialYear: fy, finalisation: false,
+    payees: run.lines.map(l => { const p = person(l.staffId); return payee(p, { period: { ...disaggregate(l), paygwCents: l.paygw || 0, superLiabilityCents: l.super, oteCents: l.ote }, ytd: ytdFor(p.id, fy, run) }); }),
+  };
+}
+// Schema check: returns a list of plain-English problems. An empty list means the event can be lodged.
+function validateStp(ev) {
+  const errs = [];
+  const isCents = v => Number.isInteger(v) && v >= 0;
+  if (!ev || typeof ev !== 'object') return ['Pay event is missing.'];
+  if (ev.event !== 'PAYEVNT') errs.push('event must be PAYEVNT.');
+  if (ev.stpPhase !== 2) errs.push('stpPhase must be 2.');
+  if (!ev.payer || !abnOk(ev.payer.abn)) errs.push('Payer ABN is missing or fails the checksum.');
+  if (!ev.payer?.branch || !/^\d{3}$/.test(ev.payer.branch)) errs.push('Payer branch must be 3 digits (e.g. 001).');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ev.payDate || '')) errs.push('Pay date is missing or not a date.');
+  if (!/^\d{4}-\d{2}$/.test(ev.financialYear || '') || (ev.payDate && fyOf(ev.payDate).key !== ev.financialYear)) errs.push('Financial year is missing or does not match the pay date.');
+  if (typeof ev.finalisation !== 'boolean') errs.push('finalisation must be true or false.');
+  if (!Array.isArray(ev.payees) || !ev.payees.length) { errs.push('At least one payee is required.'); return errs; }
+  for (const x of ev.payees) {
+    const who = x?.name || x?.payeeId || 'a payee';
+    if (!x?.payeeId) errs.push(`${who}: payee ID is missing.`);
+    if (!x?.name) errs.push(`${who}: name is missing.`);
+    if (!['F', 'P', 'C', 'L', 'V', 'D', 'N'].includes(x?.employmentBasis)) errs.push(`${who}: employment basis must be F, P, C, L, V, D or N.`);
+    if (!INCOME_TYPES[x?.incomeType]) errs.push(`${who}: income type "${x?.incomeType ?? ''}" is not one of ${Object.keys(INCOME_TYPES).join(', ')}.`);
+    const tt = String(x?.taxTreatment ?? '');
+    if (!/^[A-Z]{2}[A-Z0-9]{4}$/.test(tt) || !TT_CATEGORIES[tt.slice(0, 2)]) errs.push(`${who}: tax treatment code "${tt}" must be 6 characters starting with ${Object.keys(TT_CATEGORIES).join(', ')} (e.g. RTXXXX).`);
+    else if ((x.incomeType === 'WHM') !== (tt.slice(0, 2) === 'WH')) errs.push(`${who}: income type ${x.incomeType} does not match tax treatment ${tt} (working holiday makers use WHM with a WH code, and only they do).`);
+    for (const [k, g] of [['period', x?.period], ['ytd', x?.ytd]]) {
+      if (!g) { if (k === 'period' && ev.finalisation) continue; errs.push(`${who}: ${k} amounts are missing.`); continue; }
+      for (const f of ['grossCents', 'overtimeCents', 'paygwCents', 'superLiabilityCents']) if (!isCents(g[f])) errs.push(`${who}: ${k}.${f} must be whole cents, zero or more.`);
+      for (const a of g.allowances || []) if (!ALLOWANCE_TYPES.includes(a.type) || !isCents(a.amountCents)) errs.push(`${who}: ${k} allowance type "${a.type}" is not valid.`);
+      for (const a of g.paidLeave || []) if (!LEAVE_TYPES.includes(a.type) || !isCents(a.amountCents)) errs.push(`${who}: ${k} paid leave type "${a.type}" is not valid.`);
+      if (!Array.isArray(g.allowances) || !Array.isArray(g.paidLeave)) errs.push(`${who}: ${k} allowances and paid leave must be lists.`);
+    }
+    if (x?.period && x?.ytd && isCents(x.period.grossCents) && isCents(x.ytd.grossCents) && x.ytd.grossCents < x.period.grossCents) errs.push(`${who}: year-to-date gross is less than this pay.`);
+  }
+  return errs;
+}
+function buildFinalisation(fy) {
+  const runs = pay().payruns.filter(r => r.country === 'AU' && fyOf(r.payDate).key === fy).sort((a, b) => a.payDate.localeCompare(b.payDate));
+  const last = runs.at(-1);
+  const ids = [...new Set(runs.flatMap(r => r.lines.map(l => l.staffId)))];
+  return { event: 'PAYEVNT', stpPhase: 2, simulated: true, payer: { ...SAMPLE_PAYER }, runId: `FIN-${fy}`, payDate: last?.payDate, financialYear: fy, finalisation: true, payees: ids.map(id => payee(person(id), { ytd: ytdFor(id, fy, last), finalised: true })) };
+}
+
+// ---------- PAY-05 NZ employment information ----------
+function eiFor(run) {
+  return { payday: run.payDate, due: eiDue(run.payDate), status: 'to file', lines: run.lines.map(l => ({ staffId: l.staffId, name: l.name, irdNumber: 'held in Xero Payroll', taxCode: person(l.staffId)?.studentLoan ? 'M SL' : 'M', grossCents: l.gross, payeCents: l.paye, studentLoanCents: l.studentLoan, ksEmployeeCents: l.ksEmployee, ksEmployerCents: l.super, esctCents: l.esct, esctRate: l.esctRate })) };
+}
+const eiOverdue = r => r.ei && r.ei.status !== 'filed' && kit.today() > r.ei.due;
+
+// ---------- PAY-03 termination ----------
+function headcount() { return P().staff.filter(p => p.status !== 'inactive' && !p.leaving).length; }
+function nzGrossSinceStart(p) { return (p.earningsBeforeCents || 0) + kit.sum(P().payruns.filter(r => r.country === 'NZ'), r => kit.sum(r.lines.filter(l => l.staffId === p.id), l => l.gross)); }
+function holidayPaidSoFar(p) { return kit.sum(P().payruns, r => kit.sum(r.lines.filter(l => l.staffId === p.id), l => kit.sum(l.items.filter(i => i.code === 'LEAVE' && /annual/i.test(i.label)), i => i.cents))); }
+function terminationCalc(p, v) {
+  const last = v.lastDay, years = yearsBetween(p.start, last), casual = p.type === 'Casual', lines = [], notes = [];
+  const rate = p.payCents, wk = p.hoursPerWeek;
+  const add = (label, cents, stp, note = '') => lines.push({ label, cents: Math.round(cents), stp, note });
+  if (p.country === 'NZ') {
+    // Holidays Act 2003 s23 and s25: under 12 months, 8% of gross earnings less holiday pay already paid; otherwise
+    // unused entitlement at the greater of ordinary or average weekly pay plus 8% since the last anniversary.
+    // https://www.employment.govt.nz/leave-and-holidays/annual-holidays/calculating-annual-holiday-pay/annual-holidays-when-employment-ends
+    const gross = nzGrossSinceStart(p);
+    if (years < 1) { const paid = holidayPaidSoFar(p); add(`Holiday pay: 8% of gross earnings ${money(gross)} since ${kit.fmtDate(p.start)}${paid ? ` less ${money(paid)} already paid` : ''}`, Math.max(0, gross * 0.08 - paid), 'holiday-pay', 'Under 12 months: paid as 8% of gross earnings (Holidays Act 2003 s23).'); }
+    else { const owed = Math.max(0, balance(p, 'annual')); add(`Annual holidays owed: ${round2(owed)} h × ${money(rate)}`, owed * rate, 'holiday-pay'); const since = gross * (years % 1); add('8% of gross earnings since the last anniversary', since * 0.08, 'holiday-pay'); }
+    add(`Notice: ${v.noticeWeeks} week(s) as the employment agreement says${v.notice === 'paid' ? ', paid in lieu' : ', worked'}`, v.notice === 'paid' ? v.noticeWeeks * wk * rate : 0, 'notice');
+    add(`Sick leave balance ${round2(balance(p, 'sick'))} h: not paid out`, 0, 'none', 'Sick leave is not paid out when employment ends (Holidays Act 2003).');
+    return { lines, notes, years, total: kit.sum(lines, l => l.cents) };
+  }
+  // AU (National Employment Standards)
+  const employer = ['redundancy', 'dismissal'].includes(v.reason);
+  let nw = 0;
+  if (casual) notes.push('Casual employees are not entitled to NES notice or redundancy pay.');
+  else if (v.reason === 'misconduct') notes.push('Serious misconduct: no notice is required (Fair Work Act s123(1)(b)).');
+  else if (employer) { nw = noticeWeeksFor(years) + (v.over45 && years >= 2 ? 1 : 0); notes.push(`NES notice: ${noticeWeeksFor(years)} week(s) for ${round2(years)} years' service${v.over45 && years >= 2 ? ' + 1 week because the employee is 45 or older with at least 2 years\' service' : ''}.`); }
+  else notes.push('Resignation: the employee gives notice; check the award or contract for how much.');
+  if (nw) add(`Notice: ${nw} week(s)${v.notice === 'paid' ? ' paid in lieu' : ' worked (paid in the normal pay runs)'}`, v.notice === 'paid' ? nw * wk * rate : 0, 'notice');
+  const al = Math.max(0, balance(p, 'annual'));
+  if (!casual) {
+    add(`Unused annual leave: ${round2(al)} h × ${money(rate)}`, al * rate, 'U');
+    const loadOk = p.leaveLoading && (p.award === 'none' ? false : awardCfg().loadingOnTermination);
+    if (loadOk) add(`Annual leave loading ${pct(p.leaveLoading)} on unused leave (the award pays it on termination)`, al * rate * p.leaveLoading, 'U');
+    else if (p.leaveLoading) notes.push('Leave loading is not paid on termination for this employee (award setting).');
+    add(`Personal/carer's leave ${round2(Math.max(0, balance(p, 'personal')))} h: not paid out`, 0, 'none', 'Personal/carer\'s leave is not paid out at termination (NES).');
+  }
+  if (v.reason === 'redundancy' && !casual) {
+    const n = headcount() + Number(v.associated || 0);
+    if (n < P().payConfig.smallBusinessLimit) notes.push(`Small business exemption: ${n} employee(s) including associated entities, under ${P().payConfig.smallBusinessLimit}, so NES redundancy pay does not apply (Fair Work Act s121(1)(b)).`);
+    else { const rw = redundancyWeeks(Math.floor(years + 1e-9)); add(`Redundancy pay: ${rw} week(s) for ${Math.floor(years)} completed year(s) of service`, rw * wk * rate, 'redundancy', rw ? '' : 'Under 1 year of service: nil.'); if (!rw) notes.push('Under 1 year of service: no redundancy pay.'); }
+  }
+  return { lines, notes, years, total: kit.sum(lines, l => l.cents), employer, noticeWeeks: nw };
+}
+
+// ---------- PAY-07 contractor or employee ----------
+// Australia: the Fair Work Act s15AA (from 26 Aug 2024) looks at the real substance and practical reality of the whole
+// relationship; sham contracting is prohibited by ss 357-359.
+// https://www.fairwork.gov.au/find-help-for/independent-contractors/independent-contractors/employee-or-independent-contractor
+// https://www.fairwork.gov.au/find-help-for/independent-contractors/sham-contracting
+// Super: a contractor paid mainly for their labour is an employee for super guarantee purposes (SGAA s12(3)).
+// https://www.ato.gov.au/businesses-and-organisations/super-for-employers/working-out-if-you-have-to-pay-super/contractors
+// New Zealand: Employment Relations Act 2000 s6, the real nature of the relationship.
+// https://www.employment.govt.nz/starting-employment/who-is-an-employee/contractors-vs-employees
+const CLASSIFY_Q = [
+  ['control', 'We decide how, when and where the work is done', 2, true],
+  ['tools', 'They supply their own tools, equipment and vehicle', 1, false],
+  ['insurance', 'They hold their own public liability insurance', 1, false],
+  ['abn', 'They have an ABN (or NZBN) and invoice us', 1, false],
+  ['results', 'They are paid for a result (a quoted job), not by the hour', 2, false],
+  ['delegate', 'They can send someone else or subcontract the work', 2, false],
+  ['defects', 'They fix their own defective work at their own cost', 1, false],
+  ['exclusive', 'They work only for us', 1, true],
+  ['uniform', 'They wear our uniform and are presented as part of our team', 1, true],
+  ['labour', 'The contract is wholly or mainly for their labour (not materials, plant or a business outcome)', 0, true],
+];
+function classify(answers = {}) {
+  const yes = k => answers[k] === true || answers[k] === 'yes' || answers[k] === 'on';
+  let score = 0; const reasons = [];
+  for (const [k, q, w, employeeIfYes] of CLASSIFY_Q) { if (!w) continue; const pointsToEmployee = employeeIfYes ? yes(k) : !yes(k); if (pointsToEmployee) { score += w; reasons.push(`${employeeIfYes ? '' : 'Not: '}${q}`); } }
+  const risk = score >= 6 ? 'high' : score >= 3 ? 'medium' : 'low';
+  const superApplies = yes('labour');
+  const warnings = [];
+  if (risk !== 'low') warnings.push('Sham contracting warning: it is unlawful to call an employee a contractor, to mislead someone about it, or to dismiss an employee to re-engage them as a contractor (Fair Work Act ss 357–359; penalties apply to the business and the people involved).');
+  if (superApplies) warnings.push('Super applies: a contractor paid wholly or principally for their labour is treated as an employee for the super guarantee. Pay 12% super on the labour part of their invoices (SGAA s12(3)).');
+  if (risk === 'high') warnings.push('Do not engage as a contractor. Offer employment (with a contract, Fair Work Information Statement, super and leave) or change the arrangement so it is genuinely a business-to-business contract.');
+  return { score, risk, verdict: risk === 'high' ? 'Likely an employee' : risk === 'medium' ? 'Mixed: get advice before engaging' : 'Likely a genuine contractor', superApplies, warnings, reasons };
+}
+
+// ---------- payroll views ----------
+const toneFor = risk => ({ high: 'red', medium: 'amber', low: 'green' }[risk]);
+function balancesHtml(p) {
+  if (p.country === 'AU' && p.type === 'Casual') return '<p class="small muted" data-balances="casual">Casual: no paid annual or personal leave accrues. A 25% casual loading is paid on every ordinary hour instead.</p>';
+  return `<ul class="list" data-balances="${esc(p.id)}">${balances(p).map(([k, label, h]) => { const next = p.country === 'NZ' ? nzNextEntitlement(p, k) : null; return `<li data-bal="${k}"><span><b>${esc(label)}</b><br><span class="small muted">${next ? `entitled from ${kit.fmtDate(next)}` : p.country === 'NZ' ? (k === 'annual' ? '4 weeks at each 12-month anniversary' : '10 days a year after 6 months, up to 20 days') : k === 'annual' ? '4 weeks a year, accrued per pay run (4/52 of ordinary hours)' : '10 days a year, accrued per pay run (2/52 of ordinary hours)'}</span></span><b data-hours="${round2(h)}">${round2(h)} h</b></li>`; }).join('')}</ul>`;
+}
+function payrollCard(p) {
+  const mgr = isManager(); if (!mgr) return '';
+  const award = p.award === 'MA000010' ? 'Manufacturing Award (MA000010)' : p.award === 'annualised' ? 'Annualised wage arrangement (MA000010 cl 28)' : 'Award free / not modelled';
+  const fp = P().finalPays.find(f => f.staffId === p.id);
+  return `<div class="grid g2 mt" id="ppl-pay"><div class="card"><div class="between"><h3>Leave balances</h3>${p.country === 'AU' && p.type !== 'Casual' ? kit.btn('leave-cashout', 'Cash out leave', 'small', `data-id="${p.id}"`) : ''}</div>${balancesHtml(p)}${p.leaveLoading ? `<p class="small muted">Annual leave loading ${pct(p.leaveLoading)} is paid with annual leave.</p>` : ''}</div>
+  <div class="card"><div class="between"><h3>Payroll settings</h3><span>${kit.btn('ppl-payset', 'Edit', 'small', `data-id="${p.id}"`)} ${p.status !== 'inactive' ? kit.btn('ppl-terminate', 'End employment', 'small danger', `data-id="${p.id}"`) : ''}</span></div><dl class="kv"><dt>Award</dt><dd>${esc(award)}</dd>${p.country === 'AU' ? `<dt>STP income type</dt><dd>${esc(p.incomeType)} · ${esc(INCOME_TYPES[p.incomeType] || 'unknown')}</dd><dt>Tax treatment</dt><dd>${esc(p.taxTreatment)}</dd><dt>Leave loading</dt><dd>${p.leaveLoading ? pct(p.leaveLoading) : 'none'}</dd><dt>Allowances</dt><dd>${[p.allowances.firstAid && 'first aid', p.allowances.tools && 'tools'].filter(Boolean).join(', ') || 'none'}</dd>` : `<dt>Tax code</dt><dd>${p.studentLoan ? 'M SL (student loan)' : 'M'}</dd><dt>KiwiSaver employee</dt><dd>${pct(p.ksRate ?? ksEmployeeDefault(kit.today()))}</dd>`}</dl>${fp ? `<div class="gate warn" data-finalpay="${esc(fp.id)}"><b>Employment ends ${kit.fmtDate(fp.lastDay)}</b><p>Final pay draft ${esc(fp.id)}: ${money(fp.total)} gross. <a href="#/payroll">Payroll</a></p></div>` : ''}</div></div>`;
+}
+function vPayroll() {
+  const ui = U(); pay();
+  const runs = P().payruns;
+  const au = runs.filter(r => r.country === 'AU'), nz = runs.filter(r => r.country === 'NZ');
+  const toLodge = au.filter(r => r.stpStatus !== 'lodged'), overdue = nz.filter(eiOverdue);
+  const fys = [...new Set(au.map(r => fyOf(r.payDate).key))].sort().reverse();
+  const stpRow = r => { const errs = r.stpStatus === 'lodged' ? [] : validateStp(buildPayEvent(r)); const st = r.stpStatus === 'lodged' ? ['Lodged (simulated)', 'green'] : errs.length ? ['Fails validation', 'red'] : ['Ready to lodge', 'blue']; return `<tr data-run="${esc(r.id)}"><td><b>${esc(r.id)}</b><br><span class="small muted">week ending ${kit.fmtDate(r.periodEnd)}</span></td><td>${kit.fmtDate(r.payDate)}</td><td>${esc(fyOf(r.payDate).key)}</td><td class="num">${money(r.gross)}</td><td>${r.lines.length}</td><td>${ui.status(st[0], st[1])}${errs.length && r.stpStatus !== 'lodged' ? `<div class="small" data-stp-errors="${esc(r.id)}">${errs.slice(0, 3).map(e => `<div class="red">${esc(e)}</div>`).join('')}</div>` : ''}</td><td>${r.stpStatus !== 'lodged' ? kit.btn('stp-lodge', 'Lodge via Xero Payroll', 'small primary', `data-id="${esc(r.id)}"`) : ''} ${kit.btn('stp-view', 'View JSON', 'small', `data-id="${esc(r.id)}"`)}</td></tr>`; };
+  const eiRow = r => `<tr data-ei="${esc(r.id)}"><td><b>${esc(r.id)}</b></td><td>${kit.fmtDate(r.ei.payday)}</td><td data-due="${esc(r.ei.due)}">${kit.fmtDate(r.ei.due)}</td><td class="small">${r.ei.lines.map(l => `${esc(l.name)}: gross ${money(l.grossCents)}, PAYE ${money(l.payeCents)}, KiwiSaver ${money(l.ksEmployeeCents)} + ${money(l.ksEmployerCents)}, ESCT ${money(l.esctCents)}${l.studentLoanCents ? `, SL ${money(l.studentLoanCents)}` : ''}`).join('<br>')}</td><td>${r.ei.status === 'filed' ? ui.status('Filed (simulated)', 'green') : eiOverdue(r) ? ui.status('Overdue', 'red') : ui.status('Due', 'amber')}</td><td>${r.ei.status !== 'filed' ? kit.btn('ei-file', 'File with IR via Xero', 'small primary', `data-id="${esc(r.id)}"`) : ''}</td></tr>`;
+  const fins = Object.entries(P().stpFinal);
+  return ui.pageHead('Payroll & STP', 'Pay runs come from approved timesheets and approved leave. Australian pay runs report to the ATO through Single Touch Payroll Phase 2; New Zealand pay runs file employment information with Inland Revenue. Lodging is simulated through the Xero Payroll outbox.', kit.btn('ts-payroll', 'Create pay runs', 'primary'), `<a class="btn" href="#/award">Award rules</a><a class="btn" href="#/contractors">Contractor check</a>`) +
+  ui.kpis([
+    { label: 'Pay runs', value: String(runs.length), sub: `${au.length} Australia · ${nz.length} New Zealand`, icon: 'dollar', tone: 'blue' },
+    { label: 'STP pay events to lodge', value: String(toLodge.length), sub: `${au.length - toLodge.length} lodged`, icon: 'doc', tone: toLodge.length ? 'amber' : 'green' },
+    { label: 'NZ filings overdue', value: String(overdue.length), sub: `${nz.filter(r => r.ei?.status !== 'filed').length} not yet filed`, icon: 'clock', tone: overdue.length ? 'red' : 'green' },
+    { label: 'Final pays drafted', value: String(P().finalPays.length), sub: 'termination wizard', icon: 'users', tone: 'blue' },
+  ]) +
+  `<section class="card mt" id="stp-runs"><h3>Australia: Single Touch Payroll Phase 2</h3><p class="small muted">Each pay event disaggregates gross into salary and wages, overtime, allowances by type and paid leave by type, with income type, tax treatment code and year-to-date figures. It is checked against the schema before it can be lodged.</p><div class="table-wrap"><table><thead><tr><th>Pay run</th><th>Pay date</th><th>Year</th><th>Gross</th><th>Payees</th><th>STP</th><th></th></tr></thead><tbody>${au.map(stpRow).join('') || '<tr><td colspan="7" class="muted">No Australian pay runs yet.</td></tr>'}</tbody></table></div>
+  <div class="between mt"><div><b>Year-end finalisation</b><p class="small muted">Finalise each financial year by 14 July so employees' income statements are "tax ready".</p>${fins.map(([fy, f]) => `<div data-final="${esc(fy)}">${esc(fy)}: finalised ${kit.fmtDateTime(f.at)} · due ${kit.fmtDate(f.due)} ${f.late ? ui.status('Late', 'red') : ui.status('On time', 'green')}</div>`).join('')}</div>${fys.length ? `<span><select id="stp-fy" aria-label="Financial year to finalise">${fys.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('')}</select> ${kit.btn('stp-finalise', 'Finalise year', '')}</span>` : ''}</div></section>
+  <section class="card mt" id="nz-ei"><h3>New Zealand: payday filing</h3><p class="small muted">Employment information is due within 2 working days after each payday (weekends, NZ public holidays and 25 December to 15 January do not count). Amounts are estimates for checking; Xero Payroll calculates the real figures.</p><div class="table-wrap"><table><thead><tr><th>Pay run</th><th>Payday</th><th>Due</th><th>PAYE, KiwiSaver, ESCT, student loan</th><th>Status</th><th></th></tr></thead><tbody>${nz.map(eiRow).join('') || '<tr><td colspan="6" class="muted">No New Zealand pay runs yet.</td></tr>'}</tbody></table></div></section>
+  <section class="card mt" id="final-pays"><h3>Final pay drafts</h3><ul class="list">${P().finalPays.map(f => `<li data-finalpay="${esc(f.id)}"><span><b>${esc(f.id)}</b> · ${esc(f.name)} · last day ${kit.fmtDate(f.lastDay)}<br><span class="small muted">${f.lines.map(l => `${esc(l.label)}: ${money(l.cents)}`).join(' · ')}</span></span><b>${money(f.total)}</b></li>`).join('') || '<li class="muted">None. End someone\'s employment from their team page.</li>'}</ul></section>
+  <section class="card mt"><h3>Leave balances</h3><div class="table-wrap"><table><thead><tr><th>Person</th><th>Country</th><th>Annual</th><th>Personal / sick</th></tr></thead><tbody>${P().staff.filter(p => p.status !== 'inactive').map(p => { const b = balances(p); return `<tr data-balrow="${esc(p.id)}"><td>${personLink(p)}</td><td>${p.country}</td><td>${p.country === 'AU' && p.type === 'Casual' ? 'casual: loading instead' : `${round2(b[0][2])} h`}</td><td>${p.country === 'AU' && p.type === 'Casual' ? '—' : `${round2(b[1][2])} h`}</td></tr>`; }).join('')}</tbody></table></div></section>`;
+}
+function vAward() {
+  const ui = U(), A = awardCfg(), owner = isManager();
+  const fmt = (k, unit) => unit === '$' ? money(A[k]) : unit === '%' ? pct(A[k]) : unit === '×' ? `${Math.round(A[k] * 1000) / 10}%` : `${A[k]} h`;
+  const covered = P().staff.filter(awardCovered);
+  return ui.pageHead('Award rules', `Rules applied from timesheets into pay runs and job labour cost for award-covered staff. Modelled on the ${esc(A.name)} [${esc(A.code)}]. Allowance amounts are sample values: update them each 1 July from the Fair Work pay guide.`, owner ? kit.btn('award-edit', 'Edit rules', 'primary') : '') +
+  `<div class="grid g2"><section class="card" id="award-rules"><h3>Rates and thresholds</h3><div class="table-wrap"><table><thead><tr><th>Rule</th><th>Value</th><th>Award clause</th></tr></thead><tbody>${AWARD_FIELDS.map(([k, label, unit, cl]) => `<tr data-rule="${k}"><td>${esc(label)}</td><td><b>${fmt(k, unit)}</b></td><td class="small">${esc(cl)}</td></tr>`).join('')}<tr><td>Leave loading paid on termination</td><td><b>${A.loadingOnTermination ? 'yes' : 'no'}</b></td><td class="small">cl 34 (check)</td></tr></tbody></table></div><p class="small muted">Source: <a href="https://awards.fairwork.gov.au/MA000010.html" target="_blank" rel="noopener">awards.fairwork.gov.au/MA000010</a>. Saturday and Sunday work for day workers is overtime; public holidays use the public holiday rate. Overtime, weekend and public holiday penalties are not ordinary time earnings for super.</p></section>
+  <section class="card"><h3>Who it applies to</h3><ul class="list">${P().staff.filter(p => p.country === 'AU').map(p => `<li><span>${personLink(p)}<br><span class="small muted">${esc(p.type)} · ${p.award === 'MA000010' ? 'award rules apply' : p.award === 'annualised' ? 'annualised wage arrangement (cl 28): reconcile each year' : 'award free / not modelled'}</span></span>${ui.status(p.award === 'MA000010' ? 'Award' : p.award === 'annualised' ? 'Annualised' : 'Not covered', p.award === 'MA000010' ? 'blue' : 'grey')}</li>`).join('')}</ul><p class="small muted">${covered.length} people on award rules. New Zealand has no modern awards; NZ staff are paid under their employment agreement.</p></section></div>
+  <section class="card mt" id="cashout-rules"><div class="between"><h3>Leave cash-out settings</h3>${owner ? kit.btn('paycfg-edit', 'Edit', 'small') : ''}</div><p>At most <b data-cfg="weeks">${P().payConfig.cashOutMaxWeeks} week(s)</b> and <b data-cfg="count">${P().payConfig.cashOutsPer12m} cash-out(s)</b> in any 12 months, each under its own signed written agreement, leaving at least 4 weeks of annual leave. <a href="https://www.fairwork.gov.au/leave/annual-leave/cashing-out-annual-leave" target="_blank" rel="noopener">Fair Work: cashing out annual leave</a></p></section>`;
+}
+function vContractors() {
+  const ui = U(), list = [...pay().classifications].reverse(), mgr = isManager();
+  return ui.pageHead('Contractor check', 'Before anyone is engaged as a contractor or subcontractor, answer the classification questions. A high-risk result blocks engagement; contractors paid mainly for their labour are flagged for super.', mgr ? kit.btn('ctr-classify', 'New classification check', 'primary') : '', mgr ? kit.btn('ctr-engage', 'Engage a contractor') : '') +
+  ui.kpis([
+    { label: 'Classification checks', value: String(list.length), sub: `${list.filter(c => c.engagedAs).length} engaged`, icon: 'clipboard', tone: 'blue' },
+    { label: 'Likely employees', value: String(list.filter(c => c.result.risk === 'high').length), sub: 'blocked from contractor engagement', icon: 'alert', tone: 'red' },
+    { label: 'Mixed results', value: String(list.filter(c => c.result.risk === 'medium').length), sub: 'need recorded advice', icon: 'shield', tone: 'amber' },
+    { label: 'Super applies', value: String(list.filter(c => c.result.superApplies).length), sub: 'paid mainly for labour', icon: 'percent', tone: 'blue' },
+  ]) +
+  `<div class="gate warn mt"><b>Sham contracting</b><p>It is unlawful to misrepresent employment as an independent contracting arrangement (Fair Work Act ss 357–359). In New Zealand the Employment Relations Authority looks at the real nature of the relationship (ERA 2000 s6). When in doubt, get advice. <a href="https://www.fairwork.gov.au/find-help-for/independent-contractors/sham-contracting" target="_blank" rel="noopener">Fair Work: sham contracting</a></p></div>` +
+  `<section class="card mt" id="ctr-list"><h3>Classification checks</h3><ul class="list">${list.map(c => `<li data-classification="${esc(c.id)}"><span><b>${esc(c.id)} · ${esc(c.name)}</b> ${ui.status(c.result.verdict, toneFor(c.result.risk))}${c.result.superApplies ? ` ${ui.status('Super applies', 'amber')}` : ''}${c.engagedAs ? ` ${ui.status(`Engaged as ${c.engagedAs}`, 'green')}` : ''}<br><span class="small muted">${kit.fmtDate(c.date)} · score ${c.result.score} · ${esc(c.result.reasons.join('; ') || 'no employee indicators')}</span>${c.result.warnings.map(w => `<div class="small" data-warning>${esc(w)}</div>`).join('')}</span></li>`).join('') || '<li class="muted">No checks yet.</li>'}</ul></section>`;
+}
+
 function install(k) {
   kit = k;
   const { V, A } = kit;
-  kit.api.people = { staff: staffList, isAvailable: (id, d, opts) => isAvailable(id, d, opts), qualified, freeSlots, labourCents, assign: (jobId, staffId, date, start, hours) => assign(jobId, staffId, date, start, hours), reschedule: (jobId, staffId, date, start, hours, reason) => assign(jobId, staffId, date, start, hours, { reason }), jobHours: jobId => jobHours(kit.job(jobId)), travelMins: (fromSiteId, toSiteId) => travelMins(siteRegion(kit.site(fromSiteId)), siteRegion(kit.site(toSiteId))), payRate: (country, date) => ({ ...rateOn(country, date) }) };
+  kit.api.people = { staff: staffList, isAvailable: (id, d, opts) => isAvailable(id, d, opts), qualified, freeSlots, labourCents, assign: (jobId, staffId, date, start, hours) => assign(jobId, staffId, date, start, hours), reschedule: (jobId, staffId, date, start, hours, reason) => assign(jobId, staffId, date, start, hours, { reason }), jobHours: jobId => jobHours(kit.job(jobId)), travelMins: (fromSiteId, toSiteId) => travelMins(siteRegion(kit.site(fromSiteId)), siteRegion(kit.site(toSiteId))), payRate: (country, date) => ({ ...rateOn(country, date) }),
+    // PAY-01..07
+    classify, validateStp, buildPayEvent: runId => { const r = P()?.payruns.find(x => x.id === runId); return r ? buildPayEvent(r) : null; }, leaveBalance: (staffId, type) => { const p = person(staffId); return p ? round2(balance(p, type)) : null; }, eiDue, termination: (staffId, v) => { const p = person(staffId); return p ? terminationCalc(p, v) : null; } };
   if (kit.ROLES.inspector) kit.ROLES.inspector.home = 'today';
   // pre-register saved custom roles so "Playing as" survives a reload
   try { const saved = JSON.parse(localStorage.getItem('rackvant-playground-v1') || 'null'); for (const r of saved?.[NS]?.roles || []) registerRole(r); } catch {}
@@ -759,8 +1488,13 @@ function install(k) {
   </style>`);
 
   V.team = vTeam; V.person = vPerson; V.orgchart = vOrg; V.timesheets = vTimesheets; V.leave = vLeave; V.licences = vLicences;
-  V.training = vTraining; V.whs = vWhs; V.dispatch = vDispatch; V.permissions = vPermissions; V.growthplan = vGrowth; V.me = vMe;
+  V.training = vTraining; V.whs = vWhs; V.dispatch = id => /^\d{4}-\d{2}-\d{2}$/.test(id || '') ? vDay(id) : id === 'day' ? vDay(defaultDay()) : vDispatch(); V.technicians = vTechnicians; V.permissions = vPermissions; V.growthplan = vGrowth; V.me = vMe;
   V.today = vToday; V.payrules = vPayRules;
+  V.payroll = vPayroll; V.award = vAward; V.contractors = vContractors;
+  const personView = V.person;
+  V.person = id => { const html = personView(id); const p = person(id); if (!p || !P()) return html; pay(); return html + payrollCard(p); };
+  const leaveView = V.leave;
+  V.leave = id => { pay(); const mine = me(); const list = isManager() ? P().staff.filter(p => p.status !== 'inactive') : [mine].filter(Boolean); return leaveView(id) + `<section class="card mt" id="leave-balances"><h3>Leave balances</h3><div class="grid g3">${list.map(p => `<div><b>${personLink(p)}</b> <span class="small muted">${esc(p.type)} · ${p.country}</span>${balancesHtml(p)}</div>`).join('')}</div></section>`; };
 
   // job page: pre-start card + who is booked
   const jobView = V.job;
@@ -804,14 +1538,16 @@ function install(k) {
     const opts = P().staff.filter(p => p.skills.includes('inspection') && p.status !== 'inactive').map(p => [p.label, `${p.name}${qualified(p.id, 'inspection').ok ? '' : ' (blocked)'}`]);
     const cur = byLabel(j.inspector);
     const h = jobHours(j);
-    const slots = freeSlots(kit.addDays(kit.today(), 1), 15, 'inspection', { hours: h, siteId: j.siteId });
+    const day1 = h > VISIT_MAX ? VISIT_SPLIT : h;
+    let slots = freeSlots(kit.addDays(kit.today(), 1), 15, 'inspection', { hours: day1, siteId: j.siteId });
+    if (!slots.length) slots = freeSlots(kit.addDays(kit.today(), 1), 60, 'inspection', { hours: day1, siteId: j.siteId });
     const slot = slots.find(s => !cur || s.staffId === cur.id) || slots[0];
-    kit.modal('Book inspection (Outlook)', kit.field('at', 'Date and arrival time', { type: 'datetime-local', value: `${slot?.date || kit.addDays(kit.today(), 3)}T${slot?.start || '08:00'}` }) + `<div class="row">${kit.field('inspector', 'Inspector', { options: opts, value: slot ? person(slot.staffId).label : j.inspector })}${kit.field('hours', 'Hours on site', { type: 'number', value: h, required: false, attrs: 'min="0.5" max="10" step="0.25"', hint: hoursWhy(j) })}</div>`, 'Book', v => {
+    kit.modal('Book inspection (Outlook)', kit.field('at', 'Date and arrival time', { type: 'datetime-local', value: `${slot?.date || kit.addDays(kit.today(), 3)}T${slot?.start || '08:00'}` }) + `<div class="row">${kit.field('inspector', 'Inspector', { options: opts, value: slot ? person(slot.staffId).label : j.inspector })}${kit.field('hours', 'Hours on site', { type: 'number', value: h, required: false, attrs: 'min="0.5" max="80" step="0.25"', hint: hoursWhy(j) })}</div>`, 'Book', v => {
       kit.staffOnly();
       kit.rule(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v.at), 'Enter a valid date and time.');
       const p = byLabel(v.inspector); kit.rule(p, 'Pick an inspector.');
       assign(j.id, p.id, v.at.slice(0, 10), v.at.slice(11, 16), v.hours);
-    }, `<p class="small muted">About ${h} h on site (${esc(hoursWhy(j))}). Only people who are qualified, in date and free for the whole visit, with travel time from their last job, can be booked. Working day 07:00 to 17:00.</p>`);
+    }, `<p class="small muted">About ${h} h on site (${esc(hoursWhy(j))}).${h > VISIT_MAX ? ` Too big for one day: it is booked as ${Math.ceil(h / VISIT_SPLIT)} visits of up to ${VISIT_SPLIT} h on the inspector's next free days.` : ''} Only people who are qualified, in date and free for the whole visit, with travel time from their last job, can be booked. Working day 07:00 to 17:00.</p>`);
   };
   // SCH-07: reschedule a booked job (job page and dispatch board)
   A['job-reschedule'] = el => {
@@ -819,9 +1555,10 @@ function install(k) {
     if (!j?.booking?.at) return kit.toast('This job has no booking to move.');
     const cur = person(jobStaffId(j));
     const opts = P().staff.filter(p => p.skills.includes('inspection') && p.status !== 'inactive').map(p => [p.id, `${p.name}${qualified(p.id, 'inspection').ok ? '' : ' (blocked)'}`]);
-    const h = estHours(j);
-    const alt = freeSlots(kit.addDays(kit.today(), 1), 10, 'inspection', { hours: h, siteId: j.siteId, exceptJobId: j.id, staffId: cur?.id }).filter(s => `${s.date}T${s.start}` !== j.booking.at).slice(0, 4);
-    kit.modal(`Reschedule ${j.id}`, `<div class="row">${kit.field('date', 'New date', { type: 'date', value: alt[0]?.date || bookingDate(j) })}${kit.field('start', 'Arrive', { type: 'time', value: alt[0]?.start || j.booking.at.slice(11, 16) })}</div><div class="row">${kit.field('staffId', 'Inspector', { options: opts, value: cur?.id })}${kit.field('hours', 'Hours on site', { type: 'number', value: h, attrs: 'min="0.5" max="10" step="0.25"' })}</div>` + kit.field('reason', 'Why is it moving? (goes in the customer notice)', { value: 'Site asked for a different day', required: false }), 'Move booking', v => {
+    const h = totalHours(j);
+    const others = days => freeSlots(kit.addDays(kit.today(), 1), days, 'inspection', { hours: h > VISIT_MAX ? VISIT_SPLIT : h, siteId: j.siteId, exceptJobId: j.id, staffId: cur?.id }).filter(s => `${s.date}T${s.start}` !== j.booking.at).slice(0, 4);
+    const near = others(10), alt = near.length ? near : others(60); // a full fortnight must not leave the form suggesting the booking it already has
+    kit.modal(`Reschedule ${j.id}`, `<div class="row">${kit.field('date', 'New date', { type: 'date', value: alt[0]?.date || bookingDate(j) })}${kit.field('start', 'Arrive', { type: 'time', value: alt[0]?.start || j.booking.at.slice(11, 16) })}</div><div class="row">${kit.field('staffId', 'Inspector', { options: opts, value: cur?.id })}${kit.field('hours', 'Hours on site', { type: 'number', value: h, attrs: 'min="0.5" max="80" step="0.25"' })}</div>` + kit.field('reason', 'Why is it moving? (goes in the customer notice)', { value: 'Site asked for a different day', required: false }), 'Move booking', v => {
       mustManage();
       kit.rule(j.stage === 'booked', `${j.id} is ${j.stage}; only booked jobs can be moved.`);
       assign(j.id, v.staffId, v.date, v.start, v.hours, { reason: v.reason });
@@ -855,12 +1592,46 @@ function install(k) {
     const p = person(el.dataset.staff), d = el.dataset.date;
     const jobs = kit.S.jobs.filter(j => j.type === 'inspection' && ['quoted', 'booked', 'enquiry'].includes(j.stage));
     const cs = commitments(p.id, d);
-    kit.modal(`Book ${p.name} on ${kit.fmtDate(d)}`, kit.field('job', 'Inspection job', { options: jobs.map(j => [j.id, `${j.id} · ${kit.site(j.siteId)?.name} · ${j.stage} · ${estHours(j)} h${j.booking ? ' (' + kit.fmtDate(bookingDate(j)) + ')' : ''}`]) }) + `<div class="row">${kit.field('start', 'Arrive', { type: 'time', value: '08:00' })}${kit.field('hours', 'Hours on site', { type: 'number', value: '', required: false, attrs: 'min="0.5" max="12" step="0.25" placeholder="auto"', hint: 'Leave blank to use 0.1 h a bay (minimum 2 h)' })}</div>`, 'Book and notify', v => {
+    kit.modal(`Book ${p.name} on ${kit.fmtDate(d)}`, kit.field('job', 'Inspection job', { options: jobs.map(j => [j.id, `${j.id} · ${kit.site(j.siteId)?.name} · ${j.stage} · ${estHours(j)} h${j.booking ? ' (' + kit.fmtDate(bookingDate(j)) + ')' : ''}`]) }) + `<div class="row">${kit.field('start', 'Arrive', { type: 'time', value: '08:00' })}${kit.field('hours', 'Hours on site', { type: 'number', value: '', required: false, attrs: 'min="0.5" max="80" step="0.25" placeholder="auto"', hint: 'Leave blank to use 0.1 h a bay (minimum 2 h)' })}</div>`, 'Book and notify', v => {
       mustManage();
       const j = assign(v.job, p.id, d, v.start, v.hours);
       kit.toast(`${j.id} booked with ${p.name}, ${j.booking.at.slice(11, 16)}–${j.booking.end}. Calendar event, confirmation email draft and day-before SMS queued.`);
     }, `<p class="small muted">${esc(p.role)} · ${esc(p.base)}. ${cs.length ? `Already that day: ${cs.map(c => `${toTime(c.from)}–${toTime(c.to)} ${esc(c.label)}`).join('; ')}.` : 'Nothing else booked that day.'} Checks: onboarding, qualified, tickets in date, not on leave, inside 07:00–17:00, no overlap and enough travel time between sites.</p>`);
   };
+
+  // DS-04 day view: Day / Week tabs, day navigation, region filter, book an unassigned job
+  A['dispatch-view'] = el => { const d = document.getElementById('dsp-day')?.dataset.date; location.hash = el.dataset.tab === 'day' ? `#/dispatch/${d || defaultDay()}` : '#/dispatch'; };
+  A['dispatch-day'] = el => {
+    const cur = document.getElementById('dsp-day')?.dataset.date || defaultDay(), n = Number(el.dataset.d);
+    let d = n ? kit.addDays(cur, n) : defaultDay();
+    for (let i = 0; n && !isWorkDay(d) && i < 10; i++) d = kit.addDays(d, n);
+    location.hash = `#/dispatch/${d}`;
+  };
+  A['dispatch-book-job'] = el => {
+    const j = kit.job(el.dataset.id); if (!j) return kit.toast('Pick a job.');
+    const h = jobHours(j), from = document.getElementById('dsp-day')?.dataset.date || defaultDay();
+    const start = from < kit.today() ? kit.today() : from, m = nowMin();
+    const slots = freeSlots(start, 10, 'inspection', { hours: h > VISIT_MAX ? VISIT_SPLIT : h, siteId: j.siteId }).filter(x => x.date > kit.today() || toMin(x.start) > m);
+    const first = slots[0];
+    const opts = P().staff.filter(p => p.skills.includes('inspection') && p.status !== 'inactive').map(p => [p.id, `${p.name}${qualified(p.id, 'inspection').ok ? '' : ' (blocked)'}`]);
+    kit.modal(`Book ${j.id} · ${kit.site(j.siteId)?.name}`, `<div class="row">${kit.field('staffId', 'Inspector', { options: opts, value: first?.staffId })}${kit.field('date', 'Date', { type: 'date', value: first?.date || start })}</div><div class="row">${kit.field('start', 'Arrive', { type: 'time', value: first?.start || '08:00' })}${kit.field('hours', 'Hours on site', { type: 'number', value: h, attrs: 'min="0.5" max="80" step="0.25"', hint: hoursWhy(j) })}</div>`, 'Book and notify', v => {
+      mustManage();
+      const done = assign(j.id, v.staffId, v.date, v.start, v.hours);
+      kit.toast(`${done.id} booked with ${person(v.staffId).name}, ${kit.fmtDate(v.date)} ${done.booking.at.slice(11, 16)}–${done.booking.end}. Calendar event, confirmation draft and day-before SMS queued.`);
+      setTimeout(() => { location.hash = `#/dispatch/${v.date}`; }, 0);
+    }, `<p class="small muted">${esc(kit.customer(j.customerId)?.name || '')} · ${h} h on site · ${kit.jobTotal(j) ? `quote ${money(kit.jobTotal(j))} ex GST` : 'no quote yet'}. ${slots.length ? `Next free slots: ${slots.slice(0, 4).map(x => `${kit.fmtDate(x.date)} ${x.start} ${esc(x.name.split(' ')[0])}`).join(', ')}.` : 'No free slot in the next 10 working days.'} The same rules as the board apply: qualified, tickets in date, not on leave, 07:00–17:00, no overlap, enough travel time.</p>`);
+  };
+  // DS-06 technicians: tabs, licence filter, search (filters cards in place so typing keeps focus)
+  A['tech-tab'] = el => { techTab = el.dataset.tab; kit.render(); };
+  document.addEventListener('change', e => {
+    if (e.target.id === 'tech-lic') { techLic = e.target.value; kit.render(); }
+    if (e.target.id === 'dsp-region') { dayRegion = e.target.value; kit.render(); }
+  });
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'tech-q') return;
+    const q = e.target.value.trim().toLowerCase();
+    for (const c of document.querySelectorAll('#tech-grid .ds-tech')) c.hidden = !!q && !c.dataset.search.includes(q);
+  });
 
   // team
   const editFields = p => kit.field('name', 'Full name', { value: p?.name || '' }) + `<div class="row">${kit.field('role', 'Job title', { value: p?.role || 'Racking inspector' })}${kit.field('type', 'Employment type', { options: ['Full-time', 'Part-time', 'Casual', 'Apprentice'], value: p?.type || 'Full-time' })}</div><div class="row">${kit.field('country', 'Country', { options: [['AU', 'Australia'], ['NZ', 'New Zealand']], value: p?.country || 'AU' })}${kit.field('base', 'Based in', { value: p?.base || 'Sydney NSW' })}</div><div class="row">${kit.field('email', 'Work email', { type: 'email', value: p?.email || '' })}${kit.field('phone', 'Mobile', { value: p?.phone || '' })}</div><div class="row">${kit.field('managerId', 'Reports to', { options: [['', '— nobody —'], ...P().staff.filter(x => x.id !== p?.id).map(x => [x.id, x.name])], value: p?.managerId || 'P-01', required: false })}${kit.field('skills', 'Can do (comma separated)', { value: (p?.skills || ['inspection']).join(', '), required: false, hint: 'inspection, repair, install, install-assist' })}</div><div class="row">${kit.field('pay', 'Base pay rate $/h', { type: 'number', value: p ? p.payCents / 100 : 40, attrs: 'min="0" step="0.01"' })}${kit.field('hoursPerWeek', 'Hours a week', { type: 'number', value: p?.hoursPerWeek || 38, attrs: 'min="1" max="60"' })}</div>`;
@@ -910,7 +1681,7 @@ function install(k) {
   A['ts-new'] = () => {
     const mgr = isManager(); const mine = me();
     const jobs = kit.S.jobs.filter(j => !['invoiced'].includes(j.stage) || j.type === 'repair');
-    kit.modal('New timesheet', (mgr ? kit.field('staffId', 'Person', { options: P().staff.map(p => [p.id, p.name]), value: mine?.id }) : '') + kit.field('jobId', 'Job', { options: [['', 'Non-job time (travel, training, yard)'], ...jobs.map(j => [j.id, `${j.id} · ${kit.site(j.siteId)?.name}`])], required: false }) + `<div class="row">${kit.field('date', 'Date', { type: 'date', value: kit.today() })}${kit.field('hours', 'Hours', { type: 'number', value: 7.6, attrs: 'min="0.25" max="16" step="0.25"' })}</div>` + kit.field('kind', 'Type', { options: ['Ordinary', 'Overtime'] }) + kit.field('note', 'What you did', { required: false }), 'Submit', v => {
+    kit.modal('New timesheet', (mgr ? kit.field('staffId', 'Person', { options: P().staff.map(p => [p.id, p.name]), value: mine?.id }) : '') + kit.field('jobId', 'Job', { options: [['', 'Non-job time (travel, training, yard)'], ...jobs.map(j => [j.id, `${j.id} · ${kit.site(j.siteId)?.name}`])], required: false }) + `<div class="row">${kit.field('date', 'Date', { type: 'date', value: kit.today() })}${kit.field('hours', 'Hours', { type: 'number', value: 7.6, attrs: 'min="0.25" max="16" step="any"' })}</div>` + kit.field('kind', 'Type', { options: ['Ordinary', 'Overtime'] }) + kit.field('note', 'What you did', { required: false }), 'Submit', v => {
       const staffId = mgr ? v.staffId : mine?.id; kit.rule(staffId, 'This role is not linked to a team member.');
       const h = Number(v.hours); kit.rule(h > 0 && h <= 16, 'Hours must be between 0.25 and 16.');
       kit.rule(v.date <= kit.today(), 'Timesheets are for work already done.');
@@ -926,29 +1697,29 @@ function install(k) {
   A['ts-approve'] = el => kit.wrap(() => { mustManage(); const t = P().timesheets.find(x => x.id === el.dataset.id); kit.rule(t?.status === 'submitted', 'Only submitted timesheets can be approved.'); approveTs(t); kit.toast('Timesheet approved. Its cost is now on the job.'); });
   A['ts-approve-sel'] = () => kit.wrap(() => { mustManage(); const ids = [...document.querySelectorAll('.ts-pick:checked')].map(x => x.value); kit.rule(ids.length, 'Tick the timesheets to approve.'); for (const id of ids) approveTs(P().timesheets.find(x => x.id === id)); kit.toast(`${ids.length} timesheet(s) approved.`); });
   A['ts-payroll'] = () => kit.wrap(() => {
-    mustManage();
+    mustManage(); pay();
     const ready = P().timesheets.filter(t => t.status === 'approved');
-    kit.rule(ready.length, 'Approve some timesheets first.');
+    // paid leave and cash-outs wait for the pay week they fall in, once that week has started
+    const leaveReady = P().leavePay.filter(x => x.status === 'pending' && kit.addDays(x.periodEnd, -6) <= kit.today());
+    kit.rule(ready.length || leaveReady.length, 'Approve some timesheets first.');
     const made = [];
     for (const country of ['AU', 'NZ']) {
-      const all = ready.filter(t => person(t.staffId)?.country === country); if (!all.length) continue;
+      const all = ready.filter(t => person(t.staffId)?.country === country), lvAll = leaveReady.filter(x => person(x.staffId)?.country === country);
+      if (!all.length && !lvAll.length) continue;
       // one draft pay run per weekly period; each period uses the rate in force on its pay date (the period end)
-      for (const end of [...new Set(all.map(t => periodEnd(t.date)))].sort()) {
-        const ts = all.filter(t => periodEnd(t.date) === end);
+      for (const end of [...new Set([...all.map(t => periodEnd(t.date)), ...lvAll.map(x => x.periodEnd)])].sort()) {
+        const ts = all.filter(t => periodEnd(t.date) === end), lv = lvAll.filter(x => x.periodEnd === end);
         const rule = rateOn(country, end);
-        const lines = [...new Set(ts.map(t => t.staffId))].map(sid => {
-          const p = person(sid), r = rates(p, end), mine = ts.filter(t => t.staffId === sid);
-          const ord = kit.sum(mine.filter(t => t.kind !== 'Overtime'), t => t.hours), ot = kit.sum(mine.filter(t => t.kind === 'Overtime'), t => t.hours);
-          const ordC = Math.round(ord * r.base), otC = Math.round(ot * r.base * 1.5);
-          const sup = country === 'NZ' ? Math.round((ordC + otC) * rule.rate) : Math.round(ordC * rule.rate);
-          return { staffId: sid, name: p.name, type: p.type, ord, ot, ordC, otC, gross: ordC + otC, super: sup, rate: r.base };
-        });
-        const run = { id: kit.next('payrun', 'PR-'), country, at: new Date().toISOString(), periodStart: kit.addDays(end, -6), periodEnd: end, payDate: end, ruleId: rule.id, rate: rule.rate, lines, gross: kit.sum(lines, l => l.gross), super: kit.sum(lines, l => l.super), timesheetIds: ts.map(t => t.id) };
+        const lines = [...new Set([...ts.map(t => t.staffId), ...lv.map(x => x.staffId)])].map(sid => lineFor(person(sid), ts.filter(t => t.staffId === sid), lv.filter(x => x.staffId === sid), end, country, rule));
+        const run = { id: kit.next('payrun', 'PR-'), country, at: new Date().toISOString(), periodStart: kit.addDays(end, -6), periodEnd: end, payDate: end, ruleId: rule.id, rate: rule.rate, lines, gross: kit.sum(lines, l => l.gross), super: kit.sum(lines, l => l.super), timesheetIds: ts.map(t => t.id), leavePayIds: lv.map(x => x.id) };
         P().payruns.unshift(run);
+        accrueFor(run);
+        for (const x of lv) { x.status = 'paid'; x.runId = run.id; }
+        if (country === 'AU') { run.stp = buildPayEvent(run); run.stpStatus = 'ready'; } else run.ei = eiFor(run);
         const body = `Pay period ${kit.fmtDate(run.periodStart)} to ${kit.fmtDate(end)} (weekly), pay date ${kit.fmtDate(end)}\nRate in force on the pay date: ${country === 'NZ' ? 'KiwiSaver employer' : 'super guarantee'} ${pct(rule.rate)} (payroll rule ${rule.id}, from ${kit.fmtDate(rule.from)})\n\n` +
-          lines.map(l => `${l.name} (${l.type})\n  Ordinary Hours: ${hrs(l.ord)} @ ${money(l.rate)} = ${money(l.ordC)}${l.ot ? `\n  Overtime (time and a half): ${hrs(l.ot)} = ${money(l.otC)}` : ''}\n  Gross: ${money(l.gross)}\n  ${country === 'NZ' ? `KiwiSaver employer contribution ${pct(rule.rate)}: ${money(l.super)} (ESCT applies)` : `Superannuation guarantee ${pct(rule.rate)} of OTE: ${money(l.super)} (overtime excluded)`}`).join('\n\n') +
-          `\n\nTotal gross ${money(run.gross)} · ${country === 'NZ' ? 'KiwiSaver' : 'super'} ${money(run.super)}\n${country === 'NZ' ? 'PAYE, student loan and KiwiSaver deductions are calculated by Xero Payroll NZ; payday filing to Inland Revenue after approval.' : 'PAYG withholding is calculated by Xero Payroll from each TFN declaration; the pay run is reported to the ATO through Single Touch Payroll once a person approves it in Xero.'}\nTimesheets: ${run.timesheetIds.join(', ')}`;
-        kit.send('Xero Payroll', 'Pay run draft', `Xero Payroll ${country}`, `Draft pay run ${run.id} (${country}) · period ending ${kit.fmtDate(end)} · ${lines.length} employee(s) · ${kit.sum(lines, l => l.ord + l.ot)} h`, body, null, 'Draft (not sent)');
+          lines.map(l => lineText(l, country, rule)).join('\n\n') +
+          `\n\nTotal gross ${money(run.gross)} · ${country === 'NZ' ? 'KiwiSaver' : 'super'} ${money(run.super)}\n${country === 'NZ' ? `PAYE, student loan and KiwiSaver deductions are calculated by Xero Payroll NZ; employment information is due to Inland Revenue by ${kit.fmtDate(run.ei.due)} (2 working days after payday).` : 'PAYG withholding is calculated by Xero Payroll from each TFN declaration; the STP Phase 2 pay event is checked here and lodged from Payroll & STP once a person approves it.'}\nTimesheets: ${run.timesheetIds.join(', ')}${lv.length ? `\nPaid leave items: ${lv.map(x => x.id).join(', ')}` : ''}`;
+        kit.send('Xero Payroll', 'Pay run draft', `Xero Payroll ${country}`, `Draft pay run ${run.id} (${country}) · period ending ${kit.fmtDate(end)} · ${lines.length} employee(s) · ${round2(kit.sum(lines, l => l.ord + l.ot))} h`, body, null, 'Draft (not sent)');
         for (const t of ts) { t.status = 'exported'; t.payrunId = run.id; }
         kit.log(`Pay run ${run.id} drafted in Xero Payroll ${country} for the week ending ${kit.fmtDate(end)}: ${money(run.gross)} gross, ${country === 'NZ' ? 'KiwiSaver' : 'super'} at ${pct(rule.rate)}`);
         made.push(run);
@@ -967,6 +1738,7 @@ function install(k) {
       kit.rule(!P().leave.some(l => l.staffId === staffId && l.status !== 'declined' && l.from <= v.to && l.to >= v.from), 'There is already leave requested over those dates.');
       const l = { id: kit.next('leave', 'LV-'), staffId, kind: v.kind, from: v.from, to: v.to, note: v.note || '', status: 'pending', requestedAt: new Date().toISOString() };
       if (P().leave.some(x => x.id === l.id)) l.id = `LV-${Date.now().toString(36)}`;
+      pay(); const chk = checkLeave(person(staffId), l); if (chk) l.hours = chk.hours;
       P().leave.push(l);
       const p = person(staffId), m = person(p.managerId);
       kit.send('Outlook', 'Leave request', m?.email || 'office@rackvant.example', `Leave request: ${p.name}, ${kit.fmtDate(v.from)} to ${kit.fmtDate(v.to)}`, `${p.name} asked for ${v.kind.toLowerCase()} from ${kit.fmtDate(v.from)} to ${kit.fmtDate(v.to)}.\n${v.note || ''}\nApprove or decline in the CRM under Leave.`, null, 'Simulated');
@@ -978,13 +1750,149 @@ function install(k) {
   A['leave-approve'] = el => kit.wrap(() => {
     mustManage(); const l = P().leave.find(x => x.id === el.dataset.id); kit.rule(l?.status === 'pending', 'Already decided.');
     const p = person(l.staffId);
-    const clash = kit.S.jobs.filter(j => j.stage === 'booked' && j.booking && jobStaffId(j) === l.staffId && bookingDate(j) >= l.from && bookingDate(j) <= l.to);
-    l.status = 'approved'; l.decidedBy = kit.who().label; l.decidedAt = new Date().toISOString();
+    const clash = leaveClashes(l);
+    pay(); const chk = checkLeave(p, l, true);
+    l.status = 'approved';
+    if (chk) { l.hours = chk.hours; ledger(p.id, chk.type, -chk.hours, `${l.kind} ${kit.fmtDate(l.from)} to ${kit.fmtDate(l.to)}`, l.id); queueLeavePay(p, l, chk.type); } l.decidedBy = kit.who().label; l.decidedAt = new Date().toISOString();
     kit.send('Outlook', 'Calendar event', `${p.email}; Shared team calendar`, `${p.name}: ${l.kind}`, `${kit.fmtDate(l.from)} to ${kit.fmtDate(l.to)} (out of office)`, null, 'Simulated');
     kit.log(`Leave approved for ${p.name} (${kit.fmtDate(l.from)} to ${kit.fmtDate(l.to)})`);
     kit.toast(clash.length ? `Approved. ${clash.map(j => j.id).join(', ')} still booked with ${p.name} on those days: rebook on the dispatch board.` : `Leave approved. ${p.name} cannot be booked on those days.`);
   });
   A['leave-decline'] = el => kit.modal('Decline leave', kit.field('why', 'Reason (shared with the employee)', { value: 'We are short in the field that week. Can we look at the following week?' }), 'Decline', v => { mustManage(); const l = P().leave.find(x => x.id === el.dataset.id); l.status = 'declined'; l.decidedBy = kit.who().label; l.reason = v.why; kit.log(`Leave declined for ${person(l.staffId).name}`); });
+
+
+  // ---------- PAY-01..07 actions ----------
+  const cb = (name, label, on) => `<div><label style="display:flex;gap:8px;font-weight:400;align-items:flex-start"><input type="checkbox" name="${name}" ${on ? 'checked' : ''} style="width:auto;margin-top:3px"> <span>${esc(label)}</span></label></div>`;
+  A['ppl-payset'] = el => { pay(); const p = person(el.dataset.id); kit.modal(`Payroll settings: ${p.name}`, p.country === 'AU'
+    ? kit.field('award', 'Award coverage', { options: [['MA000010', 'Manufacturing Award (MA000010): penalties, overtime and allowances apply'], ['annualised', 'Annualised wage arrangement (MA000010 cl 28)'], ['none', 'Award free / award not modelled']], value: p.award }) +
+      `<div class="row">${kit.field('incomeType', 'STP income type', { options: Object.entries(INCOME_TYPES).map(([k, v]) => [k, `${k} · ${v}`]), value: p.incomeType })}${kit.field('taxTreatment', 'Tax treatment code', { value: p.taxTreatment, hint: '6 characters, e.g. RTXXXX (regular), WHXXXX (working holiday maker)' })}</div>` +
+      kit.field('leaveLoading', 'Annual leave loading %', { type: 'number', value: round2((p.leaveLoading || 0) * 100), attrs: 'min="0" max="50" step="0.5"', hint: '17.5 where the award or contract says so; 0 to turn it off' }) +
+      cb('firstAid', 'Appointed first aider: pay the weekly first aid allowance', p.allowances.firstAid) + cb('tools', 'Tradesperson supplying own tools: pay the weekly tool allowance', p.allowances.tools)
+    : cb('studentLoan', 'Has a student loan (tax code M SL)', p.studentLoan) + kit.field('ksRate', 'KiwiSaver employee rate', { options: [['', `Default (${pct(ksEmployeeDefault(kit.today()))})`], ['0.03', '3%'], ['0.035', '3.5%'], ['0.04', '4%'], ['0.06', '6%'], ['0.08', '8%'], ['0.1', '10%']], value: p.ksRate ?? '', required: false }),
+  'Save', v => {
+    mustManage();
+    if (p.country === 'AU') {
+      const tt = String(v.taxTreatment || '').trim().toUpperCase();
+      kit.rule(/^[A-Z]{2}[A-Z0-9]{4}$/.test(tt), 'A tax treatment code is 6 letters or digits, like RTXXXX.');
+      const ll = Number(v.leaveLoading); kit.rule(ll >= 0 && ll <= 50, 'Leave loading is a percentage between 0 and 50.');
+      Object.assign(p, { award: v.award, incomeType: v.incomeType, taxTreatment: tt, leaveLoading: ll / 100, allowances: { firstAid: !!v.firstAid, tools: !!v.tools } });
+      const probe = validateStp({ event: 'PAYEVNT', stpPhase: 2, payer: SAMPLE_PAYER, payDate: kit.today(), financialYear: fyOf(kit.today()).key, finalisation: false, payees: [payee(p, { period: { grossCents: 0, overtimeCents: 0, allowances: [], paidLeave: [], paygwCents: 0, superLiabilityCents: 0 }, ytd: { grossCents: 0, overtimeCents: 0, allowances: [], paidLeave: [], paygwCents: 0, superLiabilityCents: 0 } })] });
+      if (probe.length) kit.toast(`Saved, but STP will reject this: ${probe[0]}`);
+    } else Object.assign(p, { studentLoan: !!v.studentLoan, ksRate: v.ksRate ? Number(v.ksRate) : undefined });
+    kit.log(`Payroll settings updated: ${p.name}`); kit.api.audit?.({ what: `Payroll settings changed for ${p.name}`, ref: p.id, kind: 'payroll' });
+  }); };
+
+  A['leave-cashout'] = el => { pay(); const p = person(el.dataset.id); const four = 4 * p.hoursPerWeek; kit.modal(`Cash out annual leave: ${p.name}`,
+    `<p class="small">Balance ${round2(balance(p, 'annual'))} h. At least 4 weeks (${four} h) must remain after the cash-out. Company limit: ${P().payConfig.cashOutMaxWeeks} week(s) and ${P().payConfig.cashOutsPer12m} cash-out(s) in any 12 months.</p>` +
+    `<div class="row">${kit.field('hours', 'Hours to cash out', { type: 'number', value: 7.6, attrs: 'min="0.25" step="0.25"' })}${kit.field('signedOn', 'Agreement signed on', { type: 'date', value: kit.today() })}</div>` +
+    cb('agreement', 'A separate written agreement for this cash-out is signed by the employee and by us, and a copy is kept', false) +
+    kit.field('note', 'Agreement reference', { value: 'Cash-out agreement (Fair Work template)', required: false }), 'Record cash-out', v => {
+    mustManage();
+    kit.rule(p.country === 'AU', 'Cash-out here follows the Australian rules. For New Zealand, up to 1 week a year can be cashed out on the employee\'s written request (Holidays Act s28A); record it in Xero Payroll.');
+    kit.rule(p.type !== 'Casual', 'Casuals have no annual leave to cash out.');
+    kit.rule(!!v.agreement, 'Annual leave can only be cashed out under a separate written agreement signed by the employee and the employer. Tick the box once it is signed and a copy is kept.');
+    const h = Number(v.hours); kit.rule(h > 0, 'Enter the hours to cash out.');
+    const left = balance(p, 'annual') - pendingHours(p, 'annual') - h;
+    kit.rule(left >= four - 1e-6, `Cashing out ${h} h would leave ${round2(left)} h. At least 4 weeks (${four} h) of annual leave must remain after a cash-out.`);
+    const yearAgo = kit.addDays(kit.today(), -365), recent = P().cashOuts.filter(c => c.staffId === p.id && c.date > yearAgo);
+    kit.rule(recent.length < P().payConfig.cashOutsPer12m, `${p.name} has already cashed out leave ${recent.length} time(s) in the last 12 months; the limit is ${P().payConfig.cashOutsPer12m}.`);
+    const cap = P().payConfig.cashOutMaxWeeks * p.hoursPerWeek;
+    kit.rule(kit.sum(recent, c => c.hours) + h <= cap + 1e-6, `That would make ${round2(kit.sum(recent, c => c.hours) + h)} h cashed out in 12 months; the limit is ${P().payConfig.cashOutMaxWeeks} weeks (${cap} h).`);
+    const c = { id: `CO-${P().cashOuts.length + 1}`, staffId: p.id, hours: h, date: kit.today(), signedOn: v.signedOn, agreement: v.note || 'written agreement', by: kit.who().label };
+    P().cashOuts.push(c);
+    ledger(p.id, 'annual', -h, `Cashed out under written agreement ${c.id}`, c.id);
+    pay().leavePay.push({ id: `LP-${P().leavePay.length + 1}`, staffId: p.id, leaveId: c.id, stp: 'C', bucket: 'annual', hours: h, loading: p.leaveLoading || 0, periodEnd: periodEnd(kit.today()), status: 'pending', label: 'Annual leave' });
+    kit.log(`Annual leave cashed out: ${p.name} ${h} h (agreement signed ${kit.fmtDate(v.signedOn)})`);
+    kit.toast(`${h} h cashed out. It will be paid in the next pay run (STP paid leave type C).`);
+  }); };
+
+  A['ppl-terminate'] = el => { pay(); const p = person(el.dataset.id); const nz = p.country === 'NZ'; kit.modal(`End employment: ${p.name}`,
+    `<p class="small muted">${esc(p.type)} · started ${kit.fmtDate(p.start)} · ${nz ? 'New Zealand (Holidays Act 2003)' : 'Australia (National Employment Standards)'}. This drafts the final pay in Xero Payroll; nothing is paid.</p>` +
+    `<div class="row">${kit.field('lastDay', 'Last day of employment', { type: 'date', value: kit.addDays(kit.today(), 14) })}${kit.field('reason', 'Reason', { options: [['resignation', 'Resignation'], ['redundancy', 'Redundancy'], ['dismissal', 'Dismissal (not serious misconduct)'], ['misconduct', 'Dismissal for serious misconduct']] })}</div>` +
+    `<div class="row">${kit.field('notice', 'Notice', { options: [['paid', 'Paid in lieu'], ['worked', 'Worked']] })}${nz ? kit.field('noticeWeeks', 'Notice in the employment agreement (weeks)', { type: 'number', value: 2, attrs: 'min="0" max="12"' }) : kit.field('associated', 'Employees of associated entities (for the 15-employee test)', { type: 'number', value: 0, attrs: 'min="0" max="500"' })}</div>` +
+    (nz ? '' : cb('over45', 'The employee is 45 or older', false)), 'Draft final pay', v => {
+    mustManage();
+    kit.rule(/^\d{4}-\d{2}-\d{2}$/.test(v.lastDay || '') && v.lastDay >= p.start, 'Pick a last day on or after their start date.');
+    kit.rule(!P().finalPays.some(f => f.staffId === p.id), `${p.name} already has a final pay draft.`);
+    const calc = terminationCalc(p, { lastDay: v.lastDay, reason: v.reason, notice: v.notice, over45: !!v.over45, associated: Number(v.associated || 0), noticeWeeks: Number(v.noticeWeeks || 0) });
+    const cessation = { resignation: 'V', redundancy: 'R', dismissal: 'F', misconduct: 'F' }[v.reason];
+    const fp = { id: `FP-${P().finalPays.length + 1}`, staffId: p.id, name: p.name, country: p.country, lastDay: v.lastDay, reason: v.reason, lines: calc.lines, notes: calc.notes, total: calc.total, years: round2(calc.years), cessationType: nz ? null : cessation, at: new Date().toISOString() };
+    P().finalPays.push(fp); p.leaving = v.lastDay;
+    const body = `Final pay for ${p.name} (${p.type}), last day ${kit.fmtDate(v.lastDay)}, ${round2(calc.years)} years' service\n\n${calc.lines.map(l => `${l.label}: ${money(l.cents)}${l.stp === 'U' ? ' [STP paid leave U]' : ''}`).join('\n')}\n\nTotal gross ${money(calc.total)}\n${calc.notes.map(n => `• ${n}`).join('\n')}${nz ? '\nFile the final pay in the next employment information (payday filing).' : `\nSTP: report the employment end date ${v.lastDay} and cessation type ${cessation} in the pay event for this final pay.`}`;
+    kit.send('Xero Payroll', 'Final pay draft', `Xero Payroll ${p.country}`, `Final pay draft ${fp.id}: ${p.name}`, body, p.id, 'Draft (not sent)');
+    kit.log(`Final pay drafted for ${p.name}: ${money(calc.total)}`); kit.api.audit?.({ what: `Employment ending for ${p.name} on ${v.lastDay} (${v.reason})`, ref: p.id, kind: 'payroll' });
+    kit.toast(`Final pay draft ${fp.id} created: ${money(calc.total)} gross.`);
+  }); };
+
+  const runById = id => P().payruns.find(r => r.id === id);
+  A['stp-lodge'] = el => kit.wrap(() => {
+    mustManage(); pay(); const r = runById(el.dataset.id); kit.rule(r && r.country === 'AU', 'Pick an Australian pay run.');
+    kit.rule(r.stpStatus !== 'lodged', `${r.id} is already lodged.`);
+    r.stp = buildPayEvent(r); // uses each employee's current STP settings, as Xero would
+    const errs = validateStp(r.stp);
+    kit.rule(!errs.length, `STP pay event for ${r.id} was not lodged: ${errs[0]}${errs.length > 1 ? ` (and ${errs.length - 1} more)` : ''}`);
+    const ob = kit.send('Xero Payroll', 'STP pay event (Phase 2)', 'ATO via Xero Payroll AU', `STP pay event ${r.id} · pay date ${kit.fmtDate(r.payDate)} · ${r.lines.length} payee(s)`, JSON.stringify(r.stp, null, 2), r.id, 'Simulated');
+    Object.assign(r, { stpStatus: 'lodged', stpLodgedAt: new Date().toISOString(), stpOb: ob.id });
+    kit.log(`STP pay event lodged for ${r.id} (simulated)`); kit.toast(`STP pay event for ${r.id} passed the checks and was lodged through Xero Payroll (simulated).`);
+  });
+  A['stp-view'] = el => { const r = runById(el.dataset.id); const ev = r.stpStatus === 'lodged' ? r.stp : buildPayEvent(r); kit.modal(`STP pay event ${r.id}`, `<pre class="small" style="max-height:60vh;overflow:auto;white-space:pre-wrap" id="stp-json">${esc(JSON.stringify(ev, null, 2))}</pre>`, 'Close', () => {}); };
+  A['stp-finalise'] = () => kit.wrap(() => {
+    mustManage(); pay();
+    const fy = document.getElementById('stp-fy')?.value; kit.rule(fy, 'Pick a financial year.');
+    const f = fyOf(`${Number(fy.slice(0, 4))}-07-01`);
+    kit.rule(kit.today() > f.end, `The ${fy} financial year ends on ${kit.fmtDate(f.end)}. Finalise after the last pay run of the year, by ${kit.fmtDate(f.due)}.`);
+    kit.rule(!P().stpFinal[fy], `${fy} is already finalised.`);
+    const unlodged = P().payruns.filter(r => r.country === 'AU' && fyOf(r.payDate).key === fy && r.stpStatus !== 'lodged');
+    kit.rule(!unlodged.length, `Lodge every pay event for ${fy} first (${unlodged.map(r => r.id).join(', ')}).`);
+    const ev = buildFinalisation(fy), errs = validateStp(ev);
+    kit.rule(!errs.length, `Finalisation for ${fy} failed the checks: ${errs[0]}`);
+    const ob = kit.send('Xero Payroll', 'STP finalisation', 'ATO via Xero Payroll AU', `STP finalisation ${fy} · ${ev.payees.length} employee(s)`, JSON.stringify(ev, null, 2), `FIN-${fy}`, 'Simulated');
+    P().stpFinal[fy] = { at: new Date().toISOString(), due: f.due, late: kit.today() > f.due, ob: ob.id, payees: ev.payees.length };
+    kit.log(`STP finalisation for ${fy} lodged (simulated)${kit.today() > f.due ? ', after the 14 July due date' : ''}`);
+    kit.toast(`${fy} finalised for ${ev.payees.length} employee(s)${kit.today() > f.due ? `. It was due ${kit.fmtDate(f.due)}, so it is late.` : '.'}`);
+  });
+  A['ei-file'] = el => kit.wrap(() => {
+    mustManage(); const r = runById(el.dataset.id); kit.rule(r?.ei, 'Pick a New Zealand pay run.'); kit.rule(r.ei.status !== 'filed', 'Already filed.');
+    const late = kit.today() > r.ei.due;
+    const ob = kit.send('Xero Payroll', 'Employment information (payday filing)', 'Inland Revenue via Xero Payroll NZ', `Employment information ${r.id} · payday ${kit.fmtDate(r.ei.payday)} · due ${kit.fmtDate(r.ei.due)}`, JSON.stringify(r.ei, null, 2), r.id, 'Simulated');
+    Object.assign(r.ei, { status: 'filed', filedAt: new Date().toISOString(), late, ob: ob.id });
+    kit.log(`Employment information filed for ${r.id}${late ? ' (late)' : ''}`); kit.toast(`Employment information for ${r.id} filed (simulated)${late ? `; it was due ${kit.fmtDate(r.ei.due)}` : ''}.`);
+  });
+  A['award-edit'] = () => { const Aw = awardCfg(); kit.modal('Award rules (sample values)', AWARD_FIELDS.map(([k, label, unit, cl]) => kit.field(`a_${k}`, `${label} (${unit === '$' ? '$' : unit === 'h' ? 'hours' : '%'}) · ${cl}`, { type: 'number', value: unit === '$' ? Aw[k] / 100 : unit === '%' || unit === '×' ? round2(Aw[k] * 100) : Aw[k], attrs: 'min="0" step="0.01"' })).join('') + cb('a_loadingOnTermination', 'Pay annual leave loading on unused leave at termination', Aw.loadingOnTermination), 'Save rules', v => {
+    mustManage();
+    const next = { ...Aw };
+    for (const [k, label, unit] of AWARD_FIELDS) { const n = Number(v[`a_${k}`]); kit.rule(Number.isFinite(n) && n >= 0, `${label}: enter a number.`); next[k] = unit === '$' ? Math.round(n * 100) : unit === '%' || unit === '×' ? n / 100 : n; if (unit === '×') kit.rule(n >= 100, `${label} must be at least 100%.`); }
+    kit.rule(next.ordinaryDaily > 0 && next.ordinaryWeekly >= next.ordinaryDaily, 'Ordinary weekly hours must be at least the daily hours.');
+    next.loadingOnTermination = !!v.a_loadingOnTermination; P().award = next; kit.log('Award rules updated');
+  }); };
+  A['paycfg-edit'] = () => { pay(); const c = P().payConfig; kit.modal('Leave cash-out settings', `<div class="row">${kit.field('cashOutMaxWeeks', 'Most weeks cashed out in any 12 months', { type: 'number', value: c.cashOutMaxWeeks, attrs: 'min="0" max="52" step="0.5"' })}${kit.field('cashOutsPer12m', 'Most cash-outs in any 12 months', { type: 'number', value: c.cashOutsPer12m, attrs: 'min="0" max="12"' })}</div>`, 'Save', v => { mustManage(); Object.assign(c, { cashOutMaxWeeks: Number(v.cashOutMaxWeeks), cashOutsPer12m: Number(v.cashOutsPer12m) }); kit.log('Leave cash-out settings updated'); }); };
+
+  A['ctr-classify'] = () => kit.modal('Contractor or employee?', `<div class="row">${kit.field('name', 'Person or business')}${kit.field('country', 'Country', { options: [['AU', 'Australia'], ['NZ', 'New Zealand']] })}</div><p class="small muted">Tick each statement that is true of how the work will really be done, not just what the contract says.</p>` + CLASSIFY_Q.map(([k, q]) => cb(`q_${k}`, q, false)).join(''), 'Check', v => {
+    mustManage();
+    const answers = Object.fromEntries(CLASSIFY_Q.map(([k]) => [k, !!v[`q_${k}`]]));
+    const result = classify(answers);
+    if (v.country === 'NZ') result.superApplies = false;
+    const c = { id: `CC-${P().classifications.length + 1}`, name: v.name.trim(), country: v.country, answers, result, date: kit.today(), by: kit.who().label };
+    P().classifications.push(c);
+    kit.log(`Contractor classification ${c.id} for ${c.name}: ${result.verdict}`);
+    kit.toast(`${c.name}: ${result.verdict}.${result.superApplies ? ' Super applies (mainly labour).' : ''}`);
+  });
+  A['ctr-engage'] = () => { pay(); const open = P().classifications.filter(c => !c.engagedAs); kit.modal('Engage a contractor or subcontractor', kit.field('cc', 'Classification check', { options: [['', '— none: run the check first —'], ...open.map(c => [c.id, `${c.id} · ${c.name} · ${c.result.verdict}`])], required: false }) +
+    `<div class="row">${kit.field('abn', 'ABN (AU, 11 digits) or NZBN (NZ, 13 digits)')}${kit.field('trade', 'Trade', { value: 'Racking repair' })}</div><div class="row">${kit.field('regions', 'Regions', { value: 'NSW' })}${kit.field('expiry', 'Public liability insurance expires', { type: 'date', value: kit.addDays(kit.today(), 365) })}</div>` + cb('advice', 'For a mixed result: we have taken advice and recorded why this is a genuine business-to-business contract', false), 'Engage (pending onboarding)', v => {
+    mustManage();
+    const c = P().classifications.find(x => x.id === v.cc);
+    kit.rule(c, 'Run the contractor classification check before engaging anyone as a contractor.');
+    kit.rule(c.result.risk !== 'high', `${c.name} looks like an employee (score ${c.result.score}). Engaging them as a contractor risks sham contracting (Fair Work Act ss 357–359). Offer employment instead, or change the arrangement and check again.`);
+    kit.rule(c.result.risk !== 'medium' || v.advice, `${c.name} has a mixed result. Take advice and tick the box to record why it is a genuine contract before engaging.`);
+    const digits = String(v.abn).replace(/\s/g, '');
+    if (c.country === 'AU') kit.rule(abnOk(digits), `ABN "${v.abn}" fails the checksum. Check it on the ABN Lookup.`); else kit.rule(/^94\d{11}$/.test(digits), 'An NZBN is 13 digits starting with 94.');
+    const id = `SC-${String(Math.max(0, ...kit.S.subcontractors.map(s => Number(String(s.id).slice(3)) || 0)) + 1).padStart(2, '0')}`;
+    kit.S.subcontractors.push({ id, name: c.name, trade: v.trade, regions: v.regions, insuranceExpiry: v.expiry, competence: 'Onboarding in progress', rating: 0, active: false, abn: c.country === 'AU' ? digits : '', nzbn: c.country === 'NZ' ? digits : '', classificationId: c.id, classification: c.result.verdict, superApplies: c.result.superApplies });
+    c.engagedAs = id;
+    kit.log(`${c.name} engaged as subcontractor ${id} after classification ${c.id}${c.result.superApplies ? ' (super guarantee applies to the labour part)' : ''}`);
+    kit.api.audit?.({ what: `Contractor engaged: ${c.name} (${c.result.verdict})`, ref: id, kind: 'contractors' });
+    kit.toast(`${c.name} added as ${id}, pending onboarding.${c.result.superApplies ? ' Remember: pay 12% super on the labour part of their invoices.' : ''}`);
+  }); };
 
   // permissions
   A['role-new'] = () => { const cat = moduleCatalogue(); kit.modal('New custom role', kit.field('label', 'Role name', { value: 'Scheduler' }) + `<div><label>Modules this role can open</label>${cat.map(([k, l]) => `<label style="display:flex;gap:8px;font-weight:400"><input type="checkbox" name="m_${esc(k)}" style="width:auto"> ${esc(l)}</label>`).join('')}</div><div><label style="display:flex;gap:8px;font-weight:400"><input type="checkbox" name="approve" style="width:auto"> Can approve timesheets and leave, and book work</label><label style="display:flex;gap:8px;font-weight:400"><input type="checkbox" name="field" style="width:auto"> Field role (must sign pre-starts)</label></div>`, 'Create role', v => {
@@ -1080,7 +1988,7 @@ export default {
   id: 'people',
   nav: [
     { group: 'Run the business', items: [['dispatch', 'Dispatch board']] },
-    { group: 'People & safety', items: [['team', 'Team'], ['orgchart', 'Org chart'], ['timesheets', 'Timesheets'], ['leave', 'Leave'], ['licences', 'Licences & tickets'], ['training', 'Training'], ['whs', 'WHS register'], ['payrules', 'Payroll rules'], ['permissions', 'Roles & permissions'], ['growthplan', 'Growth plan']], who: 'staff' },
+    { group: 'People & safety', items: [['technicians', 'Technicians & crews'], ['team', 'Team'], ['orgchart', 'Org chart'], ['timesheets', 'Timesheets'], ['leave', 'Leave'], ['licences', 'Licences & tickets'], ['training', 'Training'], ['whs', 'WHS register'], ['payroll', 'Payroll & STP'], ['award', 'Award rules'], ['contractors', 'Contractor check'], ['payrules', 'Payroll rules'], ['permissions', 'Roles & permissions'], ['growthplan', 'Growth plan']], who: 'staff' },
   ],
   roleNav: { inspector: [['today', 'Today'], ['me', 'My time, leave & tickets']] }, // "Report a hazard" is a button on Today and My time (keeps the field menu at 14 links)
   access: { inspector: ['today', 'me', 'whs'] },

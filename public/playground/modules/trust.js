@@ -121,14 +121,65 @@ const describe = (type, id) => {
   return `${type} ${id}${c ? ` (${c.name})` : o.subs.length ? ` (${o.subs.map(s => kit.sub(s)?.name).join(', ')})` : ''}`;
 };
 
-// ---------- security events ----------
+// ---------- security events and alerting (SEC-07) ----------
+// Five denied attempts by the same signed-in role within ten minutes open one security incident and notify the
+// owner. Further denials inside the window join that incident instead of raising new alerts.
+const ALERT_AFTER = 5, ALERT_WINDOW = 10 * 60 * 1000;
 const recent = new Map();
-function securityEvent(what, ref) {
+const SEC = () => (kit.S.sec ??= { incidents: [], denials: [] });
+function securityEvent(what, ref, denied = true) {
   const key = `${kit.role}|${what}`;
   if (Date.now() - (recent.get(key) || 0) < 4000) return;
   recent.set(key, Date.now());
   kit.api.audit?.({ what, ref, kind: 'security' });
+  if (denied) recordDenial(what, ref);
   kit.save();
+}
+function recordDenial(what, ref) {
+  const sec = SEC(), t = Date.now(), who = kit.who().label;
+  sec.denials.push({ at: new Date(t).toISOString(), role: kit.role, who, what, ref: ref || '' });
+  sec.denials = sec.denials.filter(d => t - new Date(d.at) < ALERT_WINDOW * 3).slice(-200);
+  const inWindow = sec.denials.filter(d => d.role === kit.role && t - new Date(d.at) < ALERT_WINDOW);
+  const open = sec.incidents.find(i => i.role === kit.role && i.status === 'open' && t - new Date(i.lastAt) < ALERT_WINDOW);
+  if (open) { open.attempts++; open.lastAt = new Date(t).toISOString(); open.refs = [...new Set([...open.refs, ref].filter(Boolean))].slice(0, 30); return; }
+  if (inWindow.length < ALERT_AFTER) return;
+  const inc = { id: kit.next('secIncident', 'SI-'), role: kit.role, who, attempts: inWindow.length, firstAt: inWindow[0].at, lastAt: new Date(t).toISOString(), refs: [...new Set(inWindow.map(d => d.ref).filter(Boolean))], status: 'open', sample: inWindow.slice(-3).map(d => d.what) };
+  sec.incidents.unshift(inc);
+  kit.api.audit?.({ what: `Security incident ${inc.id} opened: ${who} was denied ${inc.attempts} times in 10 minutes`, ref: inc.id, kind: 'security' });
+  kit.api.notify?.('owner', `Security alert ${inc.id}: ${who} was denied ${inc.attempts} times in 10 minutes (records ${inc.refs.slice(0, 4).join(', ') || 'various'}). Check the Security page; suspend the login if it was not them.`, inc.id);
+  kit.send('Outlook', 'Security alert email', 'owner@rackvant.example', `Security alert ${inc.id}`, `${who} was blocked ${inc.attempts} times in 10 minutes.\n\nRecent attempts:\n${inc.sample.map(x => '• ' + x).join('\n')}\n\nReview: CRM > Security & access.`, inc.id, 'Draft (not sent)');
+  kit.emit('security:incident', { incident: inc, ref: inc.id, label: `${inc.id}: ${who}` });
+}
+
+// ---------- step-up confirmation (SEC-07) ----------
+// Approving a write-off, erasing a person and changing roles need a recent confirmation of who is at the keyboard.
+// Signing in (in the sandbox: choosing "Playing as") counts; after 15 minutes without activity the grant lapses and
+// the next sensitive action asks the person to re-type the business name (stand-in for a password or passkey).
+const STEP_IDLE = 15 * 60 * 1000, SU_KEY = 'rv-stepup';
+const STEP_ACTS = [[/^role-(new|toggle|delete|edit)$/, 'change roles and permissions'], [/^plt-priv-erase$/, 'erase a person\'s data'], [/write-?off.*approv|approv.*write-?off/i, 'approve a write-off']];
+const BUSINESS = 'RACKVANT';
+const stepReason = act => STEP_ACTS.find(([re]) => re.test(act || ''))?.[1] || null;
+const readGrant = () => { try { return JSON.parse(sessionStorage.getItem(SU_KEY) || 'null'); } catch { return null; } };
+const grantLive = (g = readGrant()) => !!g && g.role === kit.role && Date.now() - g.last < STEP_IDLE;
+const writeGrant = (how, role = kit.role) => sessionStorage.setItem(SU_KEY, JSON.stringify({ role, last: Date.now(), how }));
+function touchGrant() { const g = readGrant(); if (grantLive(g)) { g.last = Date.now(); sessionStorage.setItem(SU_KEY, JSON.stringify(g)); } }
+function sameButton(el) {
+  if (el.isConnected) return el;
+  const want = JSON.stringify({ ...el.dataset });
+  return [...document.querySelectorAll(`[data-act="${CSS.escape(el.dataset.act)}"]`)].find(x => JSON.stringify({ ...x.dataset }) === want) || null;
+}
+function stepUp(el, why) {
+  const word = BUSINESS;
+  kit.modal('Confirm it\'s you', kit.field('stepup', `Type ${word} to continue`, { attrs: `autocomplete="off" data-stepup-word="${esc(word)}" spellcheck="false"` }), 'Confirm and continue', v => {
+    if (String(v.stepup || '').trim() !== word) {
+      securityEvent(`Step-up failed: wrong confirmation typed by ${kit.who().label} trying to ${why}`, '');
+      kit.rule(false, `That does not match. Type ${word} exactly.`);
+    }
+    writeGrant('step-up');
+    kit.api.audit?.({ what: `Step-up confirmed by ${kit.who().label} to ${why}`, ref: '', kind: 'security' });
+    const dlg = document.getElementById('modal');
+    dlg.addEventListener('close', () => { const again = sameButton(el); if (again) again.click(); else kit.toast('Confirmed. Click the button again to carry on.'); }, { once: true });
+  }, `<p class="small">You are about to <b>${esc(why)}</b>. You have been idle for more than 15 minutes (or have not confirmed since signing in), so please confirm it is still you.</p>`);
 }
 
 // ---------- click firewall ----------
@@ -194,7 +245,7 @@ function chainHtml(a, viewerRole = kit.role) {
   const rows = [...a.history].reverse().map(e => {
     const jobRef = e.jobId ? (canOpen(`#/job/${e.jobId}`, viewerRole) ? `<a href="#/job/${esc(e.jobId)}">${esc(e.jobId)}</a>` : esc(e.jobId)) : 'Imported record';
     const who = e.kind === 'inspection' ? `Inspector ${esc(e.inspector || '—')}${e.approvedBy ? ` · approved by ${esc(e.approvedBy)}` : ''}` : e.kind === 'repair' ? `${esc(e.by || '')}${e.sourceJob ? ` · fixes ${esc(e.sourceJob)}` : ''}` : 'Carried over from the previous register';
-    return `<li data-hash="${esc(e.hash || '')}"><span>${kit.tag(e.kind || 'history', e.kind === 'repair' ? 'blue' : e.kind === 'inspection' ? 'grey' : '')} ${kit.riskTag(e.risk || e.status)} ${esc(e.description || e.note || '')}<br><span class="small muted">${kit.fmtDate(String(e.at || '').slice(0, 10))} · ${jobRef} · ${who}${e.hash ? ` · <code>#${esc(e.hash)}</code>` : ''}</span></span>${e.photo ? `<img class="photo" src="${esc(e.photo)}" alt="Photo for ${esc(e.jobId || 'finding')}">` : ''}</li>`;
+    return `<li data-hash="${esc(e.hash || '')}"><span>${kit.tag(e.kind || 'history', e.kind === 'repair' ? 'blue' : e.kind === 'inspection' ? 'grey' : '')} ${kit.riskTag(e.risk || e.status)} ${esc(e.description || e.note || '')}<br><span class="small muted">${kit.fmtDate(e.at)} · ${jobRef} · ${who}${e.hash ? ` · <code>#${esc(e.hash)}</code>` : ''}</span></span>${e.photo ? `<img class="photo" src="${esc(e.photo)}" alt="Photo for ${esc(e.jobId || 'finding')}">` : ''}</li>`;
   }).join('');
   return `<div class="card tr-chain"><h3>Lineage <small>every approved inspection and completed repair on this bay</small></h3>${v.ok ? kit.tag('Chain verified', 'green') : kit.tag(`Chain broken at entry ${v.at + 1}`, 'red')} <span class="small muted">Each entry carries a fingerprint of the one before it, so an edited or deleted entry shows up here.</span><ul class="list feed mt">${rows || '<li class="muted">No history yet.</li>'}</ul></div>`;
 }
@@ -245,6 +296,19 @@ function install(k) {
     kit.toast(msg);
     securityEvent(`Blocked: ${kit.who().label} tried "${el.dataset.act}"${typeof why === 'string' ? '' : ` on ${describe(why.type, why.id)}`}`, typeof why === 'string' ? el.dataset.id || '' : why.id);
   }, true);
+  // Step-up gate: runs after the firewall (registered later, same capture phase), before any action handler.
+  document.addEventListener('click', e => {
+    const el = e.target.closest?.('[data-act]'); if (!el || el.disabled || !kit.S) return;
+    const why = stepReason(el.dataset.act);
+    if (!why || grantLive()) { touchGrant(); return; }
+    e.preventDefault(); e.stopImmediatePropagation();
+    stepUp(el, why);
+  }, true);
+  document.addEventListener('keydown', touchGrant, true);
+  // A fresh session (first load in this tab) or choosing "Playing as" is a sign-in.
+  if (!readGrant()) writeGrant('sign-in');
+  document.getElementById('role')?.addEventListener('change', e => writeGrant('sign-in', e.target.value));
+  kit.api.trust.stepUp = { required: act => !!stepReason(act) && !grantLive(), idleMinutes: STEP_IDLE / 60000 };
 
   // Hide buttons a role can't use, and keep sell prices off subcontractor screens.
   kit.on('render', ({ name }) => {
@@ -291,7 +355,7 @@ function install(k) {
     return kit.head(`Bay ${a.id}`, `${esc(s?.name || '')} · ${esc(a.run)}, bay ${a.bay} · ${a.levels} levels · ${esc(a.ratedLoad)}`, btns, fieldOk ? `<a href="#/scan">Scan another</a> /` : '') +
       `<div class="gate ${a.status === 'red' ? 'err' : a.status === 'amber' ? 'warn' : ''}"><b>${kit.riskTag(a.status)} What to do now</b><p>${esc(ADVICE[a.status] || ADVICE.unknown)}</p></div>
       <div class="grid g2"><div class="card"><h3>Open corrective actions</h3><ul class="list">${open.map(x => `<li><span>${kit.riskTag(x.finding.risk)} ${esc(x.finding.description)}<br><span class="small muted">from ${esc(x.job.id)} · ${esc(x.finding.action)}</span></span></li>`).join('') || '<li class="muted">None open.</li>'}</ul>
-      ${live && fieldOk ? `<p class="small">Inspection ${canOpen(`#/job/${live.id}`) ? `<a href="#/job/${live.id}">${live.id}</a>` : esc(live.id)} is booked at this site (${kit.fmtDateTime(live.booking?.at)}).</p>` : ''}</div>
+      ${live && fieldOk ? `<p class="small">Inspection ${canOpen(`#/job/${live.id}`) ? `<a href="#/job/${live.id}">${live.id}</a>` : esc(live.id)} is booked at this site (${kit.fmtVisits(live)}).</p>` : ''}</div>
       <div class="card"><h3>Bay details</h3><dl class="kv"><dt>Manufacturer</dt><dd>${esc(a.manufacturer)}</dd><dt>Beam</dt><dd>${esc(a.beam)}</dd><dt>Rated load sign</dt><dd>${esc(a.ratedLoad)}</dd><dt>Site</dt><dd>${esc(s?.address || '')}</dd></dl></div></div>
       <div class="mt">${chainHtml(a)}</div>`;
   };
@@ -318,11 +382,29 @@ function install(k) {
     const roles = Object.keys(kit.ROLES).filter(r => !OFFICE.includes(r));
     const count = (r, type, list) => list.filter(x => canSee(type, x.id, r)).length;
     const cols = [['customers', 'customer', S.customers], ['jobs', 'job', S.jobs], ['sites', 'site', S.sites], ['cases', 'case', S.plt?.cases || []], ['documents', 'doc', S.plt?.docs || []], ['work orders', 'workorder', S.money?.workOrders || []], ['bills', 'bill', S.money?.bills || []]];
-    return kit.head('Security & access', 'Every record belongs to one customer or subcontractor. The same check guards page links, search, notifications and buttons; blocked attempts are listed here.') +
-      `<div class="card"><h3>What each role can open right now <small>live tenancy self-test over every record</small></h3><div class="table-wrap"><table><thead><tr><th>Role</th>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${roles.map(r => `<tr data-role="${esc(r)}"><td>${esc(kit.ROLES[r].label)}</td>${cols.map(([, t, list]) => `<td>${count(r, t, list)} / ${list.length}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    const incs = S.sec?.incidents || [], openInc = incs.filter(i => i.status === 'open');
+    const incCard = `<div class="card${openInc.length ? ' tr-inc-open' : ''}" id="tr-incidents"><h3>Security incidents <small>${openInc.length} open · raised after ${ALERT_AFTER} denied attempts in 10 minutes</small></h3>${incs.length ? `<div class="table-wrap"><table><thead><tr><th>Incident</th><th>Who</th><th>Attempts</th><th>Window</th><th>Records tried</th><th>Status</th><th></th></tr></thead><tbody>${incs.map(i => `<tr data-incident="${esc(i.id)}"><td><b>${esc(i.id)}</b></td><td>${esc(i.who)}</td><td>${i.attempts}</td><td class="small">${kit.fmtDateTime(i.firstAt)} to ${kit.fmtDateTime(i.lastAt)}</td><td class="small">${esc(i.refs.join(', ') || '—')}</td><td>${kit.ui.status(i.status === 'open' ? 'Open incident' : 'Closed', i.status === 'open' ? 'red' : 'green')}${i.closedNote ? `<br><span class="small muted">${esc(i.closedNote)}</span>` : ''}</td><td>${i.status === 'open' ? kit.btn('tr-inc-close', 'Close…', 'small', `data-id="${esc(i.id)}"`) : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No incidents. Repeated denied attempts by one login will open one here and alert the owner.</p>'}
+      <p class="small muted">Sensitive actions (approving a write-off, erasing a person's data, changing roles) ask the person to confirm again after ${STEP_IDLE / 60000} minutes idle.</p></div>`;
+    const day = log.filter(a => /^Blocked/.test(a.what) && Date.now() - new Date(a.at) < 86400000).length, aud = S.plt?.audit || [];
+    const tiles = kit.ui.kpis([
+      { label: 'Open incidents', value: String(openInc.length), sub: `${incs.length} in total`, icon: 'alert', tone: openInc.length ? 'red' : 'green' },
+      { label: 'Blocked attempts', value: String(day), sub: 'last 24 hours', icon: 'shield', tone: day ? 'amber' : 'green' },
+      { label: 'Audit entries sealed', value: `${aud.filter(a => a.hash).length} / ${aud.length}`, sub: 'SHA-256 chain · verify on Audit log', icon: 'check', tone: 'blue', href: '#/audit' },
+      { label: 'Step-up after idle', value: `${STEP_IDLE / 60000} min`, sub: 'write-offs, erasure, roles', icon: 'clock', tone: 'grey' },
+    ]);
+    return kit.head('Security & access', 'Every record belongs to one customer or subcontractor. The same check guards page links, search, notifications and buttons; blocked attempts are listed here.') + tiles + incCard +
+      `<div class="card mt"><h3>What each role can open right now <small>live tenancy self-test over every record</small></h3><div class="table-wrap"><table><thead><tr><th>Role</th>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${roles.map(r => `<tr data-role="${esc(r)}"><td>${esc(kit.ROLES[r].label)}</td>${cols.map(([, t, list]) => `<td>${count(r, t, list)} / ${list.length}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
       <p class="small muted">Customers see only their own company; subcontractors only work they were given; custom roles only the pages ticked on <a href="#/permissions">Roles & permissions</a>.</p></div>
       <div class="card mt"><h3>Blocked attempts <small>${log.length}</small></h3><div class="table-wrap"><table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Record</th></tr></thead><tbody>${log.slice(0, 100).map(a => `<tr><td class="small">${kit.fmtDateTime(a.at)}</td><td>${esc(a.who)}</td><td>${esc(a.what)}</td><td><code>${esc(a.ref)}</code></td></tr>`).join('') || '<tr><td colspan="4" class="muted">No blocked attempts.</td></tr>'}</tbody></table></div></div>`;
   };
+
+  A['tr-inc-close'] = el => kit.modal(`Close ${el.dataset.id}`, kit.field('note', 'What was found and done', { type: 'textarea', hint: 'e.g. Customer clicked old links from an email; no data seen. Or: login suspended, password reset.' }), 'Close incident', v => {
+    kit.rule(OFFICE.includes(kit.role), 'Only the owner or office can close a security incident.');
+    const i = kit.S.sec?.incidents.find(x => x.id === el.dataset.id); kit.rule(i && i.status === 'open', 'That incident is not open.');
+    kit.rule(String(v.note || '').trim().length >= 5, 'Write what was found.');
+    Object.assign(i, { status: 'closed', closedAt: now(), closedBy: kit.who().label, closedNote: v.note.trim() });
+    kit.api.audit?.({ what: `Security incident ${i.id} closed: ${i.closedNote}`, ref: i.id, kind: 'security' });
+  });
 
   // ===== Retention policy (office) =====
   V.retention = () => {

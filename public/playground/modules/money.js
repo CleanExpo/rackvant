@@ -6,6 +6,9 @@
 //   subcontractor onboarding -> work order (accept/decline in portal) -> sub bill -> Xero bill + job cost
 //   invoices -> AR ageing -> dunning drafts ; everything -> 13-week cash flow, profit by job/customer/region
 // Implements kit.api.money: jobCost(jobId), addCost(jobId, {kind, cents, text}), priceBook().
+import { localDay } from '../data.js';
+// Shared with the server adapter (integrations/xero/): one mapper, so the CRM and Xero can't drift.
+import { toXeroInvoice, toXeroPayment, toXeroCreditNote, toXeroAllocation, toXeroOverpayment, toXeroWriteOff, toXeroInvoiceStatus, ACCOUNTS as XERO_ACCOUNTS } from '../integrations/xero-map.js';
 const DAY = 86400000;
 const ABN_W = [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19];
 export const abnValid = v => { const d = String(v || '').replace(/\s/g, ''); return /^\d{11}$/.test(d) && d.split('').reduce((t, ch, i) => t + (Number(ch) - (i === 0 ? 1 : 0)) * ABN_W[i], 0) % 89 === 0; };
@@ -63,10 +66,72 @@ function syncSeed(S, now, drift) {
   return { outage: { xero: '', m365: '' }, items: [], records, idem: {}, inbound: [], seen: [], log };
 }
 
+// Stock code, category and spec for every part (template 5). Categories are the pills on Racking inventory.
+const STOCK_CATS = ['Upright frames', 'Box beams', 'Base plates & anchors', 'Safety & locks', 'Fixings', 'PPE'];
+const PART_META = {
+  'UPR-3000': { code: 'RV-UP-3000', cat: 'Upright frames', spec: '3000 mm × 900 mm, 80 mm column' },
+  'RV-UP-3600': { code: 'RV-UP-3600', cat: 'Upright frames', spec: '3600 mm × 900 mm, 80 mm column' },
+  'RV-UP-4800': { code: 'RV-UP-4800', cat: 'Upright frames', spec: '4800 mm × 900 mm, 100 mm column' },
+  'RV-UP-6000': { code: 'RV-UP-6000', cat: 'Upright frames', spec: '6000 mm × 1050 mm, 120 mm column' },
+  'BEAM-2700': { code: 'RV-BM-2700', cat: 'Box beams', spec: '2700 mm, 2,000 kg per pair' },
+  'RV-BM-1800': { code: 'RV-BM-1800', cat: 'Box beams', spec: '1800 mm, 1,800 kg per pair' },
+  'RV-BM-3300': { code: 'RV-BM-3300', cat: 'Box beams', spec: '3300 mm, 2,200 kg per pair' },
+  'RV-BM-3900': { code: 'RV-BM-3900', cat: 'Box beams', spec: '3900 mm, 2,500 kg per pair' },
+  'BP-STD': { code: 'RV-BP-STD', cat: 'Base plates & anchors', spec: '150 × 150 mm, 2 anchor holes' },
+  'RV-BP-HD': { code: 'RV-BP-HD', cat: 'Base plates & anchors', spec: '200 × 200 mm, 4 anchor holes' },
+  'ANC-M12': { code: 'RV-AN-M12', cat: 'Base plates & anchors', spec: 'M12 chemical anchor, 110 mm embedment' },
+  'RV-AN-120': { code: 'RV-AN-120', cat: 'Base plates & anchors', spec: 'M12 × 120 mm through-bolt' },
+  'LOCK-BS': { code: 'RV-SL-BS', cat: 'Safety & locks', spec: 'Spring-steel beam safety lock' },
+  'RV-SF-UPG': { code: 'RV-SF-UPG', cat: 'Safety & locks', spec: '600 mm high, bolted to floor' },
+  'RV-SF-EOA': { code: 'RV-SF-EOA', cat: 'Safety & locks', spec: '1100 mm frame width, yellow powder coat' },
+  'RV-SF-LSN': { code: 'RV-SF-LSN', cat: 'Safety & locks', spec: 'AS 4084 load sign, aluminium' },
+  'RS-300': { code: 'RV-RS-300', cat: 'Fixings', spec: '300 mm row spacer with bolts' },
+  'RV-FX-M10': { code: 'RV-FX-M10', cat: 'Fixings', spec: 'M10 × 25 mm, 50 per pack' },
+  'RV-FX-SHM': { code: 'RV-FX-SHM', cat: 'Fixings', spec: '1, 2 and 3 mm shims, 30 per pack' },
+  'PPE-GLV': { code: 'RV-PP-GLV', cat: 'PPE', spec: 'Cut level D, size L' },
+  'PPE-HV': { code: 'RV-PP-HV', cat: 'PPE', spec: 'Day/night, AS/NZS 4602.1' },
+  'RV-PP-FRZ': { code: 'RV-PP-FRZ', cat: 'PPE', spec: 'Insulated, for the Christchurch freezer store' },
+};
+
+// SAMPLE report history (template 7): 15 months of finished jobs before the CRM went live, so Reports has
+// enough months to chart and a previous period to compare with. Clearly flagged sample: true.
+// Labour is costed at $62/h (wage + 12% super + on-costs); material is parts at cost.
+const CREWS = ['Mario Bianchi', 'Jordan Reid', 'Kai Walker', 'Ana Silva'];
+function reportHistory(now) {
+  let n = 20261;
+  const rnd = () => (n = (n * 9301 + 49297) % 233280) / 233280;
+  const pick = (a, b) => Math.round(a + rnd() * (b - a));
+  const jobs = [], lost = [];
+  const SVC = { inspection: [90000, 260000, 0.02, 0.0055], reinspection: [80000, 200000, 0.02, 0.005], repair: [250000, 900000, 0.34, 0.005], install: [600000, 1600000, 0.44, 0.004] };
+  const nowD = new Date(now);
+  let id = 1;
+  // One block per calendar month, oldest first; the business grows from ~7 to ~22 jobs a month.
+  for (let m = 15; m >= 0; m--) {
+    const start = new Date(nowD.getFullYear(), nowD.getMonth() - m, 1), next = new Date(nowD.getFullYear(), nowD.getMonth() - m + 1, 1);
+    const span = (Math.min(next.getTime(), now - DAY) - start.getTime()) / DAY; if (span <= 0) continue;
+    const full = (next - start) / DAY, count = Math.round((7 + (15 - m) * 1 + pick(0, 2)) * (span / full));
+    const at = () => new Date(start.getTime() + rnd() * span * DAY);
+    for (let k = 0; k < count; k++) {
+      const r = rnd(), service = r < 0.4 ? 'inspection' : r < 0.6 ? 'reinspection' : r < 0.92 ? 'repair' : 'install';
+      const [lo, hi, matPct, hrsPerK] = SVC[service];
+      const revenue = Math.round(pick(lo, hi) / 100) * 100;
+      const material = Math.round(revenue * matPct * (0.85 + rnd() * 0.3));
+      const hours = Math.max(3, Math.round((revenue / 100) * hrsPerK * (0.8 + rnd() * 0.4)));
+      const crew = service === 'reinspection' && rnd() < 0.5 ? 'Ana Silva' : CREWS[Math.floor(rnd() * CREWS.length)];
+      const date = at();
+      const turnaround = 1.5 + rnd() * (service === 'install' ? 9 : 5);
+      jobs.push({ id: `H-${String(id++).padStart(4, '0')}`, sample: true, date: localDay(date), service, crew, revenue, material, labour: hours * 6200, subs: service === 'install' && rnd() < 0.4 ? Math.round(revenue * 0.12) : 0, hours, enquiryAt: new Date(date - (turnaround + 3) * DAY).toISOString(), approvedAt: new Date(date - 3 * DAY).toISOString(), rating: Math.round((4 + rnd()) * 10) / 10 });
+    }
+    const lostN = Math.round((4 + pick(0, 4)) * (span / full));
+    for (let k = 0; k < lostN; k++) lost.push({ id: `HQ-${id++}`, sample: true, date: localDay(at()) });
+  }
+  return { jobs, lost };
+}
+
 function seed(S, now) {
-  const d = n => new Date(now + n * DAY).toISOString().slice(0, 10);
+  const d = n => localDay(now + n * DAY);
   const iso = n => new Date(now + n * DAY).toISOString();
-  Object.assign(S.counters, { po: 1004, grn: 2003, bill: 3004, mq: 1004, wo: 506, minv: 306 });
+  Object.assign(S.counters, { po: 1004, grn: 2003, bill: 3004, mq: 1004, wo: 506, minv: 306, pay: 1002, cn: 501, op: 201, woff: 101 });
   const suppliers = [
     { id: 'SUP-01', name: 'Apex Rack Parts Pty Ltd', category: 'Racking parts', abn: '53 210 293 003', country: 'AU', terms: '30 days end of month', termsDays: 30, contacts: [{ name: 'Dean Kowalski', role: 'Trade sales', email: 'orders@apexrackparts.example', phone: '02 9000 1101' }], notes: 'Uprights, beams, base plates and row spacers. Next-day to Smithfield.' },
     { id: 'SUP-02', name: 'Boltline Fixings', category: 'Fixings & anchors', abn: '61 310 459 302', country: 'AU', terms: '14 days', termsDays: 14, contacts: [{ name: 'Mei Tan', role: 'Account manager', email: 'mei@boltline.example', phone: '02 9000 2202' }], notes: 'Chemical anchors, beam safety locks.' },
@@ -83,10 +148,41 @@ function seed(S, now) {
     { sku: 'PPE-GLV', name: 'Cut-resistant gloves (pair)', supplierId: 'SUP-03', costCents: 900, unit: 'pair' },
     { sku: 'PPE-HV', name: 'Hi-vis vest', supplierId: 'SUP-03', costCents: 1200, unit: 'each' },
   ];
+  // Round 3: the racking catalogue (template 5). Original SKUs keep their Xero item codes; every part also
+  // carries a RACKVANT stock code (RV-...), a category and a spec line.
+  parts.push(
+    { sku: 'RV-UP-3600', name: 'Standard upright frame', supplierId: 'SUP-01', costCents: 21500, unit: 'each' },
+    { sku: 'RV-UP-4800', name: 'Heavy duty upright frame', supplierId: 'SUP-01', costCents: 31800, unit: 'each' },
+    { sku: 'RV-UP-6000', name: 'High-bay upright frame', supplierId: 'SUP-01', costCents: 42900, unit: 'each' },
+    { sku: 'RV-BM-1800', name: 'Box beam (pair)', supplierId: 'SUP-01', costCents: 7400, unit: 'pair' },
+    { sku: 'RV-BM-3300', name: 'Box beam (pair)', supplierId: 'SUP-01', costCents: 12600, unit: 'pair' },
+    { sku: 'RV-BM-3900', name: 'Box beam (pair)', supplierId: 'SUP-01', costCents: 15900, unit: 'pair' },
+    { sku: 'RV-BP-HD', name: 'Heavy duty base plate', supplierId: 'SUP-01', costCents: 4600, unit: 'each' },
+    { sku: 'RV-AN-120', name: 'Baseplate anchor bolts', supplierId: 'SUP-02', costCents: 380, unit: 'each' },
+    { sku: 'RV-SF-UPG', name: 'Upright guard', supplierId: 'SUP-01', costCents: 6900, unit: 'each' },
+    { sku: 'RV-SF-EOA', name: 'End-of-aisle barrier', supplierId: 'SUP-01', costCents: 38500, unit: 'each' },
+    { sku: 'RV-SF-LSN', name: 'Load sign (safe working load)', supplierId: 'SUP-02', costCents: 1650, unit: 'each' },
+    { sku: 'RV-FX-M10', name: 'Frame bracing bolt pack', supplierId: 'SUP-02', costCents: 2200, unit: 'pack' },
+    { sku: 'RV-FX-SHM', name: 'Base plate shim pack', supplierId: 'SUP-02', costCents: 1850, unit: 'pack' },
+    { sku: 'RV-PP-FRZ', name: 'Freezer jacket (-30 °C)', supplierId: 'SUP-03', costCents: 14900, unit: 'each' },
+  );
+  for (const p of parts) Object.assign(p, PART_META[p.sku] || {});
   const locations = [{ id: 'WH', name: 'Warehouse · Smithfield NSW' }, { id: 'VAN-1', name: 'Van 1 · Jordan' }, { id: 'VAN-2', name: 'Van 2 · Ana' }];
   const st = (wh, v1, v2) => ({ WH: wh, 'VAN-1': v1, 'VAN-2': v2 });
-  const stock = { 'UPR-3000': st(6, 0, 1), 'BEAM-2700': st(14, 2, 2), 'BP-STD': st(5, 3, 1), 'RS-300': st(20, 4, 4), 'ANC-M12': st(18, 12, 8), 'LOCK-BS': st(120, 30, 6), 'PPE-GLV': st(8, 2, 2), 'PPE-HV': st(9, 2, 2) };
-  const reorder = { 'UPR-3000': st(4, 1, 1), 'BEAM-2700': st(8, 2, 2), 'BP-STD': st(6, 2, 2), 'RS-300': st(10, 2, 2), 'ANC-M12': st(40, 8, 8), 'LOCK-BS': st(50, 10, 10), 'PPE-GLV': st(6, 2, 2), 'PPE-HV': st(6, 1, 1) };
+  const stock = { 'UPR-3000': st(6, 0, 1), 'BEAM-2700': st(14, 2, 2), 'BP-STD': st(5, 3, 1), 'RS-300': st(20, 4, 4), 'ANC-M12': st(18, 12, 8), 'LOCK-BS': st(120, 30, 6), 'PPE-GLV': st(8, 2, 2), 'PPE-HV': st(9, 2, 2),
+    'RV-UP-3600': st(12, 0, 0), 'RV-UP-4800': st(9, 0, 0), 'RV-UP-6000': st(3, 0, 0), 'RV-BM-1800': st(26, 2, 0), 'RV-BM-3300': st(18, 0, 0), 'RV-BM-3900': st(4, 0, 0), 'RV-BP-HD': st(16, 2, 2), 'RV-AN-120': st(0, 0, 0),
+    'RV-SF-UPG': st(14, 2, 1), 'RV-SF-EOA': st(2, 0, 0), 'RV-SF-LSN': st(40, 6, 4), 'RV-FX-M10': st(30, 4, 3), 'RV-FX-SHM': st(22, 3, 2), 'RV-PP-FRZ': st(1, 0, 2) };
+  const reorder = { 'UPR-3000': st(4, 1, 1), 'BEAM-2700': st(8, 2, 2), 'BP-STD': st(6, 2, 2), 'RS-300': st(10, 2, 2), 'ANC-M12': st(40, 8, 8), 'LOCK-BS': st(50, 10, 10), 'PPE-GLV': st(6, 2, 2), 'PPE-HV': st(6, 1, 1),
+    'RV-UP-3600': st(4, 0, 0), 'RV-UP-4800': st(4, 0, 0), 'RV-UP-6000': st(2, 0, 0), 'RV-BM-1800': st(10, 0, 0), 'RV-BM-3300': st(8, 0, 0), 'RV-BM-3900': st(6, 0, 0), 'RV-BP-HD': st(6, 1, 1), 'RV-AN-120': st(24, 4, 4),
+    'RV-SF-UPG': st(6, 1, 1), 'RV-SF-EOA': st(1, 0, 0), 'RV-SF-LSN': st(15, 2, 2), 'RV-FX-M10': st(10, 2, 2), 'RV-FX-SHM': st(8, 1, 1), 'RV-PP-FRZ': st(2, 0, 1) };
+  // Parts set aside for booked work (make-safe kits carried to inspections, parts picked for installs).
+  const reservations = [
+    { sku: 'LOCK-BS', loc: 'VAN-1', qty: 12, ref: 'J-2002', why: 'Make-safe kit for the Port Botany inspection' },
+    { sku: 'ANC-M12', loc: 'VAN-1', qty: 8, ref: 'J-2002', why: 'Make-safe kit for the Port Botany inspection' },
+    { sku: 'RV-UP-4800', loc: 'WH', qty: 4, ref: 'Q-1001', why: 'Picked for Run C upright replacement (Brisbane south DC)' },
+    { sku: 'RV-SF-UPG', loc: 'WH', qty: 6, ref: 'Q-1001', why: 'Upright guards quoted with the Run C repair' },
+    { sku: 'RV-BM-3300', loc: 'WH', qty: 6, ref: 'Q-1002', why: 'Held for Perth airport warehouse if the first inspection finds damage' },
+  ];
   const priceBook = [
     { code: 'INSP-BAY', name: 'Racking inspection per bay (AS 4084.2 visual)', cents: 2800, unit: 'bay' },
     { code: 'CALLOUT', name: 'Call-out fee', cents: 18000, unit: 'visit' },
@@ -156,7 +252,9 @@ function seed(S, now) {
     { id: 'CST-3', jobId: 'J-2004', kind: 'other', cents: 6500, text: 'Tolls and parking, Eastern Creek', at: iso(-200) },
   ];
   S.money = {
-    suppliers, parts, locations, stock, reorder, priceBook, pos, receipts, bills, invoices, quotes, subs, workOrders, costs, history,
+    suppliers, parts, locations, stock, reorder, reservations, priceBook, pos, receipts, bills, invoices, quotes, subs, workOrders, costs, history,
+    // INV-0301 was part paid in Xero before go-live (a $500 deposit), so receivables show a balance due from day one.
+    ledger: { payments: [{ id: 'PAY-1001', invoiceId: 'INV-0301', customerId: 'C-001', cents: 50000, received: 50000, date: d(-6), ref: 'HARB-EFT-2231', method: 'EFT', at: iso(-6), by: 'Imported from Xero' }], credits: [], overpays: [], writeoffs: [] },
     invMeta: {}, dunning: [{ invoiceId: 'INV-0291', level: 'polite', at: iso(-100) }, { invoiceId: 'INV-0291', level: 'firm', at: iso(-70) }],
     regionMap: {},
     settings: { openingCents: 4200000, payrollWeekCents: 1456000, payrollNote: '6 staff: wages + 12% super, paid weekly (Payday Super applies from 1 July 2026)' },
@@ -166,6 +264,7 @@ function seed(S, now) {
     },
   };
   S.money.sync = syncSeed(S, now, true);
+  S.money.reportHistory = reportHistory(now);
 }
 
 function install(kit) {
@@ -279,7 +378,12 @@ function install(kit) {
       const issued = meta.issued || today();
       return { id: j.invoice.id, customerId: j.customerId, siteId: j.siteId, jobId: j.id, text: `${j.type === 'repair' ? 'Repair' : 'Inspection'} ${j.id}`, cents: j.invoice.cents, gst: invTax(j).gst, issued, due: meta.due || kit.addDays(issued, 14), state: j.invoice.state, source: 'CRM' };
     });
-    return [...seeded, ...fromJobs].map(i => { const c = kit.customer(i.customerId); const gst = i.gst ?? Math.round(i.cents * kit.gstRate(c)); return { ...i, gst, total: i.cents + gst, overdue: -kit.daysUntil(i.due), c }; });
+    return [...seeded, ...fromJobs].filter(i => !VOID.includes(i.state)).map(i => {
+      const c = kit.customer(i.customerId);
+      const gst = i.gst ?? (i.lines ? taxBreakdown(i.lines, c?.country).gst : Math.round(i.cents * kit.gstRate(c)));
+      const L = ledgerOf(i.id);
+      return { ...i, gst, total: i.cents + gst, overdue: -kit.daysUntil(i.due), c, paid: L ? L.paid : 0, credited: L ? L.credited : 0, balance: L ? L.balance : i.cents + gst, label: L?.label || 'Unpaid', tone: L?.tone || 'blue' };
+    }).filter(i => i.balance > 0 || i.state === 'DRAFT');
   }
   const BUCKETS = [['Current', i => i.overdue <= 0], ['1–30 days', i => i.overdue >= 1 && i.overdue <= 30], ['31–60 days', i => i.overdue > 30 && i.overdue <= 60], ['61–90 days', i => i.overdue > 60 && i.overdue <= 90], ['90+ days', i => i.overdue > 90]];
   const lastDun = id => M().dunning.filter(d => d.invoiceId === id).sort((a, b) => b.at.localeCompare(a.at))[0];
@@ -291,7 +395,8 @@ function install(kit) {
   }
   function dunText(inv, level) {
     const who = inv.c?.contacts?.[0]?.name || 'there';
-    const amt = `${money(inv.total)} ${ccy(inv.c)} (inc GST)`;
+    const part = inv.paid + inv.credited > 0;
+    const amt = `${money(inv.balance ?? inv.total)} ${ccy(inv.c)} (inc GST)${part ? `, the balance left of ${money(inv.total)} after ${money(inv.paid + inv.credited)} paid or credited` : ''}`;
     const subj = { polite: `Friendly reminder: invoice ${inv.id} is now due`, firm: `Second notice: invoice ${inv.id} is ${inv.overdue} days overdue`, final: `Final notice: invoice ${inv.id} is ${inv.overdue} days overdue` }[level];
     const body = {
       polite: `Hi ${who},\n\nA quick reminder that invoice ${inv.id} for ${amt} was due on ${fmtDate(inv.due)}. If it is already on its way, thank you and please ignore this note.\n\nYou can pay by EFT using the details on the invoice. Let us know if you need a copy.\n\nKind regards,\nRACKVANT accounts`,
@@ -401,7 +506,7 @@ function install(kit) {
 
   // ===== Purchase orders (SUP-02) & goods received (SUP-03) =====
   V.pos = () => head('Purchase orders', 'Raise a PO from a repair job or by hand, get it approved, then push it to Xero as a draft PO. Receive goods into a warehouse or van.', btn('po-new', '+ Purchase order', 'primary') + btn('po-from-job', 'Raise from a repair job')) +
-    table(['PO', 'Supplier', 'For job', 'Deliver to', 'Status', 'Received', 'Total ex GST'], M().pos.map(p => `<tr class="click" data-act="nav" data-to="#/po/${p.id}"><td><b>${p.id}</b><br><span class="small muted">${fmtDate(p.createdAt.slice(0, 10))}</span></td><td>${esc(supplier(p.supplierId)?.name)}</td><td>${p.jobId ? esc(p.jobId) : '<span class="muted">stock</span>'}</td><td>${esc(locName(p.deliverTo))}</td><td>${statusTag(p.status)}</td><td>${sum(p.lines, l => l.received)} / ${sum(p.lines, l => l.qty)}</td><td class="num">${money(poTotal(p))}</td></tr>`));
+    table(['PO', 'Supplier', 'For job', 'Deliver to', 'Status', 'Received', 'Total ex GST'], M().pos.map(p => `<tr class="click" data-act="nav" data-to="#/po/${p.id}"><td><b>${p.id}</b><br><span class="small muted">${fmtDate(p.createdAt)}</span></td><td>${esc(supplier(p.supplierId)?.name)}</td><td>${p.jobId ? esc(p.jobId) : '<span class="muted">stock</span>'}</td><td>${esc(locName(p.deliverTo))}</td><td>${statusTag(p.status)}</td><td>${sum(p.lines, l => l.received)} / ${sum(p.lines, l => l.qty)}</td><td class="num">${money(poTotal(p))}</td></tr>`));
   V.po = id => {
     const p = po(id); if (!p) return kit.notFound();
     const s = supplier(p.supplierId);
@@ -415,14 +520,14 @@ function install(kit) {
       (p.status === 'draft' && poTotal(p) > 200000 ? '<div class="gate warn"><b>Owner approval</b><p>POs over $2,000 ex GST need the owner to approve.</p></div>' : '') +
       `<div class="card">${table(['Part', 'Qty', 'Unit cost', 'Received', 'Line total'], p.lines.map((l, i) => `<tr><td>${esc(part(l.sku)?.name || l.sku)} <span class="small muted">${esc(l.sku)}</span></td><td class="num">${l.qty}</td><td class="num">${money(l.costCents)}</td><td class="num">${l.received} ${l.received >= l.qty ? tag('in full', 'green') : l.received ? tag('part', 'amber') : ''}</td><td class="num">${money(l.qty * l.costCents)} ${p.status === 'draft' ? btn('po-del-line', '✕', 'small', `data-id="${p.id}" data-i="${i}" aria-label="Remove line"`) : ''}</td></tr>`), 'No lines yet. Add one.')}
       <div class="between mt"><span class="small muted">GST is added by Xero on the supplier's tax invoice.</span><b>Total ex GST ${money(poTotal(p))}</b></div></div>
-      <div class="grid g2 mt"><div class="card"><h3>Goods received</h3><ul class="list">${M().receipts.filter(r => r.poId === p.id).map(r => `<li><span><b>${r.id}</b> into ${esc(locName(r.loc))}<br><span class="small muted">${r.lines.map(l => `${l.qty} × ${esc(part(l.sku)?.name || l.sku)}`).join(', ')}</span></span><span class="small muted">${fmtDate(r.at.slice(0, 10))}</span></li>`).join('') || '<li class="muted">Nothing received yet.</li>'}</ul></div>
+      <div class="grid g2 mt"><div class="card"><h3>Goods received</h3><ul class="list">${M().receipts.filter(r => r.poId === p.id).map(r => `<li><span><b>${r.id}</b> into ${esc(locName(r.loc))}<br><span class="small muted">${r.lines.map(l => `${l.qty} × ${esc(part(l.sku)?.name || l.sku)}`).join(', ')}</span></span><span class="small muted">${fmtDate(r.at)}</span></li>`).join('') || '<li class="muted">Nothing received yet.</li>'}</ul></div>
       <div class="card"><h3>Supplier bills</h3><ul class="list">${bs.map(b => `<li><a href="#/bills">${b.id} · ${esc(b.ref)}</a>${statusTag(billState(b))}</li>`).join('') || '<li class="muted">No bill yet.</li>'}</ul></div></div>`;
   };
   function newPo(supplierId, lines, deliverTo = 'WH', jobId = null) {
     const p = { id: kit.next('po', 'PO-'), supplierId, jobId, deliverTo, status: 'draft', createdAt: new Date().toISOString(), approvedBy: null, lines: lines.map(l => ({ sku: l.sku, qty: l.qty, costCents: part(l.sku).costCents, received: 0 })) };
     M().pos.unshift(p); return p;
   }
-  A['po-new'] = el => modal('New purchase order', field('supplier', 'Supplier', { options: M().suppliers.map(s => [s.id, `${s.name} (${s.category})`]), value: el.dataset.supplier }) + `<div class="row">${field('sku', 'Part', { options: M().parts.map(p => [p.sku, `${p.name} · ${p.sku} · ${money(p.costCents)}`]) })}${field('qty', 'Quantity', { type: 'number', value: 10, attrs: 'min="1"' })}</div>` + field('deliverTo', 'Deliver to', { options: M().locations.map(l => [l.id, l.name]) }), 'Create draft PO', v => {
+  A['po-new'] = el => modal('New purchase order', field('supplier', 'Supplier', { options: M().suppliers.map(s => [s.id, `${s.name} (${s.category})`]), value: el.dataset.supplier }) + `<div class="row">${field('sku', 'Part', { options: M().parts.map(p => [p.sku, `${p.name}${p.spec ? ` (${p.spec})` : ''} · ${p.sku} · ${money(p.costCents)}`]) })}${field('qty', 'Quantity', { type: 'number', value: 10, attrs: 'min="1"' })}</div>` + field('deliverTo', 'Deliver to', { options: M().locations.map(l => [l.id, l.name]) }), 'Create draft PO', v => {
     staffOnly(); rule(Number(v.qty) > 0, 'Enter a quantity.');
     rule(part(v.sku).supplierId === v.supplier, `${part(v.sku).name} is bought from ${supplier(part(v.sku).supplierId).name}. Pick that supplier.`);
     const p = newPo(v.supplier, [{ sku: v.sku, qty: Number(v.qty) }], v.deliverTo);
@@ -487,13 +592,107 @@ function install(kit) {
   };
 
   // ===== Stock by location (SUP-04) & parts used (SUP-05) =====
+  // Racking inventory (template 5, DS-07). Keeps the SUP-04 low-stock list and by-location matrix below the
+  // SKU table. Filters live in INV (module state, not saved).
+  const catOf = p => p.cat || PART_META[p.sku]?.cat || 'Fixings';
+  const codeOf = p => p.code || PART_META[p.sku]?.code || p.sku;
+  const specOf = p => p.spec || PART_META[p.sku]?.spec || '';
+  // Parts set aside for work: seeded reservations, open repair jobs (parts not yet used) and live quotes
+  // whose price-book lines map to a stock item. Everything is drawn from the warehouse unless said otherwise.
+  function allocations() {
+    const out = (M().reservations || []).map(r => ({ ...r }));
+    for (const j of kit.S.jobs.filter(x => x.type === 'repair' && !['completed', 'invoiced'].includes(x.stage))) {
+      const used = {};
+      for (const c of M().costs.filter(c => c.jobId === j.id && c.sku)) used[c.sku] = (used[c.sku] || 0) + (c.qty || 0);
+      for (const n of partsForRepair(j)) { const q = n.qty - (used[n.sku] || 0); if (q > 0) out.push({ sku: n.sku, loc: 'WH', qty: q, ref: j.id, why: `Repair ${j.id} (${j.stage})` }); }
+    }
+    const latest = {};
+    for (const q of M().quotes) if (!latest[q.number] || latest[q.number].version < q.version) latest[q.number] = q;
+    for (const q of Object.values(latest).filter(q => ['sent', 'accepted'].includes(qState(q)))) {
+      for (const l of q.lines) { const sku = M().priceBook.find(pb => pb.code === l.code)?.sku; if (sku) out.push({ sku, loc: 'WH', qty: l.qty, ref: q.number, why: `Quote ${q.number} v${q.version} (${qState(q)})` }); }
+    }
+    return out;
+  }
+  const INV = { cat: 'all', q: '', loc: 'all', page: 1 };
+  const PER_PAGE = 8;
+  function stockRows() {
+    const locs = INV.loc === 'all' ? M().locations.map(l => l.id) : [INV.loc];
+    const al = allocations();
+    return [...M().parts].sort((a, b) => STOCK_CATS.indexOf(catOf(a)) - STOCK_CATS.indexOf(catOf(b)) || codeOf(a).localeCompare(codeOf(b), 'en', { numeric: true })).map(p => {
+      const onHand = sum(locs, l => qtyOf(p.sku, l)), point = sum(locs, l => M().reorder[p.sku]?.[l] ?? 0);
+      const mine = al.filter(a => a.sku === p.sku && locs.includes(a.loc || 'WH'));
+      const allocated = sum(mine, a => a.qty), available = onHand - allocated;
+      const st = onHand <= 0 ? ['Out of stock', 'red'] : available <= point ? ['Low stock', 'amber'] : ['In stock', 'green'];
+      return { p, code: codeOf(p), cat: catOf(p), spec: specOf(p), onHand, point, allocated, available, refs: mine, status: st[0], tone: st[1], value: p.costCents * onHand };
+    });
+  }
+  const invFiltered = rows => { const q = INV.q.trim().toLowerCase(); return rows.filter(r => (INV.cat === 'all' || r.cat === INV.cat) && (!q || [r.code, r.p.sku, r.p.name, r.spec].some(x => String(x).toLowerCase().includes(q)))); };
   V.stock = () => {
-    const locs = M().locations, low = lowStock();
-    return head(kit.role === 'inspector' ? 'Van stock' : 'Stock by location', 'Warehouse and van stock with reorder points. A cell turns red at or below its reorder point.', (staff() ? btn('stock-reorder', 'Raise POs for low warehouse stock', 'primary') : '') + btn('stock-transfer', 'Transfer stock')) +
-      (low.length ? `<div class="gate warn"><b>Low stock: ${low.length} item${low.length > 1 ? 's' : ''}</b><p>${low.map(x => `${esc(x.p.name)} at ${esc(x.l.name)}: ${x.qty} left (reorder at ${x.point})`).join('<br>')}</p></div>` : '<div class="gate"><b>Stock is above every reorder point.</b></div>') +
-      table(['Part', 'Supplier', 'Unit cost', ...locs.map(l => esc(l.name)), 'Value'], M().parts.map(p => `<tr><td><b>${esc(p.name)}</b><br><span class="small muted">${p.sku}</span></td><td>${esc(supplier(p.supplierId)?.name)}</td><td class="num">${money(p.costCents)}</td>${locs.map(l => { const q = qtyOf(p.sku, l.id), pt = M().reorder[p.sku]?.[l.id] ?? 0; return `<td class="num" data-cell="${p.sku}|${l.id}">${q} ${pt && q <= pt ? tag('low', 'red') : ''}<br><span class="small muted">reorder ${pt}</span></td>`; }).join('')}<td class="num">${money(p.costCents * sum(locs, l => qtyOf(p.sku, l.id)))}</td></tr>`)) +
-      `<p class="small muted mt">Stock on hand is worth ${money(sum(M().parts, p => p.costCents * sum(locs, l => qtyOf(p.sku, l.id))))} at cost (Xero account 630 Inventory).</p>`;
+    const ui = kit.ui, locs = M().locations, low = lowStock();
+    const all = (() => { const keep = INV.loc; INV.loc = 'all'; const r = stockRows(); INV.loc = keep; return r; })();
+    const rows = stockRows(), filtered = invFiltered(rows);
+    const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE)); INV.page = Math.min(Math.max(1, INV.page), pages);
+    const shown = filtered.slice((INV.page - 1) * PER_PAGE, INV.page * PER_PAGE);
+    const lowSkus = all.filter(r => r.status !== 'In stock');
+    const reserved = sum(all, r => r.allocated), jobsHeld = new Set(allocations().map(a => a.ref)).size;
+    const value = sum(all, r => r.value);
+    const catTabs = [{ key: 'all', label: 'All components', count: rows.length }, ...STOCK_CATS.map(c => ({ key: c, label: c, count: rows.filter(r => r.cat === c).length }))];
+    const locName2 = INV.loc === 'all' ? 'All locations' : locName(INV.loc);
+    const pageBtns = Array.from({ length: pages }, (_, i) => i + 1).map(n => `<button type="button" class="ds-pg${n === INV.page ? ' on' : ''}" data-act="inv-page" data-page="${n}" aria-label="Page ${n}"${n === INV.page ? ' aria-current="page"' : ''}>${n}</button>`).join('');
+    const controls = `<label class="ds-search" for="inv-q">${ui.icon('search', 16)}<input id="inv-q" type="search" placeholder="Find by SKU or name…" value="${esc(INV.q)}" aria-label="Find by SKU or name"></label>
+      <label class="ds-select">${ui.icon('pin', 16)}<select id="inv-loc" aria-label="Location">${[['all', 'All locations'], ...locs.map(l => [l.id, l.name])].map(([k, l]) => `<option value="${esc(k)}"${k === INV.loc ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <button type="button" class="btn ds-btn" data-act="inv-export">${ui.icon('download', 16)}Export CSV</button>`;
+    return ui.pageHead(kit.role === 'inspector' ? 'Van stock' : 'Racking inventory', 'Warehouse stock, van allocations and reorder thresholds. Quantities move with goods received, transfers and parts used on jobs.',
+      (staff() ? ui.primaryBtn('po-new', 'Add stock / purchase order') : ''), (staff() ? btn('stock-reorder', 'Raise POs for low warehouse stock') : '') + btn('stock-transfer', 'Transfer stock')) +
+      `<div id="inv-kpis">${ui.kpis([
+        { label: 'Total SKUs', value: String(all.length), sub: `Active items across ${locs.length} locations`, icon: 'box', tone: 'blue' },
+        { label: 'Low stock alerts', value: String(lowSkus.length), sub: `${lowSkus.filter(r => r.status === 'Out of stock').length} out of stock · ${low.length} location alerts`, icon: 'alert', tone: 'amber' },
+        { label: 'Reserved for jobs', value: `${reserved} units`, sub: `Allocated to ${jobsHeld} job${jobsHeld === 1 ? '' : 's'} and quotes`, icon: 'clipboard', tone: 'blue' },
+        { label: 'Total stock value', value: money(value).replace(/\.\d\d$/, ''), sub: 'Valued at cost (AUD, ex GST)', icon: 'dollar', tone: 'green' },
+      ])}</div>` +
+      `<div class="card ds-card" id="inv-table"><div class="ds-toolbar">${ui.pills(catTabs, INV.cat, 'inv-cat')}<div class="ds-tools">${controls}</div></div>
+      <div class="table-wrap ds-table"><table><thead><tr><th>SKU code</th><th>Component name</th><th>Category</th><th class="num">${INV.loc === 'all' ? 'On hand' : esc(locName2.split(' · ')[0]) + ' qty'}</th><th class="num">Allocated to jobs</th><th class="num">Available</th><th>Status</th></tr></thead><tbody>${shown.map(r => `<tr data-sku="${esc(r.p.sku)}"><td>${ui.idchip(r.code)}</td><td><b>${esc(r.p.name)}</b><br><span class="small muted">${esc(r.spec)}</span></td><td>${esc(r.cat)}</td><td class="num">${r.onHand} ${esc(r.p.unit === 'each' ? 'units' : r.p.unit + 's')}</td><td class="num"${r.refs.length ? ` title="${esc(r.refs.map(a => `${a.qty} for ${a.ref}: ${a.why}`).join('\n'))}"` : ''}>${r.allocated}${r.refs.length ? `<br><span class="small muted">${esc([...new Set(r.refs.map(a => a.ref))].join(', '))}</span>` : ''}</td><td class="num">${r.available}</td><td>${ui.status(r.status, r.tone)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No stock matches. Clear the search or pick another category.</td></tr>'}</tbody></table></div>
+      <div class="between ds-foot"><span class="small muted" id="inv-showing">Showing ${filtered.length ? (INV.page - 1) * PER_PAGE + 1 : 0}–${(INV.page - 1) * PER_PAGE + shown.length} of ${filtered.length} items · ${esc(locName2)}</span><div class="ds-pager"><button type="button" class="ds-pg" data-act="inv-page" data-page="${INV.page - 1}" ${INV.page <= 1 ? 'disabled' : ''}>Previous</button>${pageBtns}<button type="button" class="ds-pg" data-act="inv-page" data-page="${INV.page + 1}" ${INV.page >= pages ? 'disabled' : ''}>Next</button></div></div></div>` +
+      (low.length ? `<div class="gate warn mt" id="inv-low"><b>Low stock: ${low.length} item${low.length > 1 ? 's' : ''} at or below the reorder point</b><p class="inv-low-list">${low.map(x => `${esc(x.p.name)} at ${esc(x.l.name)}: ${x.qty} left (reorder at ${x.point})`).join('<br>')}</p></div>` : '<div class="gate mt"><b>Stock is above every reorder point.</b></div>') +
+      `<div class="card ds-card mt"><h3>Stock by location <small>this page's items · a cell turns red at or below its reorder point</small></h3>` +
+      table(['Part', 'Supplier', 'Unit cost', ...locs.map(l => esc(l.name)), 'Value'], shown.map(({ p }) => `<tr><td><b>${esc(p.name)}</b><br><span class="small muted">${esc(codeOf(p))} · Xero item ${p.sku}</span></td><td>${esc(supplier(p.supplierId)?.name)}</td><td class="num">${money(p.costCents)}</td>${locs.map(l => { const q = qtyOf(p.sku, l.id), pt = M().reorder[p.sku]?.[l.id] ?? 0; return `<td class="num" data-cell="${p.sku}|${l.id}">${q} ${pt && q <= pt ? tag('low', 'red') : ''}<br><span class="small muted">reorder ${pt}</span></td>`; }).join('')}<td class="num">${money(p.costCents * sum(locs, l => qtyOf(p.sku, l.id)))}</td></tr>`)) +
+      `<p class="small muted mt">Stock on hand is worth ${money(value)} at cost (Xero account 630 Inventory).</p></div>`;
   };
+  A['inv-cat'] = el => { INV.cat = el.dataset.tab; INV.page = 1; kit.render(); };
+  A['inv-page'] = el => { const n = Number(el.dataset.page); if (n >= 1) { INV.page = n; kit.render(); } };
+  const csvCell = v => kit.ui.csvCell ? kit.ui.csvCell(v) : (t => /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t)(String(v ?? ''));
+  const download = (name, rows) => {
+    const blob = new Blob([rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  A['inv-export'] = () => {
+    const rows = invFiltered(stockRows());
+    download(`rackvant-stock-${today()}.csv`, [['SKU code', 'Xero item', 'Component', 'Spec', 'Category', 'Location', 'On hand', 'Allocated to jobs', 'Available', 'Reorder point', 'Status', 'Unit cost (AUD ex GST)', 'Value at cost (AUD)'],
+      ...rows.map(r => [r.code, r.p.sku, r.p.name, r.spec, r.cat, INV.loc === 'all' ? 'All locations' : locName(INV.loc), r.onHand, r.allocated, r.available, r.point, r.status, (r.p.costCents / 100).toFixed(2), (r.value / 100).toFixed(2)])]);
+    toast(`Exported ${rows.length} stock item${rows.length === 1 ? '' : 's'} to CSV.`);
+  };
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'inv-q') return;
+    INV.q = e.target.value; INV.page = 1; const pos = e.target.selectionStart; kit.render();
+    const box = document.getElementById('inv-q'); if (box) { box.focus(); try { box.setSelectionRange(pos, pos); } catch {} }
+  });
+  document.addEventListener('change', e => { if (e.target.id === 'inv-loc') { INV.loc = e.target.value; INV.page = 1; kit.render(); } });
+  // A stock item crossing its reorder point is an event automations can act on (e.g. draft a supplier PO).
+  function lowEvent(sku, loc, ref = '') { const p = part(sku); kit.emit('stock:low', { sku, loc, ref: ref || sku, label: `${codeOf(p)} ${p.name} at ${locName(loc)}: ${qtyOf(sku, loc)} left (reorder at ${M().reorder[sku]?.[loc] ?? 0})`, qty: qtyOf(sku, loc), point: M().reorder[sku]?.[loc] ?? 0 }); }
+  // Draft a reorder PO for one stock item (used by the low-stock automation). Never duplicates an open PO line.
+  function reorderPart(sku, loc = 'WH') {
+    const p = part(sku); rule(p, `Unknown stock item ${sku}.`);
+    const open = M().pos.find(x => ['draft', 'approved', 'sent', 'part received'].includes(x.status) && x.lines.some(l => l.sku === sku && l.received < l.qty));
+    if (open) return { po: open, existing: true };
+    const point = M().reorder[sku]?.[loc] ?? 0, qty = Math.max(1, point * 2 - qtyOf(sku, loc));
+    const po = newPo(p.supplierId, [{ sku, qty }], loc);
+    kit.log(`Low stock automation: draft ${po.id} for ${qty} × ${p.name} to ${locName(loc)}`, po.id);
+    return { po, existing: false };
+  }
+  // Scheduled scan helper: every item-location pair at or below its reorder point right now.
+  const lowNow = () => lowStock().map(x => ({ sku: x.p.sku, loc: x.l.id, ref: x.p.sku, label: `${codeOf(x.p)} ${x.p.name} at ${x.l.name}: ${x.qty} left (reorder at ${x.point})`, qty: x.qty, point: x.point }));
+  Object.assign(kit.api.money, { reorderPart, lowStockNow: lowNow, allocations });
   A['stock-reorder'] = () => wrap(() => {
     staffOnly();
     const low = lowStock().filter(x => x.l.id === 'WH');
@@ -521,7 +720,7 @@ function install(kit) {
       addCost(j.id, { kind: 'parts', cents: n * p.costCents, text: `${n} × ${p.name} from ${locName(v.loc)}`, sku: v.sku, qty: n, loc: v.loc });
       kit.jobAct(j, `Parts used: ${n} × ${p.name} (${money(n * p.costCents)} at cost) from ${locName(v.loc)}`);
       const pt = M().reorder[v.sku]?.[v.loc] ?? 0;
-      if (pt && qtyOf(v.sku, v.loc) <= pt) { notify('office', `Low stock: ${p.name} at ${locName(v.loc)} (${qtyOf(v.sku, v.loc)} left)`, v.sku); toast(`Recorded. ${p.name} is now low at ${locName(v.loc)}.`); }
+      if (pt && qtyOf(v.sku, v.loc) <= pt) { notify('office', `Low stock: ${p.name} at ${locName(v.loc)} (${qtyOf(v.sku, v.loc)} left)`, v.sku); lowEvent(v.sku, v.loc, j.id); toast(`Recorded. ${p.name} is now low at ${locName(v.loc)}.`); }
       else toast('Parts recorded against the job cost.');
     });
   };
@@ -544,7 +743,7 @@ function install(kit) {
     if (staff()) { a.push(btn('cost-add', '+ Other cost', '', `data-id="${j.id}"`)); if (j.type === 'repair') a.push(btn('po-from-job', 'Raise POs for parts', '', `data-id="${j.id}"`)); }
     return head(`Job costing · ${j.id}`, `${esc(kit.customer(j.customerId)?.name)} · ${esc(kit.site(j.siteId)?.name)} · region ${esc(regionOf(j.siteId))} · ${tag(j.stage, kit.stageCls(j.stage))}`, a.join(''), `<a href="#/jobcost">Job costing</a> / <a href="#/job/${j.id}">${j.id}</a> /`) +
       (showMoney ? `<div class="grid g4"><div class="card kpi"><span>Revenue ex GST</span><b>${money(c.revenue)}</b><small>${j.invoice ? `invoice ${j.invoice.id}` : 'from the quote'}</small></div><div class="card kpi"><span>Costs</span><b>${money(c.cost)}</b><small>labour ${money(c.labour)} · parts ${money(c.parts)} · subs ${money(c.subs)}${c.other ? ` · other ${money(c.other)}` : ''}</small></div><div class="card kpi"><span>Margin</span><b class="${c.margin < 0 ? 'mm-neg' : ''}">${money(c.margin)}</b><small>${marginTag(c)}</small></div><div class="card kpi"><span>Labour source</span><b style="font-size:16px">${peopleOn ? 'Timesheets' : 'Not connected'}</b><small>${peopleOn ? 'approved timesheet cost on this job' : 'people module not loaded: labour shows $0'}</small></div></div>` : '<div class="gate"><b>Field view</b><p>Record the parts you use from your van. Prices and margins are for the office.</p></div>') +
-      `<div class="card mt"><h3>Cost lines</h3>${table(['When', 'Type', 'What', ...(showMoney ? ['Amount'] : [])], [...(showMoney && c.labour ? [`<tr><td>—</td><td>${tag('labour', 'blue')}</td><td>Approved timesheets</td><td class="num">${money(c.labour)}</td></tr>`] : []), ...cs.map(x => `<tr><td>${fmtDate(x.at.slice(0, 10))}</td><td>${tag(x.kind, x.kind === 'parts' ? 'amber' : x.kind === 'subs' ? 'blue' : 'grey')}</td><td>${esc(x.text)}</td>${showMoney ? `<td class="num">${money(x.cents)}</td>` : ''}</tr>`)], 'No costs recorded yet.')}</div>` +
+      `<div class="card mt"><h3>Cost lines</h3>${table(['When', 'Type', 'What', ...(showMoney ? ['Amount'] : [])], [...(showMoney && c.labour ? [`<tr><td>—</td><td>${tag('labour', 'blue')}</td><td>Approved timesheets</td><td class="num">${money(c.labour)}</td></tr>`] : []), ...cs.map(x => `<tr><td>${fmtDate(x.at)}</td><td>${tag(x.kind, x.kind === 'parts' ? 'amber' : x.kind === 'subs' ? 'blue' : 'grey')}</td><td>${esc(x.text)}</td>${showMoney ? `<td class="num">${money(x.cents)}</td>` : ''}</tr>`)], 'No costs recorded yet.')}</div>` +
       (showMoney ? `<div class="card mt"><h3>Linked purchasing</h3><ul class="list">${[...M().pos.filter(p => p.jobId === id).map(p => `<li><a href="#/po/${p.id}">${p.id} · ${esc(supplier(p.supplierId)?.name)}</a>${statusTag(p.status)}</li>`), ...M().workOrders.filter(w => w.jobId === id).map(w => `<li><a href="#/sub-work">${w.id} · ${esc(kit.sub(w.subId)?.name)}</a>${statusTag(w.status)}</li>`)].join('') || '<li class="muted">No POs or work orders for this job.</li>'}</ul></div>` : '');
   };
   A['cost-add'] = el => modal('Add a cost to the job', field('kind', 'Type', { options: [['other', 'Other (tolls, hire, disposal)'], ['subs', 'Subcontractor (no work order)'], ['parts', 'Parts bought direct']] }) + field('text', 'What was it') + field('amount', 'Amount ex GST ($)', { type: 'number', attrs: 'min="0.01" step="0.01"' }), 'Add cost', v => {
@@ -730,9 +929,9 @@ function install(kit) {
     const totals = BUCKETS.map(([label, f]) => ({ label, list: inv.filter(f) }));
     const overdue = inv.filter(i => i.overdue > 0);
     return head('Receivables (AR ageing)', 'Unpaid Xero invoices by days past due. Reminders are drafted in Outlook (polite, then firm, then final) for a person to review and send.', staff() ? btn('dun-all', `Draft reminders for overdue (${overdue.length})`, 'primary') : '') +
-      `<div class="grid g4" style="grid-template-columns:repeat(5,1fr)">${totals.map(t => `<div class="card kpi" data-bucket="${esc(t.label)}"><span>${t.label}</span><b>${money(sum(t.list, i => i.total))}</b><small>${t.list.length} invoice${t.list.length === 1 ? '' : 's'}</small></div>`).join('')}</div>` +
-      `<div class="card mt">${table(['Invoice', 'Customer', 'Issued', 'Due', 'Days overdue', 'Total inc GST', 'Last reminder', ''], inv.map(i => { const ld = lastDun(i.id); return `<tr data-inv="${i.id}"><td><b><a href="#/invoice/${esc(i.id)}">${i.id}</a></b><br><span class="small muted">${esc(i.text)} · ${i.source}</span></td><td>${esc(i.c?.name)}<br><span class="small muted">${esc(regionOf(i.siteId))}</span></td><td>${fmtDate(i.issued)}</td><td>${fmtDate(i.due)}</td><td>${i.overdue > 0 ? tag(`${i.overdue} d`, i.overdue > 60 ? 'red' : i.overdue > 30 ? 'amber' : 'blue') : tag('not due', 'green')}</td><td class="num">${money(i.total)} ${ccy(i.c)}</td><td>${ld ? `${esc(ld.level)} · ${fmtDate(ld.at.slice(0, 10))}` : '—'}</td><td>${staff() && i.overdue > 0 ? btn('dun-draft', `Draft ${dunLevel(i)} reminder`, 'small', `data-id="${i.id}"`) : ''}${staff() && i.source === 'Xero' ? btn('inv-paid', 'Simulate payment', 'small', `data-id="${i.id}"`) : ''}</td></tr>`; }), 'No unpaid invoices.')}</div>
-      <p class="small muted mt">Total owed ${money(sum(inv, i => i.total))} inc GST, of which ${money(sum(overdue, i => i.total))} is overdue.</p>`;
+      `<div class="grid g4" style="grid-template-columns:repeat(5,1fr)">${totals.map(t => `<div class="card kpi" data-bucket="${esc(t.label)}"><span>${t.label}</span><b>${money(sum(t.list, i => i.balance))}</b><small>${t.list.length} invoice${t.list.length === 1 ? '' : 's'}</small></div>`).join('')}</div>` +
+      `<div class="card mt">${table(['Invoice', 'Customer', 'Issued', 'Due', 'Days overdue', 'Total inc GST', 'Paid / credited', 'Balance due', 'Last reminder', ''], inv.map(i => { const ld = lastDun(i.id); return `<tr data-inv="${i.id}"><td><b><a href="#/invoice/${esc(i.id)}">${i.id}</a></b> ${kit.ui.status(i.label, i.tone)}<br><span class="small muted">${esc(i.text)} · ${i.source}</span></td><td><a href="#/statement/${esc(i.customerId)}">${esc(i.c?.name)}</a><br><span class="small muted">${esc(regionOf(i.siteId))}</span></td><td>${fmtDate(i.issued)}</td><td>${fmtDate(i.due)}</td><td>${i.overdue > 0 ? tag(`${i.overdue} d`, i.overdue > 60 ? 'red' : i.overdue > 30 ? 'amber' : 'blue') : tag('not due', 'green')}</td><td class="num">${money(i.total)} ${ccy(i.c)}</td><td class="num">${i.paid + i.credited ? money(i.paid + i.credited) : '—'}</td><td class="num" data-due="${i.balance}"><b>${money(i.balance)}</b></td><td>${ld ? `${esc(ld.level)} · ${fmtDate(ld.at)}` : '—'}</td><td>${staff() && i.overdue > 0 ? btn('dun-draft', `Draft ${dunLevel(i)} reminder`, 'small', `data-id="${i.id}"`) : ''}${staff() && i.source === 'Xero' ? btn('inv-paid', 'Simulate payment', 'small', `data-id="${i.id}"`) : ''}</td></tr>`; }), 'No unpaid invoices.')}</div>
+      <p class="small muted mt" id="ar-total">Total owed ${money(sum(inv, i => i.balance))} inc GST after payments and credits, of which ${money(sum(overdue, i => i.balance))} is overdue.</p>`;
   };
   A['dun-draft'] = el => wrap(() => { staffOnly(); const inv = arInvoices().find(i => i.id === el.dataset.id); rule(inv && inv.overdue > 0, 'That invoice is not overdue.'); const level = draftDun(inv); kit.log(`${level[0].toUpperCase() + level.slice(1)} reminder drafted for ${inv.id} (${inv.c?.name})`, inv.id); toast(`${level[0].toUpperCase() + level.slice(1)} reminder drafted in Outlook. Review it before sending.`); });
   A['dun-all'] = () => wrap(() => {
@@ -744,7 +943,8 @@ function install(kit) {
     kit.log(`Dunning run: ${due.length} reminder draft(s) (${levels.join(', ')})`);
     toast(`${due.length} reminder drafts saved in the Outlook outbox.`);
   });
-  A['inv-paid'] = el => wrap(() => { staffOnly(); const i = M().invoices.find(x => x.id === el.dataset.id); i.state = 'PAID'; i.paidAt = today(); const r = M().sync?.records[`invoice:${i.id}`]; if (r) r.status = 'PAID'; kit.log(`Xero: ${i.id} paid (simulated)`, i.id); });
+  // "Simulate payment": the customer pays the whole balance (a real payment record, so statements and Xero agree).
+  A['inv-paid'] = el => wrap(() => { staffOnly(); const b = invBase(el.dataset.id); rule(b, 'Invoice not found.'); const L = ledgerOf(b); rule(L.balance > 0, `${b.id} is already paid.`); recordPayment(b, L.balance, { method: 'EFT', ref: 'Simulated payment' }); });
 
   // ===== Xero sync map (FIN-04) =====
   const xeroContacts = () => [
@@ -752,7 +952,7 @@ function install(kit) {
     ...M().suppliers.map(s => ({ key: s.id, name: s.name, type: 'Supplier', tax: `ABN ${s.abn}` })),
     ...kit.S.subcontractors.map(s => ({ key: s.id, name: s.name, type: 'Supplier (subcontractor)', tax: subRec(s.id).taxId || '—' })),
   ];
-  const ACCOUNTS = [['200', 'Sales', 'Revenue', 'Invoices and quotes (GST on Income)'], ['310', 'Cost of goods sold', 'Direct costs', 'Parts used on jobs'], ['320', 'Subcontractors', 'Direct costs', 'Subcontractor bills'], ['630', 'Inventory', 'Current asset', 'Purchase orders and goods received'], ['449', 'Motor vehicle expenses', 'Expense', 'Vehicle bills'], ['477', 'Wages and salaries', 'Expense', 'Xero Payroll'], ['478', 'Superannuation', 'Expense', 'Super guarantee 12%'], ['820', 'GST', 'Liability', 'BAS (AU) / GST return (NZ)']];
+  const ACCOUNTS = [['200', 'Sales', 'Revenue', 'Invoices and quotes (GST on Income)'], ['310', 'Cost of goods sold', 'Direct costs', 'Parts used on jobs'], ['320', 'Subcontractors', 'Direct costs', 'Subcontractor bills'], ['630', 'Inventory', 'Current asset', 'Purchase orders and goods received'], ['449', 'Motor vehicle expenses', 'Expense', 'Vehicle bills'], ['477', 'Wages and salaries', 'Expense', 'Xero Payroll'], ['478', 'Superannuation', 'Expense', 'Super guarantee 12%'], ['820', 'GST', 'Liability', 'BAS (AU) / GST return (NZ)'], ['090', 'Business bank account', 'Bank', 'Customer payments and overpayments'], ['684', 'Bad debts', 'Expense', 'Small balances written off with owner approval (credit note + allocation)']];
   function regionsInUse() { return [...new Set(kit.S.sites.map(s => regionOf(s.id)))].filter(r => r !== 'Unmapped'); }
   function pendingSync() {
     const L = M().xero.linked;
@@ -792,7 +992,7 @@ function install(kit) {
     const t = today(); const dow = (new Date(t + 'T00:00').getDay() + 6) % 7; const start = kit.addDays(t, -dow);
     const weeks = Array.from({ length: 13 }, (_, i) => ({ start: kit.addDays(start, i * 7), inn: 0, bills: 0, payroll: M().settings.payrollWeekCents, gst: 0, items: [] }));
     const wk = d => { const i = Math.floor((new Date(d + 'T00:00') - new Date(start + 'T00:00')) / (7 * DAY)); return weeks[Math.max(0, i)] && i < 13 ? weeks[Math.max(0, i)] : null; };
-    for (const i of arInvoices()) { const d = i.due < t ? t : i.due; const w = wk(d); if (w) { w.inn += i.total; w.items.push(`In: ${i.id} ${i.c?.name} ${money(i.total)}${i.overdue > 0 ? ' (overdue, assumed this week)' : ''}`); } }
+    for (const i of arInvoices()) { const d = i.due < t ? t : i.due; const w = wk(d); if (w) { w.inn += i.balance; w.items.push(`In: ${i.id} ${i.c?.name} ${money(i.balance)}${i.balance < i.total ? ` (balance after ${money(i.total - i.balance)} paid or credited)` : ''}${i.overdue > 0 ? ' (overdue, assumed this week)' : ''}`); } }
     for (const b of M().bills.filter(b => !['paid', 'rejected'].includes(b.status))) { const gross = billTotal(b) + (b.kind === 'sub' ? b.gstCents || 0 : Math.round(billTotal(b) * 0.1)); const w = wk(b.due < t ? t : b.due); if (w) { w.bills += gross; w.items.push(`Out: ${b.id} ${b.ref} ${money(gross)}`); } }
     // AU BAS for the Oct–Dec quarter is due 28 Feb (quarterly lodger): GST collected on AU invoices less GST on bills.
     const basDate = `${Number(t.slice(0, 4)) + (t.slice(5, 7) === '12' ? 1 : 0)}-02-28`;
@@ -826,6 +1026,125 @@ function install(kit) {
       `<p class="mt"><b>Total</b>: revenue ${money(tot.revenue)} · costs ${money(tot.cost)} · margin ${money(tot.margin)} (${tot.revenue ? pct(tot.margin / tot.revenue * 100) : '—'})</p>`;
   };
   A['profit-by'] = el => { V.profit.by = el.dataset.by; kit.render(); };
+
+  // ===== Reports & analytics (template 7, DS-09) =====
+  // One row per finished, billed job: SAMPLE history (seeded, flagged) + live CRM jobs with an invoice +
+  // imported jobs. Xero-only invoices with no job costing are left out of margin maths and listed as such.
+  const SERVICE = { inspection: 'Inspections', repair: 'Repairs', install: 'Installs', reinspection: 'Re-inspections (agreements)' };
+  const SERVICE_TONE = { inspection: 'blue', repair: 'teal', install: 'amber', reinspection: 'violet' };
+  const staffList = () => { try { return kit.api.people?.staff?.() || []; } catch { return []; } };
+  function crewOf(j) {
+    const st = staffList();
+    const byId = j.booking?.staffId && st.find(p => p.id === j.booking.staffId);
+    if (byId) return byId.name;
+    const byLabel = j.inspector && st.find(p => p.label === j.inspector);
+    if (byLabel) return byLabel.name;
+    if (j.subcontractorId) return kit.sub(j.subcontractorId)?.name || j.subcontractorId;
+    return j.inspector ? String(j.inspector).replace(/\s*\(.*\)$/, '') : 'Unassigned';
+  }
+  const actAt = (j, re) => (j.activity || []).filter(a => re.test(a.text)).map(a => a.at).sort()[0];
+  function reportRows() {
+    const H = M().reportHistory || { jobs: [] };
+    const rows = H.jobs.map(h => ({ ...h, cost: h.material + h.labour + h.subs }));
+    for (const j of kit.S.jobs.filter(x => x.invoice)) {
+      const c = jobCost(j.id);
+      const date = (M().invMeta[j.invoice.id]?.issued) || actAt(j, /invoice/i)?.slice(0, 10) || today();
+      const enquiryAt = (j.activity || []).map(a => a.at).sort()[0], approvedAt = actAt(j, /accepted|approved by the customer|customer approved/i);
+      rows.push({ id: j.id, live: true, date, service: j.agreementId ? 'reinspection' : SERVICE[j.type] ? j.type : 'inspection', crew: crewOf(j), revenue: c.revenue, material: c.parts, labour: c.labour, subs: c.subs + c.other, cost: c.cost, hours: Math.round(c.labour / 6200), enquiryAt, approvedAt, rating: null });
+    }
+    for (const h of M().history || []) {
+      const c = jobCost(h.id), w = M().workOrders.find(x => x.jobId === h.id);
+      rows.push({ id: h.id, imported: true, date: h.closedAt, service: h.type === 'repair' ? 'repair' : 'inspection', crew: w ? kit.sub(w.subId)?.name || 'Subcontractor' : 'Imported', revenue: c.revenue, material: c.parts, labour: c.labour, subs: c.subs + c.other, cost: c.cost, hours: 0, rating: w?.rating ?? null });
+    }
+    return rows;
+  }
+  // Quote decisions: won = became a job (history) or accepted; lost = sample losses, expired or declined quotes.
+  function quoteDecisions() {
+    const out = (M().reportHistory?.jobs || []).map(h => ({ date: h.date, won: true }));
+    for (const l of M().reportHistory?.lost || []) out.push({ date: l.date, won: false });
+    const latest = {};
+    for (const q of M().quotes) if (!latest[q.number] || latest[q.number].version < q.version) latest[q.number] = q;
+    for (const q of Object.values(latest)) { const st = qState(q); if (st === 'accepted') out.push({ date: localDay(q.acceptedAt || q.sentAt || q.createdAt), won: true, ref: q.number }); else if (['expired', 'declined'].includes(st)) out.push({ date: (st === 'expired' ? q.expires : localDay(q.declinedAt || q.sentAt || q.createdAt)), won: false, ref: q.number }); }
+    for (const j of kit.S.jobs.filter(x => x.quote?.state === 'ACCEPTED')) out.push({ date: localDay(actAt(j, /accepted/i) || j.activity?.[0]?.at || new Date()), won: true, ref: j.id });
+    return out;
+  }
+  // Periods. Australian financial year runs 1 July to 30 June.
+  function periodOf(key, ref = today()) {
+    const [y, m] = ref.split('-').map(Number);
+    if (key === 'quarter') { const qm = Math.floor((m - 1) / 3) * 3 + 1; const from = `${y}-${String(qm).padStart(2, '0')}-01`; const span = kit.daysUntil(ref) - kit.daysUntil(from); const pf = new Date(y, qm - 4, 1); const pfrom = `${pf.getFullYear()}-${String(pf.getMonth() + 1).padStart(2, '0')}-01`; return { from, to: ref, prevFrom: pfrom, prevTo: kit.addDays(pfrom, span), label: `Quarter to date (from ${fmtDate(from)})`, prevLabel: 'same days of last quarter', days: span + 1 }; }
+    if (key === 'fy') { const fy = m >= 7 ? y : y - 1; const from = `${fy}-07-01`; const span = kit.daysUntil(ref) - kit.daysUntil(from); const pfrom = `${fy - 1}-07-01`; return { from, to: ref, prevFrom: pfrom, prevTo: kit.addDays(pfrom, span), label: `FY${String(fy + 1).slice(2)} to date (from 1 July ${fy})`, prevLabel: `same days of FY${String(fy).slice(2)}`, days: span + 1 }; }
+    return { from: kit.addDays(ref, -29), to: ref, prevFrom: kit.addDays(ref, -59), prevTo: kit.addDays(ref, -30), label: 'Last 30 days', prevLabel: 'previous 30 days', days: 30 };
+  }
+  const inP = (d, from, to) => d && d >= from && d <= to;
+  function periodStats(rows, decisions, from, to, days) {
+    const r = rows.filter(x => inP(x.date, from, to));
+    const revenue = sum(r, x => x.revenue), cost = sum(r, x => x.cost);
+    const d = decisions.filter(x => inP(x.date, from, to)), won = d.filter(x => x.won).length;
+    const ta = r.filter(x => x.enquiryAt && x.approvedAt).map(x => (new Date(x.approvedAt) - new Date(x.enquiryAt)) / DAY);
+    return { rows: r, revenue, cost, margin: revenue ? ((revenue - cost) / revenue) * 100 : null, won, quoted: d.length, winRate: d.length ? (won / d.length) * 100 : null, turnaround: ta.length ? ta.reduce((a, b) => a + b, 0) / ta.length : null, days };
+  }
+  const workdays = (from, to) => { let n = 0; for (let d = from; d <= to; d = kit.addDays(d, 1)) { const w = new Date(d + 'T12:00').getDay(); if (w % 6) n++; } return n; };
+  const short = c => { const d = c / 100; return d >= 1000 ? `$${(d / 1000).toFixed(d >= 100000 ? 0 : 1)}k` : `$${Math.round(d)}`; };
+  const REP = { period: '30' };
+  V.reports = () => {
+    const ui = kit.ui, per = periodOf(REP.period), rows = reportRows(), dec = quoteDecisions();
+    const cur = periodStats(rows, dec, per.from, per.to, per.days), prev = periodStats(rows, dec, per.prevFrom, per.prevTo, per.days);
+    const pctDelta = (a, b) => (b ? `${a >= b ? '+' : ''}${(((a - b) / b) * 100).toFixed(1)}%` : '');
+    const ppDelta = (a, b) => (a != null && b != null ? `${a >= b ? '+' : ''}${(a - b).toFixed(1)} pts` : '');
+    const revLabel = { '30': 'Monthly revenue', quarter: 'Quarter revenue', fy: 'FY revenue to date' }[REP.period];
+    const ta = cur.turnaround, tad = ta != null && prev.turnaround != null ? ta - prev.turnaround : null;
+    const kpis = ui.kpis([
+      { label: revLabel, value: money(cur.revenue).replace(/\.\d\d$/, ''), delta: pctDelta(cur.revenue, prev.revenue), sub: `vs ${money(prev.revenue).replace(/\.\d\d$/, '')} ${per.prevLabel}`, icon: 'dollar', tone: 'blue' },
+      { label: 'Avg. gross margin', value: cur.margin == null ? '—' : `${cur.margin.toFixed(1)}%`, delta: ppDelta(cur.margin, prev.margin), sub: `Target: 35.0% minimum${cur.margin != null && cur.margin < 35 ? ' · below target' : ''}`, icon: 'percent', tone: cur.margin != null && cur.margin < 35 ? 'amber' : 'blue' },
+      { label: 'Quote win rate', value: cur.winRate == null ? '—' : `${cur.winRate.toFixed(1)}%`, delta: ppDelta(cur.winRate, prev.winRate), sub: `${cur.won} won of ${cur.quoted} decided`, icon: 'filter', tone: 'blue' },
+      { label: 'Avg. turnaround', value: ta == null ? '—' : `${ta.toFixed(1)} days`, delta: tad == null ? '' : `${tad > 0 ? '+' : ''}${tad.toFixed(1)}d`, deltaTone: tad == null ? '' : tad <= 0 ? 'up' : 'down', sub: 'Enquiry to quote approved', icon: 'clock', tone: 'blue' },
+    ]);
+    // Monthly chart: at least 6 months, more when the financial year needs it.
+    const end = new Date(per.to + 'T12:00'), first = new Date(per.from + 'T12:00');
+    const nMonths = Math.max(6, (end.getFullYear() - first.getFullYear()) * 12 + end.getMonth() - first.getMonth() + 1);
+    const months = Array.from({ length: nMonths }, (_, i) => { const d = new Date(end.getFullYear(), end.getMonth() - (nMonths - 1 - i), 1); const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; const r = rows.filter(x => x.date?.startsWith(key)); return { key, label: d.toLocaleDateString('en-AU', { month: 'short' }), revenue: sum(r, x => x.revenue), material: sum(r, x => x.material), labour: sum(r, x => x.labour), n: r.length }; });
+    const W = 640, Hh = 250, L = 52, B = 28, T = 22, top = Math.max(1, ...months.map(m => Math.max(m.revenue, m.material, m.labour)));
+    const step = 10 ** Math.floor(Math.log10(top / 100 / 4)) * 100; const tick = [1, 2, 2.5, 5, 10].map(k => k * step).find(t => top / t <= 5) || step * 10; const ymax = Math.ceil(top / tick) * tick;
+    const y = v => T + (Hh - T - B) * (1 - v / ymax), slot = (W - L - 8) / months.length, bw = Math.min(26, slot * 0.28);
+    const grid = Array.from({ length: Math.round(ymax / tick) + 1 }, (_, i) => i * tick).map(v => `<line x1="${L}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}" class="rp-grid"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" class="rp-ax">${short(v)}</text>`).join('');
+    const bars = months.map((m, i) => { const cx = L + slot * i + slot / 2; return `<g class="rp-m" data-month="${m.key}"><title>${m.label}: revenue ${money(m.revenue)}, material ${money(m.material)}, labour ${money(m.labour)} (${m.n} jobs)</title><rect x="${L + slot * i}" y="${T}" width="${slot}" height="${Hh - T - B}" class="rp-hit"/><path d="${barPath(cx - bw - 1, y(m.revenue), bw, Hh - B)}" class="rp-rev"/><path d="${barPath(cx + 1, y(m.material), bw, Hh - B)}" class="rp-mat"/>${m.revenue ? `<text x="${cx - bw / 2 - 1}" y="${y(m.revenue) - 6}" text-anchor="middle" class="rp-val">${short(m.revenue)}</text>` : ''}<text x="${cx}" y="${Hh - 8}" text-anchor="middle" class="rp-ax">${m.label}</text></g>`; }).join('');
+    const pts = months.map((m, i) => [L + slot * i + slot / 2, y(m.labour)]);
+    const line = `<polyline points="${pts.map(p => p.join(',')).join(' ')}" class="rp-lab"/>${pts.map(([x, yy]) => `<circle cx="${x}" cy="${yy}" r="4" class="rp-dot"/>`).join('')}`;
+    const chart = `<svg viewBox="0 0 ${W} ${Hh}" class="rp-chart" role="img" aria-label="Monthly revenue, material cost and labour cost for ${months[0].label} to ${months.at(-1).label}">${grid}${bars}${line}</svg>`;
+    // Revenue by service type (period).
+    const bySvc = Object.keys(SERVICE).map(k => ({ k, v: sum(cur.rows.filter(r => r.service === k), r => r.revenue) }));
+    const svcTotal = sum(bySvc, x => x.v) || 1;
+    const stack = `<div class="rp-stack" aria-hidden="true">${bySvc.filter(x => x.v).map(x => `<i class="${SERVICE_TONE[x.k]}" style="width:${(x.v / svcTotal) * 100}%"></i>`).join('')}</div>`;
+    // Crews.
+    const wd = workdays(per.from, per.to);
+    const crews = Object.values(cur.rows.reduce((g, r) => { const c = (g[r.crew] ??= { crew: r.crew, jobs: 0, revenue: 0, cost: 0, hours: 0, ratings: [] }); c.jobs++; c.revenue += r.revenue; c.cost += r.cost; c.hours += r.hours || 0; if (r.rating != null) c.ratings.push(r.rating); return g; }, {}))
+      .map(c => ({ ...c, margin: c.revenue ? ((c.revenue - c.cost) / c.revenue) * 100 : 0, util: wd ? Math.min(100, (c.hours / (wd * 7.6 * 2)) * 100) : 0, rating: c.ratings.length ? c.ratings.reduce((a, b) => a + b, 0) / c.ratings.length : null })).sort((a, b) => b.revenue - a.revenue);
+    const vanOf = name => { const p = staffList().find(s => s.name === name); const v = p && (p.van || p.vanName); if (v) return typeof v === 'string' ? v : v.name || v.id; const first = String(name).split(' ')[0]; return M().locations.find(l => l.id !== 'WH' && l.name.endsWith(first))?.name || '—'; };
+    const marginPill = m => ui.status(`${m.toFixed(1)}%`, m >= 35 ? 'green' : m >= 25 ? 'amber' : 'red');
+    const excluded = M().invoices.filter(i => inP(i.issued, per.from, per.to));
+    const sampleN = cur.rows.filter(r => r.sample).length;
+    const controls = `<label class="ds-select">${ui.icon('calendar', 16)}<select id="rep-period" aria-label="Report period">${[['30', 'Last 30 days'], ['quarter', 'This quarter'], ['fy', 'Financial year to date']].map(([k, l]) => `<option value="${k}"${k === REP.period ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+    return ui.pageHead('Reports & analytics', 'Job profitability, crew utilisation, quote conversion and service mix. Amounts in AUD ex GST.', `<button type="button" class="btn primary ds-primary" data-act="rep-export">${ui.icon('download', 16)}Export report (CSV)</button>`, controls) +
+      `<p class="small muted" id="rep-period-label">${esc(per.label)}: ${fmtDate(per.from)} to ${fmtDate(per.to)} · compared with ${esc(per.prevLabel)} (${fmtDate(per.prevFrom)} to ${fmtDate(per.prevTo)})</p>` +
+      `<div id="rep-kpis">${kpis}</div>` +
+      `<div class="rp-grid2"><div class="card ds-card" id="rep-chart"><h3>Revenue vs material &amp; labour cost</h3><p class="small muted">Monthly billings, parts at cost and crew labour from timesheets</p>
+        <div class="rp-legend"><span><i class="rp-k rev"></i>Revenue</span><span><i class="rp-k mat"></i>Material costs</span><span><i class="rp-k lab"></i>Labour cost</span></div>${chart}
+        <details class="mt"><summary class="small">Show the numbers</summary>${table(['Month', 'Jobs', 'Revenue', 'Material', 'Labour'], months.map(m => `<tr data-month="${m.key}"><td>${m.label} ${m.key.slice(0, 4)}</td><td class="num">${m.n}</td><td class="num">${money(m.revenue)}</td><td class="num">${money(m.material)}</td><td class="num">${money(m.labour)}</td></tr>`))}</details>
+        <div class="between mt"><span class="small muted">${sampleN} of ${cur.rows.length} jobs in this period are SAMPLE history seeded for the demo.</span><a href="#/profit" class="small">View cost breakdown report →</a></div></div>
+      <div class="card ds-card" id="rep-service"><h3>Revenue by service type</h3><p class="small muted">Share of billed revenue, ${esc(per.label.toLowerCase())}</p>${stack}${bySvc.map(x => `<div data-service="${x.k}">${ui.shareBar(SERVICE[x.k], money(x.v).replace(/\.\d\d$/, ''), (x.v / svcTotal) * 100, SERVICE_TONE[x.k])}</div>`).join('')}</div></div>` +
+      `<div class="card ds-card mt" id="rep-crews"><h3>Top performing crews &amp; margin</h3><p class="small muted">By crew lead or subcontractor. Utilisation is billed crew hours ÷ (${wd} working days × 7.6 h × a 2-person crew).</p>` +
+      table(['Crew lead', 'Active van', 'Jobs completed', 'Revenue billed', 'Avg. margin', 'Utilisation', 'Rating'], crews.map(c => `<tr data-crew="${esc(c.crew)}"><td>${ui.avatar(c.crew, '', 28)} <b>${esc(c.crew)}</b></td><td>${esc(vanOf(c.crew))}</td><td class="num">${c.jobs} job${c.jobs === 1 ? '' : 's'}</td><td class="num">${money(c.revenue).replace(/\.\d\d$/, '')}</td><td>${marginPill(c.margin)}</td><td class="num">${Math.round(c.util)}%</td><td>${c.rating == null ? '<span class="muted">—</span>' : `${c.rating.toFixed(1)} <span class="rp-star" aria-hidden="true">★</span> ${c.rating >= 4.8 ? 'Excellent' : c.rating >= 4.4 ? 'High' : 'Good'}`}</td></tr>`), 'No billed jobs in this period.') + `</div>` +
+      (excluded.length ? `<p class="small muted mt">${excluded.length} invoice${excluded.length > 1 ? 's' : ''} imported from Xero in this period (${money(sum(excluded, i => i.cents))}) have no job costing, so they are left out of margin and crew figures.</p>` : '');
+  };
+  function barPath(x, yTop, w, base) { const h = Math.max(0, base - yTop), r = Math.min(4, h, w / 2); if (!h) return ''; return `M${x},${base}V${yTop + r}Q${x},${yTop} ${x + r},${yTop}H${x + w - r}Q${x + w},${yTop} ${x + w},${yTop + r}V${base}Z`; }
+  A['rep-export'] = () => {
+    const per = periodOf(REP.period), rows = reportRows().filter(r => inP(r.date, per.from, per.to)).sort((a, b) => a.date.localeCompare(b.date));
+    download(`rackvant-report-${REP.period}-${today()}.csv`, [['Job', 'Date', 'Service', 'Crew lead', 'Revenue (AUD ex GST)', 'Material', 'Labour', 'Subcontractors & other', 'Margin %', 'Source'],
+      ...rows.map(r => [r.id, r.date, SERVICE[r.service], r.crew, (r.revenue / 100).toFixed(2), (r.material / 100).toFixed(2), (r.labour / 100).toFixed(2), (r.subs / 100).toFixed(2), r.revenue ? (((r.revenue - r.cost) / r.revenue) * 100).toFixed(1) : '', r.sample ? 'Sample history' : r.imported ? 'Imported' : 'CRM'])]);
+    toast(`Exported ${rows.length} jobs for ${per.label.toLowerCase()}.`);
+  };
+  document.addEventListener('change', e => { if (e.target.id === 'rep-period') { REP.period = e.target.value; kit.render(); } });
+  kit.api.money.report = (key = '30') => { const per = periodOf(key), rows = reportRows(), dec = quoteDecisions(); return { period: per, cur: periodStats(rows, dec, per.from, per.to, per.days), prev: periodStats(rows, dec, per.prevFrom, per.prevTo, per.days) }; };
 
   // ===== Subcontractor onboarding (SUB-02) =====
   const subStatus = s => { const ok = subChecks(s).every(c => c[1]); return s.active === false ? (ok ? 'ready' : 'pending') : ok ? 'active' : 'suspended'; };
@@ -869,7 +1188,7 @@ function install(kit) {
         if (w.status === 'completed' && staff() && w.rating == null) a.push(btn('wo-rate', 'Rate work', 'small', `data-id="${w.id}"`));
         if (w.status === 'completed' && staff()) a.push(btn('wo-callback', 'Record callback', 'small', `data-id="${w.id}"`));
       }
-      return `<div class="card" style="margin-bottom:12px" data-wo="${w.id}"><div class="between"><div><b>${w.id}</b> · ${j ? (sid ? esc(j.id) : `<a href="#/job/${j.id}">${j.id}</a>`) : esc(w.jobId)} · ${esc(j ? kit.site(j.siteId)?.name : 'earlier job')}${sid ? '' : ` · ${esc(s?.name)}`}<br><span class="small muted">Due ${fmtDate(w.due)} · work order value ${money(w.valueCents)} ex GST${w.completedAt ? ` · completed ${fmtDate(w.completedAt.slice(0, 10))}` : ''}${w.rating ? ` · rated ${w.rating}/5` : ''}${w.callbacks ? ` · ${w.callbacks} callback(s)` : ''}</span></div><div>${statusTag(w.status)} ${b ? tag(`bill ${b.ref}: ${billState(b)}`, b.status === 'approved' ? 'green' : 'amber') : ''}</div></div>${w.status !== 'completed' || j ? `<ul class="small" style="margin:8px 0">${w.scope.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${w.declineReason ? `<p class="small">Declined: ${esc(w.declineReason)}</p>` : ''}<div class="actions">${a.join('')}</div></div>`;
+      return `<div class="card" style="margin-bottom:12px" data-wo="${w.id}"><div class="between"><div><b>${w.id}</b> · ${j ? (sid ? esc(j.id) : `<a href="#/job/${j.id}">${j.id}</a>`) : esc(w.jobId)} · ${esc(j ? kit.site(j.siteId)?.name : 'earlier job')}${sid ? '' : ` · ${esc(s?.name)}`}<br><span class="small muted">Due ${fmtDate(w.due)} · work order value ${money(w.valueCents)} ex GST${w.completedAt ? ` · completed ${fmtDate(w.completedAt)}` : ''}${w.rating ? ` · rated ${w.rating}/5` : ''}${w.callbacks ? ` · ${w.callbacks} callback(s)` : ''}</span></div><div>${statusTag(w.status)} ${b ? tag(`bill ${b.ref}: ${billState(b)}`, b.status === 'approved' ? 'green' : 'amber') : ''}</div></div>${w.status !== 'completed' || j ? `<ul class="small" style="margin:8px 0">${w.scope.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${w.declineReason ? `<p class="small">Declined: ${esc(w.declineReason)}</p>` : ''}<div class="actions">${a.join('')}</div></div>`;
     };
     const open = list.filter(w => ['offered', 'accepted'].includes(w.status)), done = list.filter(w => !['offered', 'accepted'].includes(w.status));
     return head(sid ? 'My work orders' : 'Subcontractor work orders', sid ? `${esc(kit.sub(sid)?.name)}: accept or decline new work, mark it complete, then send your invoice. Include your ABN and GST on the invoice.` : 'Work orders are created when a repair is assigned to a subcontractor.', sid ? '' : '<a class="btn" href="#/sub-scorecard">Scorecard</a>') +
@@ -922,7 +1241,7 @@ function install(kit) {
   function scorecard(sid) {
     const ws = M().workOrders.filter(w => w.subId === sid);
     const done = ws.filter(w => w.status === 'completed');
-    const onTime = done.filter(w => w.completedAt && w.completedAt.slice(0, 10) <= w.due).length;
+    const onTime = done.filter(w => w.completedAt && localDay(w.completedAt) <= w.due).length;
     const rated = done.filter(w => w.rating);
     return { total: ws.length, done: done.length, declined: ws.filter(w => w.status === 'declined').length, onTimePct: done.length ? Math.round(onTime / done.length * 100) : null, callbacks: sum(done, w => w.callbacks || 0), rating: rated.length ? Math.round(sum(rated, w => w.rating) / rated.length * 10) / 10 : null };
   }
@@ -956,9 +1275,17 @@ function install(kit) {
     const crm = !t || (toCents(p.SubTotal) === t.sub && toCents(p.TotalTax) === t.gst && toCents(p.Total) === t.total);
     return { ok: self && perLine && crm, self, perLine, crm, lines, tax };
   }
+  // The Xero body comes from the shared mapper (INT-03). The CRM keeps Xero's computed line amounts, line GST and
+  // totals beside it, so the invoice page can prove the draft reconciles to the cent.
+  function withTotals(body, t) {
+    return { ...body, LineItems: body.LineItems.map((l, i) => ({ ...l, LineAmount: dollars(t.rows[i].ex), TaxAmount: dollars(t.rows[i].gst) })), SubTotal: dollars(t.sub), TotalTax: dollars(t.gst), Total: dollars(t.total) };
+  }
   function invoicePayload(j) {
-    const c = kit.customer(j.customerId), t = invTax(j);
-    return xeroDoc({ Type: 'ACCREC', InvoiceNumber: j.invoice.id, Reference: j.id, Status: j.invoice.state === 'PAID' ? 'PAID' : 'DRAFT', DueDate: M().invMeta[j.invoice.id]?.due || null }, { Name: c?.name, ContactID: M().xero.linked[c?.id] || null }, t, t.ccy, regionOf(j.siteId));
+    const c = kit.customer(j.customerId), t = invTax(j), meta = M().invMeta[j.invoice.id] || {};
+    const status = j.invoice.state === 'PAID' ? 'AUTHORISED' : ['AUTHORISED', 'DRAFT'].includes(j.invoice.state) ? j.invoice.state : 'DRAFT';
+    const body = toXeroInvoice({ number: j.invoice.id, reference: meta.reference || j.id, contact: { xeroId: M().xero.linked[c?.id] || null, name: c?.name }, date: meta.issued, dueDate: meta.due, currency: t.ccy, status, region: regionOf(j.siteId),
+      lines: t.rows.map(r => ({ text: r.text, code: r.code, qty: r.qty || 1, unitCents: r.unit ?? r.ex, ex: r.ex, taxCode: r.taxCode })) });
+    return withTotals(body, t);
   }
   function pushInvoice(j, outboxId = null) {
     const id = j.invoice.id, meta = (M().invMeta[id] ??= {});
@@ -971,21 +1298,22 @@ function install(kit) {
     const j = invJob(id), seeded = M().invoices.find(i => i.id === id);
     if (!j && !seeded) return kit.notFound();
     const c = kit.customer(j ? j.customerId : seeded.customerId);
-    const t = j ? invTax(j) : { ...taxBreakdown([{ text: seeded.text, ex: seeded.cents }], c?.country), ccy: ccy(c) };
+    const t = j ? invTax(j) : { ...taxBreakdown(seeded.lines || [{ text: seeded.text, ex: seeded.cents }], c?.country), ccy: ccy(c) };
     const state = j ? j.invoice.state : seeded.state;
+    const base = invBase(id), led = ledgerOf(base);
     const draft = j && state === 'DRAFT' && staff();
     const rec = SY().records[`invoice:${id}`];
     const pushes = SY().items.filter(i => i.recKey === `invoice:${id}`);
     const lastDone = pushes.find(i => i.status === 'done');
     const doc = lastDone?.payload || rec?.payload;
     const chk = doc ? checkDoc(doc, t) : null;
-    return head(`Invoice ${id}`, `${esc(c?.name)} · ${tag(state, state === 'PAID' ? 'green' : 'blue')} · ${t.ccy}${j ? ` · job <a href="#/job/${j.id}">${j.id}</a>` : ' · imported from Xero'}`, '', crumb('ar', 'Receivables')) +
+    return head(`Invoice ${id}`, `${esc(c?.name)} · ${tag(state, state === 'PAID' ? 'green' : VOID.includes(state) ? 'grey' : 'blue')} ${kit.ui.status(led.label, led.tone)} · balance due <b id="inv-due">${money(led.balance)}</b> · ${t.ccy}${j ? ` · job <a href="#/job/${j.id}">${j.id}</a>` : seeded.source === 'CRM' ? ' · raised in the CRM' : ' · imported from Xero'}`, '', crumb('ar', 'Receivables')) +
       `<div class="card">${table(['Item', 'Qty', 'Unit ex GST', 'Amount ex GST', 'Tax code', 'GST'], t.rows.map((r, i) => `<tr data-line="${i}"><td>${r.code ? `<code>${esc(r.code)}</code> ` : ''}${esc(r.text)}</td><td class="num">${r.qty || 1}</td><td class="num">${money(r.unit ?? r.ex)}</td><td class="num">${money(r.ex)}</td>${taxCells(r, draft ? ` ${btn('inv-tax', 'Change', 'small', `data-id="${id}" data-i="${i}"`)}` : '')}</tr>`))}
       ${gstDl(t, c, 'inv-totals')}<p class="small muted">Line amounts are tax exclusive. GST is rounded on each line, then added, which is how Xero totals an exclusive invoice.</p></div>
       <div class="card mt"><h3>Xero draft <small>${rec ? `in Xero as ${esc(rec.status)}` : 'not in Xero yet'}</small></h3>
         ${chk ? `<div class="gate ${chk.ok ? '' : 'err'}" id="inv-recon"><b>${chk.ok ? '✓ Reconciles with the Xero draft' : '✗ Does not reconcile with the Xero draft'}</b><p>Lines ${money(chk.lines)} ${chk.lines === t.sub ? '=' : '≠'} subtotal ${money(t.sub)} · line GST ${money(chk.tax)} ${chk.tax === t.gst ? '=' : '≠'} GST ${money(t.gst)} · every line's GST ${chk.perLine ? 'matches its tax code' : 'does NOT match its tax code'}${chk.crm ? '' : '. The CRM has changed since the last push: push the new revision.'}</p></div>` : `<p class="small muted">${pushes.length ? `Push is ${esc(pushes[0].status)} in the <a href="#/sync">integration queue</a>.` : 'Imported from Xero; no draft body held in the CRM.'}${rec ? ` Xero holds ${money(rec.total)} inc GST (${esc(rec.status)})${rec.total !== t.total || (rec.status === 'PAID') !== (state === 'PAID') ? `, which differs from the CRM: fix it on <a href="#/sync">Sync &amp; webhooks</a>` : ', the same as the CRM'}.` : ''}</p>`}
         ${pushes.length ? `<ul class="list small">${pushes.map(p => `<li><span><code>${esc(p.key)}</code></span>${syncTag(p.status)}</li>`).join('')}</ul>` : ''}
-        ${doc ? `<details class="mt"><summary class="small">Xero API body (LineAmountTypes: Exclusive)</summary><pre id="inv-xero" class="small">${esc(JSON.stringify(doc, null, 2))}</pre></details>` : ''}</div>`;
+        ${doc ? `<details class="mt"><summary class="small">Xero API body (LineAmountTypes: Exclusive)</summary><pre id="inv-xero" class="small">${esc(JSON.stringify(doc, null, 2))}</pre></details>` : ''}</div>` + invoiceMoneyPanel(base);
   };
   A['inv-tax'] = el => {
     const j = invJob(el.dataset.id), i = Number(el.dataset.i), c = kit.customer(j.customerId), r = invTax(j).rows[i];
@@ -1000,6 +1328,373 @@ function install(kit) {
       kit.jobAct(j, `Invoice ${j.invoice.id}: line ${i + 1} tax code changed to ${v.tax} (revision ${meta.rev})`);
     });
   };
+
+
+  // ===== Payments, credit notes, overpayments, write-offs and invoice change rules (INT-04, INT-05, INT-06) =====
+  // Every amount here is GST inclusive (what the customer owes), in cents. Each money movement is pushed to Xero
+  // through the integration queue with the SAME mappers the server adapter uses (../integrations/xero-map.js):
+  //   payment        PUT /Payments                                   toXeroPayment
+  //   overpayment    PUT /BankTransactions (RECEIVE-OVERPAYMENT)      toXeroOverpayment
+  //   credit note    PUT /CreditNotes (ACCRECCREDIT)                  toXeroCreditNote
+  //   allocation     PUT /CreditNotes|Overpayments/{id}/Allocations   toXeroAllocation
+  //   write-off      credit note to the bad-debts account + allocation toXeroWriteOff
+  //   void / delete  POST /Invoices/{id} Status VOIDED|DELETED        toXeroInvoiceStatus
+  // Xero's own rules are enforced here first: payments only on approved (AUTHORISED) invoices and never more
+  // than the balance (the extra becomes an overpayment held as credit); an invoice with a payment or credit
+  // can't be edited or voided; credit and reissue keeps both documents linked.
+  const LG = () => (M().ledger ??= { payments: [], credits: [], overpays: [], writeoffs: [] });
+  const WRITE_OFF_MAX = 5000; // small balances only: $50.00 inc GST
+  const BAD_DEBTS = XERO_ACCOUNTS.badDebts;
+  const BANK = XERO_ACCOUNTS.bank;
+  const VOID = ['VOIDED', 'DELETED'];
+  function invBase(id) {
+    const j = invJob(id), seeded = M().invoices.find(i => i.id === id);
+    if (!j && !seeded) return null;
+    const c = kit.customer(j ? j.customerId : seeded.customerId), meta = (M().invMeta[id] ??= {});
+    const t = j ? invTax(j) : { ...taxBreakdown(seeded.lines || [{ text: seeded.text, ex: seeded.cents }], c?.country), ccy: ccy(c) };
+    return { id, j, seeded, c, customerId: c?.id, siteId: j ? j.siteId : seeded.siteId, jobId: j?.id || seeded?.jobId || null, state: j ? j.invoice.state : seeded.state, issued: j ? meta.issued : seeded.issued, due: j ? meta.due : seeded.due, t, total: t.total, meta, text: j ? `${j.type === 'repair' ? 'Repair' : 'Inspection'} ${j.id}` : seeded.text };
+  }
+  const setState = (b, st) => { if (b.j) b.j.invoice.state = st; else b.seeded.state = st; };
+  const allocTo = id => [...LG().credits, ...LG().overpays].flatMap(x => x.allocations.filter(a => a.invoiceId === id).map(a => ({ ...a, src: x })));
+  function ledgerOf(id) {
+    const b = typeof id === 'string' ? invBase(id) : id; if (!b) return null;
+    const pays = LG().payments.filter(p => p.invoiceId === b.id);
+    const paid = sum(pays, p => p.cents), allocs = allocTo(b.id), credited = sum(allocs, a => a.cents);
+    const voided = VOID.includes(b.state);
+    const settledElsewhere = b.state === 'PAID' ? Math.max(0, b.total - paid - credited) : 0; // paid in Xero with no CRM record (e.g. "Simulate Xero payment")
+    const balance = voided ? 0 : Math.max(0, b.total - paid - credited - settledElsewhere);
+    const label = voided ? (b.state === 'DELETED' ? 'Deleted' : 'Voided') : b.state === 'DRAFT' ? 'Draft' : balance === 0 ? (credited >= b.total ? 'Credited' : 'Paid') : paid + credited > 0 ? 'Part paid' : 'Unpaid';
+    const tone = { Voided: 'grey', Deleted: 'grey', Draft: 'grey', Paid: 'green', Credited: 'green', 'Part paid': 'amber', Unpaid: 'blue' }[label];
+    return { b, pays, paid, allocs, credited, settledElsewhere, balance, voided, label, tone, touched: paid + credited > 0 || b.state === 'PAID' };
+  }
+  const remaining = x => x.cents - sum(x.allocations, a => a.cents);
+  const customerCredits = (cid, currency) => [...LG().credits.map(x => ({ ...x, src: 'credit' })), ...LG().overpays.map(x => ({ ...x, src: 'overpay' }))].filter(x => x.customerId === cid && (!currency || x.ccy === currency) && remaining(x) > 0);
+  const remoteOf = key => SY().records[key]?.remoteId || null;
+  const xInv = b => ({ xeroId: remoteOf(`invoice:${b.id}`) || `XINV-${b.id}`, number: b.id });
+  const xContact = b => ({ xeroId: M().xero.linked[b.customerId] || null, name: b.c?.name });
+  const taxOf = b => b.t.uniform || defaultTax(b.c?.country);
+  const pushX = (op, key, label, payload, ref) => sync.enqueue({ system: 'xero', op, key, recKey: key.replace(/^xero:/, ''), ref, label, payload }).item;
+  function settleIfDone(b, how) {
+    const L = ledgerOf(b.id); if (L.balance > 0 || b.state === 'PAID' || L.voided) return false;
+    const r = SY().records[`invoice:${b.id}`]; if (r) { r.status = 'PAID'; r.updatedAt = nowIso(); }
+    if (L.paid > 0 || L.credited < b.total) return markPaidInCrm(b.id, how); // money received: a real payment
+    // Settled entirely by credit (credit-and-reissue or a full credit note): Xero shows it as PAID, but it is not income.
+    setState(b, 'PAID'); b.meta.settledByCredit = true; kit.log(`${b.id} fully credited (${how})`, b.id);
+    return true;
+  }
+  const actOn = (b, text) => { if (b.j) kit.jobAct(b.j, text); else kit.log(text, b.id); audit({ action: 'invoice.change', ref: b.id, detail: text }); };
+  const payable = b => {
+    rule(b, 'Invoice not found.');
+    rule(!VOID.includes(b.state), `${b.id} is ${b.state.toLowerCase()}. Nothing is owed on it.`);
+    rule(b.state !== 'DRAFT', `${b.id} is still a draft. Approve it first: Xero only takes payments and credits on approved (AUTHORISED) invoices.`);
+  };
+  function changeBlock(b) { // INT-06: why this invoice can't be edited or voided, or '' if it can
+    const L = ledgerOf(b);
+    if (L.voided) return `${b.id} is ${b.state.toLowerCase()}.`;
+    if ((L.paid > 0 || L.settledElsewhere > 0) && L.balance === 0) return `${b.id} is paid in full, so it can't be edited or voided. Raise a credit note if something on it was wrong.`;
+    if (L.paid > 0 || L.settledElsewhere > 0) return `${b.id} is part paid (${money(L.paid + L.settledElsewhere)} received), so it can't be edited or voided. Raise a credit note for the difference instead.`;
+    if (L.credited > 0) return `${b.id} already has ${money(L.credited)} credited against it, so it can't be edited or voided. Raise a further credit note instead.`;
+    if (b.state === 'PAID') return `${b.id} is paid, so it can't be edited or voided.`;
+    return '';
+  }
+
+  function recordPayment(b, cents, { date = today(), ref = '', method = 'EFT', overpay = false } = {}) {
+    payable(b);
+    const L = ledgerOf(b);
+    rule(L.balance > 0, `${b.id} has nothing left to pay.`);
+    rule(Number.isInteger(cents) && cents > 0, 'Enter the amount received.');
+    rule(cents <= L.balance || overpay, `That is ${money(cents - L.balance)} more than the balance due (${money(L.balance)}). Tick "Hold the extra as customer credit" to record an overpayment, or enter ${money(L.balance)}.`);
+    const applied = Math.min(cents, L.balance), extra = cents - applied;
+    const p = { id: kit.next('pay', 'PAY-'), invoiceId: b.id, customerId: b.customerId, cents: applied, received: cents, date, ref, method, at: nowIso(), by: kit.who().label };
+    LG().payments.push(p);
+    p.syncKey = pushX('payment', `xero:payment:${p.id}`, `Payment ${money(applied)} on ${b.id}`, toXeroPayment({ invoice: xInv(b), cents: applied, date, account: BANK, reference: ref || `${method} ${p.id}` }), b.id).key;
+    let op = null;
+    if (extra > 0) {
+      op = { id: kit.next('op', 'OP-'), customerId: b.customerId, ccy: b.t.ccy, cents: extra, fromInvoiceId: b.id, paymentId: p.id, date, allocations: [], at: nowIso(), by: kit.who().label };
+      LG().overpays.push(op);
+      op.syncKey = pushX('overpayment', `xero:overpayment:${op.id}`, `Overpayment ${money(extra)} held as credit for ${b.c?.name}`, toXeroOverpayment({ contact: xContact(b), cents: extra, date, account: BANK, reference: `Overpaid ${b.id} (${op.id})`, currency: b.t.ccy }), b.id).key;
+    }
+    const after = ledgerOf(b.id);
+    actOn(b, `Payment ${p.id} of ${money(applied)} recorded on ${b.id}${extra ? ` (${money(extra)} extra held as customer credit ${op.id})` : ''}. Balance due ${money(after.balance)}`);
+    settleIfDone(b, `payments recorded: ${money(after.paid)}`);
+    return { p, op, balance: after.balance };
+  }
+
+  function allocate(src, b, cents, date = today()) {
+    payable(b);
+    const L = ledgerOf(b);
+    rule(src.customerId === b.customerId, 'Credit can only be applied to the same customer\'s invoices.');
+    rule(src.ccy === b.t.ccy, `Credit is in ${src.ccy}; ${b.id} is in ${b.t.ccy}.`);
+    rule(cents > 0 && cents <= remaining(src), `Only ${money(remaining(src))} of ${src.id} is left to apply.`);
+    rule(cents <= L.balance, `${b.id} only has ${money(L.balance)} left to pay.`);
+    const a = { invoiceId: b.id, cents, date, at: nowIso(), by: kit.who().label };
+    src.allocations.push(a);
+    const isOp = /^OP-/.test(src.id), srcRemote = remoteOf(`${isOp ? 'overpayment' : 'creditnote'}:${src.id}`) || `X${src.id}`;
+    a.syncKey = pushX('allocation', `xero:allocation:${src.id}:${src.allocations.length}`, `Allocate ${money(cents)} of ${src.id} to ${b.id} (PUT /${isOp ? 'Overpayments' : 'CreditNotes'}/${srcRemote}/Allocations)`, toXeroAllocation({ invoice: xInv(b), cents, date }), b.id).key;
+    return a;
+  }
+
+  // kind: 'credit' (full or partial), 'writeoff' (bad debts), 'reissue' (credit before reissuing)
+  function creditNote(b, { kind = 'credit', lines, reason = '', inclusive = false }) {
+    payable(b);
+    const L = ledgerOf(b);
+    const t = inclusive ? null : taxBreakdown(lines, b.c?.country);
+    const total = inclusive ? sum(lines, l => l.ex) : t.total;
+    rule(total > 0, 'Enter an amount to credit.');
+    const creditedBefore = sum(LG().credits.filter(x => x.invoiceId === b.id), x => x.cents);
+    rule(total <= b.total - creditedBefore, `That would credit more than was invoiced: ${money(b.total - creditedBefore)} of ${b.id} is left to credit.`);
+    const cn = { id: kit.next('cn', 'CN-'), kind, invoiceId: b.id, customerId: b.customerId, ccy: b.t.ccy, cents: total, gst: inclusive ? Math.round(total * (TAX[lines[0].taxCode]?.pct || 0) / (100 + (TAX[lines[0].taxCode]?.pct || 0))) : t.gst, lines, reason, account: kind === 'writeoff' ? BAD_DEBTS : XERO_ACCOUNTS.sales, date: today(), allocations: [], at: nowIso(), by: kit.who().label };
+    LG().credits.push(cn);
+    const contact = xContact(b);
+    const body = kind === 'writeoff'
+      ? toXeroWriteOff({ number: cn.id, invoice: xInv(b), contact, cents: total, date: cn.date, currency: b.t.ccy, taxCode: lines[0].taxCode, account: BAD_DEBTS }).creditNote
+      : { CreditNotes: [toXeroCreditNote({ number: cn.id, lineAmountTypes: inclusive ? 'Inclusive' : 'Exclusive', reference: `${kind === 'reissue' ? 'Credit and reissue' : 'Credit'} of ${b.id}${reason ? `: ${reason}` : ''}`.slice(0, 255), contact, date: cn.date, currency: b.t.ccy, region: regionOf(b.siteId), lines: lines.map(l => ({ ...l, qty: l.qty || 1, unitCents: l.unitCents ?? l.ex })) })] };
+    cn.syncKey = pushX('creditnote', `xero:creditnote:${cn.id}`, `${kind === 'writeoff' ? 'Write-off credit note' : 'Credit note'} ${cn.id} ${money(total)} for ${b.id}`, body, b.id).key;
+    const apply = Math.min(total, L.balance);
+    if (apply > 0) allocate(cn, b, apply);
+    return { cn, applied: apply, left: total - apply };
+  }
+
+  function approveWriteOff(w) {
+    rule(kit.role === 'owner', 'Only the owner can approve a write-off. Change "Playing as" to Mario (owner).');
+    rule(w.status === 'pending', `Write-off ${w.id} is already ${w.status}.`);
+    const b = invBase(w.invoiceId), L = ledgerOf(b);
+    rule(L.balance === w.cents, `The balance of ${b.id} changed to ${money(L.balance)} since the request. Reject this one and ask again.`);
+    const { cn } = creditNote(b, { kind: 'writeoff', inclusive: true, reason: w.reason, lines: [{ text: `Bad debt written off: balance of ${b.id}`, ex: w.cents, qty: 1, unitCents: w.cents, taxCode: taxOf(b), account: BAD_DEBTS }] });
+    Object.assign(w, { status: 'approved', approvedBy: kit.who().label, approvedAt: nowIso(), creditId: cn.id, stepUp: w.stepUp || null });
+    actOn(b, `Write-off ${w.id}: ${money(w.cents)} of ${b.id} written off to Bad debts (${BAD_DEBTS}) by credit note ${cn.id}, approved by ${kit.who().label}`);
+    settleIfDone(b, `written off (${w.id})`);
+    return cn;
+  }
+  // Ask the trust module for a step-up (fresh re-authentication) when it offers one. Returns a promise of true/false.
+  async function stepUp(action, ref, detail) {
+    const fn = kit.api.trust?.stepUp;
+    if (typeof fn !== 'function') return { ok: true, how: 'no step-up available in this build' };
+    try { const r = await fn({ action, ref, detail, role: kit.role }); return r === false || r?.ok === false ? { ok: false } : { ok: true, how: 'step-up confirmed' }; }
+    catch (e) { return { ok: false, error: e?.message }; }
+  }
+
+  function reissue(b, { lines, due, reason }) {
+    const block = changeBlock(b);
+    rule(!ledgerOf(b).paid && !ledgerOf(b).settledElsewhere, block || `${b.id} has payments, so it can't be reissued. Raise a credit note for the difference instead.`);
+    rule(!b.meta.reissuedAs, `${b.id} was already reissued as ${b.meta.reissuedAs}.`);
+    rule(b.state !== 'DRAFT', `${b.id} is a draft: change it directly instead of reissuing.`);
+    let cnId = null;
+    if (!ledgerOf(b).voided) {
+      const L = ledgerOf(b);
+      const { cn } = creditNote(b, { kind: 'reissue', reason, inclusive: true, lines: [{ text: `Credit of ${b.id} before reissue${reason ? `: ${reason}` : ''}`, ex: L.balance, qty: 1, unitCents: L.balance, taxCode: taxOf(b) }] });
+      cnId = cn.id;
+      settleIfDone(b, `credited in full by ${cn.id} for reissue`);
+    }
+    const id = kit.next('minv', 'INV-0');
+    const n = { id, customerId: b.customerId, siteId: b.siteId, jobId: b.jobId, text: `${b.text} (reissue of ${b.id})`, lines, cents: sum(lines, l => l.ex), issued: today(), due, state: 'AUTHORISED', reissueOf: b.id, creditId: cnId, source: 'CRM' };
+    M().invoices.push(n);
+    b.meta.reissuedAs = id; b.meta.reissueCredit = cnId;
+    const nb = invBase(id);
+    const body = toXeroInvoice({ number: id, reference: `Reissue of ${b.id}`, contact: xContact(nb), date: n.issued, dueDate: due, currency: nb.t.ccy, status: 'AUTHORISED', region: regionOf(n.siteId), lines: nb.t.rows.map(r => ({ text: r.text, code: r.code, qty: r.qty || 1, unitCents: r.unit ?? r.ex, ex: r.ex, taxCode: r.taxCode })) });
+    pushX('invoice', `xero:invoice:${id}`, `Invoice ${id} (reissue of ${b.id})`, withTotals(body, nb.t), id);
+    actOn(b, `${b.id} ${cnId ? `credited by ${cnId} and ` : ''}reissued as ${id} (${money(nb.total)})${reason ? `: ${reason}` : ''}`);
+    return n;
+  }
+
+  kit.api.money.invoiceBalance = id => { const L = ledgerOf(id); return L && { total: L.b.total, paid: L.paid, credited: L.credited, balance: L.balance, status: L.label }; };
+  kit.api.money.customerCredit = cid => sum(customerCredits(cid), remaining);
+
+  // ----- actions -----
+  const invB = el => { const b = invBase(el.dataset.id); rule(b, 'Invoice not found.'); return b; };
+  // Rules checked before a form opens must show as a toast, not escape the click handler.
+  const guard = fn => el => { try { return fn(el); } catch (e) { if (e instanceof kit.RuleError) toast(e.message); else throw e; } };
+  A['inv-approve'] = el => wrap(() => {
+    staffOnly(); const b = invB(el);
+    rule(b.state === 'DRAFT', `${b.id} is already ${b.state}.`);
+    rule(b.j, 'Only CRM drafts are approved here.');
+    const meta = b.meta; meta.issued ??= today(); meta.due ??= kit.addDays(today(), 14); meta.rev = (meta.rev || 1) + 1;
+    b.j.invoice.state = 'AUTHORISED';
+    pushInvoice(b.j);
+    actOn(b, `Invoice ${b.id} approved (AUTHORISED in Xero), due ${fmtDate(meta.due)}`);
+    toast(`${b.id} approved. It can now take payments and credit notes.`);
+  });
+  A['inv-pay'] = guard(el => {
+    const b = invB(el), L = ledgerOf(b);
+    modal(`Record a payment on ${b.id}`, `<p class="small muted">Balance due <b>${money(L.balance)} ${b.t.ccy}</b> of ${money(b.total)}. Part payments are fine; record each one as it arrives.</p>` +
+      `<div class="row">${field('amount', 'Amount received ($, inc GST)', { type: 'number', value: (L.balance / 100).toFixed(2), attrs: 'min="0.01" step="0.01"' })}${field('date', 'Date received', { type: 'date', value: today() })}</div>` +
+      `<div class="row">${field('method', 'How', { options: ['EFT', 'Card', 'Cheque', 'Cash'] })}${field('ref', 'Bank reference', { required: false })}</div>` +
+      `<div><label><input type="checkbox" name="overpay" style="width:auto"> Hold the extra as customer credit (overpayment) if this is more than the balance</label></div>`, 'Record payment', v => {
+      staffOnly();
+      const r = recordPayment(invBase(b.id), cents(v.amount), { date: v.date, method: v.method, ref: v.ref, overpay: !!v.overpay });
+      toast(r.op ? `Payment recorded. ${money(r.op.cents)} extra is held as credit for ${b.c?.name}.` : r.balance ? `Part payment recorded. ${money(r.balance)} still due.` : `Paid in full.`);
+    });
+  });
+  A['inv-credit'] = guard(el => {
+    const b = invB(el), L = ledgerOf(b), country = b.c?.country;
+    modal(`Credit note for ${b.id}`, `<p class="small muted">A full credit note cancels the whole invoice (${money(b.total)}). A partial one credits part of it, for example a goodwill discount or bays not inspected. The credit is applied to this invoice's balance (${money(L.balance)}); anything over stays as customer credit.</p>` +
+      field('mode', 'Type', { options: [['partial', 'Partial credit'], ['full', `Full credit (${money(b.total)})`]] }) +
+      `<div class="row">${field('amount', 'Partial amount ex GST ($)', { type: 'number', required: false, attrs: 'min="0.01" step="0.01"' })}${field('tax', 'Tax code', { options: taxOptions(country), value: taxOf(b) })}</div>` +
+      field('reason', 'Reason (shows on the credit note)', { value: 'Goodwill credit' }), 'Raise credit note', v => {
+      staffOnly(); const bb = invBase(b.id);
+      let lines;
+      if (v.mode === 'full') lines = bb.t.rows.map(r => ({ text: `Credit: ${r.text}`, code: r.code, qty: r.qty || 1, unitCents: r.unit ?? r.ex, ex: r.ex, taxCode: r.taxCode }));
+      else { const ex = cents(v.amount); rule(ex > 0, 'Enter the partial amount ex GST.'); rule(TAX[v.tax]?.where.includes(country), `${v.tax} can't be used for a ${countryName(bb.c)} customer.`); lines = [{ text: `Credit: ${v.reason}`, qty: 1, unitCents: ex, ex, taxCode: v.tax }]; }
+      const r = creditNote(bb, { kind: 'credit', lines, reason: v.reason });
+      actOn(bb, `Credit note ${r.cn.id} (${v.mode}) for ${money(r.cn.cents)} raised on ${bb.id}: ${v.reason}. ${money(r.applied)} applied${r.left ? `, ${money(r.left)} held as customer credit` : ''}`);
+      settleIfDone(bb, `credit note ${r.cn.id}`);
+      toast(`Credit note ${r.cn.id} raised for ${money(r.cn.cents)}.`);
+    });
+  });
+  A['inv-apply-credit'] = guard(el => {
+    const b = invB(el), L = ledgerOf(b), list = customerCredits(b.customerId, b.t.ccy);
+    rule(list.length, `${b.c?.name} has no unused credit.`);
+    modal(`Apply customer credit to ${b.id}`, `<p class="small muted">${kit.esc(b.c?.name)} has ${money(sum(list, remaining))} of unused credit. ${b.id} has ${money(L.balance)} due.</p>` +
+      field('src', 'Credit to use', { options: list.map(x => [x.id, `${x.id} · ${x.src === 'overpay' ? `overpayment on ${x.fromInvoiceId}` : `credit note on ${x.invoiceId}`} · ${money(remaining(x))} left`]) }) +
+      field('amount', 'Amount to apply ($)', { type: 'number', value: (Math.min(L.balance, remaining(list[0])) / 100).toFixed(2), attrs: 'min="0.01" step="0.01"' }), 'Apply credit', v => {
+      staffOnly(); const bb = invBase(b.id);
+      const src = [...LG().credits, ...LG().overpays].find(x => x.id === v.src); rule(src, 'Pick a credit.');
+      const a = allocate(src, bb, cents(v.amount));
+      actOn(bb, `${money(a.cents)} of ${src.id} applied to ${bb.id}. Balance due ${money(ledgerOf(bb.id).balance)}`);
+      settleIfDone(bb, `customer credit ${src.id} applied`);
+    });
+  });
+  A['inv-writeoff'] = guard(el => {
+    const b = invB(el), L = ledgerOf(b);
+    payable(b);
+    rule(L.balance > 0, `${b.id} has nothing left to write off.`);
+    rule(L.balance <= WRITE_OFF_MAX, `Only small balances (up to ${money(WRITE_OFF_MAX)}) can be written off here. ${money(L.balance)} needs a conversation with the customer, or the accountant.`);
+    rule(!LG().writeoffs.some(w => w.invoiceId === b.id && w.status === 'pending'), `A write-off for ${b.id} is already waiting for the owner.`);
+    modal(`Write off ${money(L.balance)} on ${b.id}`, `<p class="small muted">The balance goes to the Bad debts account (${BAD_DEBTS}) by a credit note, with the GST backed out. The owner must approve it${kit.role === 'owner' ? ' (you are the owner: you will be asked to confirm)' : ''}.</p>` + field('reason', 'Reason', { value: 'Short payment after bank fees; not worth chasing' }), kit.role === 'owner' ? 'Write off (owner)' : 'Ask the owner to approve', v => {
+      staffOnly(); const bb = invBase(b.id), LL = ledgerOf(bb);
+      const w = { id: kit.next('woff', 'WOFF-'), invoiceId: bb.id, customerId: bb.customerId, cents: LL.balance, reason: v.reason, status: 'pending', requestedBy: kit.who().label, at: nowIso() };
+      LG().writeoffs.push(w);
+      audit({ action: 'invoice.writeoff.requested', ref: bb.id, detail: `${w.id} ${money(w.cents)}: ${v.reason}` });
+      if (kit.role !== 'owner') { notify('owner', `Write-off ${w.id}: ${money(w.cents)} on ${bb.id} (${bb.c?.name}) needs your approval`, bb.id); actOn(bb, `Write-off ${w.id} of ${money(w.cents)} requested by ${w.requestedBy}: waiting for the owner`); toast('Sent to the owner for approval.'); return; }
+      actOn(bb, `Write-off ${w.id} of ${money(w.cents)} requested by the owner`);
+      setTimeout(() => A['woff-approve']({ dataset: { id: w.id } }), 0);
+    });
+  });
+  A['woff-approve'] = el => {
+    const w = LG().writeoffs.find(x => x.id === el.dataset.id);
+    try { rule(w, 'Write-off not found.'); rule(kit.role === 'owner', 'Only the owner can approve a write-off. Change "Playing as" to Mario (owner).'); rule(w.status === 'pending', `Write-off ${w.id} is already ${w.status}.`); }
+    catch (e) { return toast(e.message); }
+    stepUp('invoice.writeoff', w.invoiceId, `Write off ${money(w.cents)} on ${w.invoiceId}`).then(su => wrap(() => {
+      rule(su.ok, 'Step-up check not passed: the write-off was not approved.');
+      w.stepUp = su.how;
+      const cn = approveWriteOff(w);
+      toast(`Written off: credit note ${cn.id} to Bad debts (${BAD_DEBTS}).`);
+    }));
+  };
+  A['woff-reject'] = el => wrap(() => {
+    const w = LG().writeoffs.find(x => x.id === el.dataset.id); rule(w, 'Write-off not found.');
+    rule(kit.role === 'owner', 'Only the owner can decide on a write-off.'); rule(w.status === 'pending', `Already ${w.status}.`);
+    Object.assign(w, { status: 'rejected', approvedBy: kit.who().label, approvedAt: nowIso() });
+    actOn(invBase(w.invoiceId), `Write-off ${w.id} rejected by the owner: keep chasing the balance`);
+  });
+  A['inv-edit'] = guard(el => {
+    const b = invB(el), block = changeBlock(b);
+    if (block) return toast(block);
+    modal(`Edit ${b.id}`, `<p class="small muted">Nothing has been paid or credited yet, so the invoice can still change. Xero gets the update as a new revision.</p>` + field('due', 'Due date', { type: 'date', value: b.due || kit.addDays(today(), 14) }) + field('ref', 'Customer reference / PO number', { value: b.meta.reference || '', required: false }), 'Save and push to Xero', v => {
+      staffOnly(); const bb = invBase(b.id); const blk = changeBlock(bb); rule(!blk, blk);
+      bb.meta.reference = v.ref; if (bb.j) bb.meta.due = v.due; else bb.seeded.due = v.due;
+      bb.meta.rev = (bb.meta.rev || 1) + 1;
+      if (bb.j) pushInvoice(bb.j);
+      else pushX('invoice-update', `xero:invoice:${bb.id}:rev${bb.meta.rev}`, `Invoice ${bb.id} revision ${bb.meta.rev}`, { Invoices: [{ InvoiceID: xInv(bb).xeroId, InvoiceNumber: bb.id, DueDate: v.due, Reference: v.ref || undefined }] }, bb.id);
+      actOn(bb, `${bb.id} edited: due ${fmtDate(v.due)}${v.ref ? `, reference ${v.ref}` : ''} (revision ${bb.meta.rev})`);
+    });
+  });
+  A['inv-void'] = guard(el => {
+    const b = invB(el), block = changeBlock(b);
+    if (block) return toast(block);
+    modal(`${b.state === 'DRAFT' ? 'Delete' : 'Void'} ${b.id}`, `<p class="small muted">${b.state === 'DRAFT' ? 'A draft is deleted in Xero.' : 'An approved invoice with nothing paid is voided in Xero: it stays on file, marked VOIDED, and is removed from receivables.'} To fix and resend it, use Credit &amp; reissue instead.</p>` + field('reason', 'Reason', { value: 'Raised against the wrong site' }), b.state === 'DRAFT' ? 'Delete invoice' : 'Void invoice', v => {
+      staffOnly(); const bb = invBase(b.id); const blk = changeBlock(bb); rule(!blk, blk);
+      const to = bb.state === 'DRAFT' ? 'DELETED' : 'VOIDED';
+      pushX('invoice-status', `xero:invoice-status:${bb.id}:${to}`, `${to === 'DELETED' ? 'Delete' : 'Void'} ${bb.id} (POST /Invoices/{id})`, toXeroInvoiceStatus({ number: bb.id, xeroId: remoteOf(`invoice:${bb.id}`), currentStatus: bb.state }), bb.id);
+      setState(bb, to); bb.meta.voidReason = v.reason; bb.meta.voidedAt = nowIso();
+      const r = SY().records[`invoice:${bb.id}`]; if (r) { r.status = to; r.updatedAt = nowIso(); }
+      actOn(bb, `${bb.id} ${to.toLowerCase()}: ${v.reason}`);
+    });
+  });
+  A['inv-reissue'] = guard(el => {
+    const b = invB(el), L = ledgerOf(b);
+    if (L.paid || L.settledElsewhere) return toast(changeBlock(b));
+    if (b.meta.reissuedAs) return toast(`${b.id} was already reissued as ${b.meta.reissuedAs}.`);
+    if (b.state === 'DRAFT') return toast(`${b.id} is a draft: change it directly instead of reissuing.`);
+    modal(`Credit and reissue ${b.id}`, `<p class="small muted">${L.voided ? `${b.id} is voided. ` : `${b.id} is credited in full by a credit note, then `}A new invoice is raised with the corrected lines. Both are linked.</p>` +
+      b.t.rows.map((r, i) => `<div class="row">${field(`text${i}`, `Line ${i + 1}`, { value: r.text })}${field(`ex${i}`, 'Amount ex GST ($)', { type: 'number', value: (r.ex / 100).toFixed(2), attrs: 'min="0" step="0.01"' })}</div>`).join('') +
+      `<div class="row">${field('due', 'New due date', { type: 'date', value: kit.addDays(today(), 14) })}${field('reason', 'Reason', { value: 'Corrected bay count' })}</div>`, 'Credit and reissue', v => {
+      staffOnly(); const bb = invBase(b.id);
+      const lines = bb.t.rows.map((r, i) => ({ text: v[`text${i}`] || r.text, code: r.code, ex: cents(v[`ex${i}`] || 0), taxCode: r.taxCode })).filter(l => l.ex > 0);
+      rule(lines.length, 'The reissued invoice needs at least one line with an amount.');
+      const n = reissue(bb, { lines, due: v.due, reason: v.reason });
+      location.hash = `#/invoice/${n.id}`;
+    });
+  });
+  A['stmt-send'] = el => wrap(() => {
+    staffOnly(); const c = kit.customer(el.dataset.id); rule(c, 'Customer not found.');
+    const st = statement(c.id);
+    const body = `Hi ${c.contacts?.[0]?.name || 'there'},\n\nHere is your statement from RACKVANT as at ${fmtDate(today())}.\n\n${st.open.map(o => `${o.b.id}  ${fmtDate(o.b.issued)}  total ${money(o.b.total)}  paid ${money(o.paid)}  credited ${money(o.credited)}  balance ${money(o.balance)}`).join('\n')}\n\nBalance owing: ${money(st.owing)} ${st.ccy}${st.credit ? `\nUnused credit: ${money(st.credit)} (we can apply it to your next invoice or refund it)` : ''}\n\nKind regards,\nRACKVANT accounts`;
+    kit.send('Outlook', 'Customer statement draft', c.contacts?.[0]?.email || c.name, `Statement of account: ${c.name}`, body, c.id, 'Draft (not sent)');
+    kit.log(`Statement drafted for ${c.name}: ${money(st.owing)} owing`, c.id);
+    toast('Statement saved as an Outlook draft. Review it before sending.');
+  });
+
+  // ----- customer statement -----
+  function statement(cid) {
+    const c = kit.customer(cid);
+    const ids = [...kit.S.jobs.filter(j => j.customerId === cid && j.invoice).map(j => j.invoice.id), ...M().invoices.filter(i => i.customerId === cid).map(i => i.id)];
+    const rows = [];
+    const all = ids.map(id => ledgerOf(id)).filter(Boolean);
+    for (const L of all) {
+      const b = L.b;
+      rows.push({ date: b.issued || today(), ref: b.id, href: `#/invoice/${b.id}`, text: `Invoice${b.seeded?.reissueOf ? ` (reissue of ${b.seeded.reissueOf})` : ''}: ${b.text}`, dr: b.total, cr: 0 });
+      if (L.voided) rows.push({ date: (b.meta.voidedAt || '').slice(0, 10) || b.issued || today(), ref: b.id, href: `#/invoice/${b.id}`, text: `${b.state === 'DELETED' ? 'Deleted' : 'Voided'}: ${b.meta.voidReason || ''}`, dr: 0, cr: b.total });
+      for (const p of L.pays) rows.push({ date: p.date, ref: p.id, href: `#/invoice/${b.id}`, text: `Payment on ${b.id} (${p.method}${p.ref ? ` ${p.ref}` : ''})`, dr: 0, cr: p.cents });
+      if (L.settledElsewhere) rows.push({ date: (b.j?.invoice.paidAt || b.seeded?.paidAt || today()).slice(0, 10), ref: b.id, href: `#/invoice/${b.id}`, text: `Payment on ${b.id} (recorded in Xero)`, dr: 0, cr: L.settledElsewhere });
+    }
+    for (const x of LG().credits.filter(x => x.customerId === cid)) rows.push({ date: x.date, ref: x.id, href: `#/invoice/${x.invoiceId}`, text: `${x.kind === 'writeoff' ? 'Write-off (bad debt)' : x.kind === 'reissue' ? 'Credit note (credit and reissue)' : 'Credit note'} against ${x.invoiceId}${x.reason ? `: ${x.reason}` : ''}`, dr: 0, cr: x.cents });
+    for (const x of LG().overpays.filter(x => x.customerId === cid)) rows.push({ date: x.date, ref: x.id, href: `#/invoice/${x.fromInvoiceId}`, text: `Overpayment received with ${x.fromInvoiceId} (held as credit)`, dr: 0, cr: x.cents });
+    rows.sort((a, b2) => (a.date || '').localeCompare(b2.date || '') || (b2.dr - a.dr));
+    let bal = 0; for (const r of rows) { bal += r.dr - r.cr; r.bal = bal; }
+    const open = all.filter(L => L.balance > 0);
+    const owing = sum(open, L => L.balance), credit = sum(customerCredits(cid), remaining);
+    return { c, rows, open, owing, credit, net: owing - credit, running: bal, ccy: ccy(c), credits: customerCredits(cid) };
+  }
+  V.statement = id => {
+    const c = kit.customer(id); if (!c) return kit.notFound();
+    const st = statement(id), ui = kit.ui;
+    return ui.pageHead(`Statement · ${c.name}`, `Every invoice, payment, credit note, overpayment and write-off for this customer, with a running balance. Amounts inc GST in ${st.ccy}. <a href="#/ar">Back to receivables</a>`, staff() ? btn('stmt-send', 'Draft statement email', 'primary', `data-id="${esc(id)}"`) : '') +
+      `<div id="stmt-kpis">${ui.kpis([{ label: 'Balance owing', value: money(st.owing), icon: 'dollar', tone: st.owing ? 'amber' : 'green', sub: `${st.open.length} open invoice${st.open.length === 1 ? '' : 's'}` }, { label: 'Unused credit', value: money(st.credit), icon: 'receipt', tone: 'blue', sub: st.credits.map(x => x.id).join(', ') || 'none' }, { label: 'Net account balance', value: money(st.net), icon: 'chart', tone: st.net > 0 ? 'amber' : 'green', sub: st.net < 0 ? 'in credit' : 'owing after credits' }])}</div>` +
+      `<div class="card mt"><h3>Activity</h3>${table(['Date', 'Reference', 'Detail', 'Charges', 'Credits', 'Balance'], st.rows.map(r => `<tr data-ref="${esc(r.ref)}"><td>${fmtDate(r.date)}</td><td><a href="${r.href}">${esc(r.ref)}</a></td><td>${esc(r.text)}</td><td class="num">${r.dr ? money(r.dr) : ''}</td><td class="num">${r.cr ? money(r.cr) : ''}</td><td class="num"><b>${money(r.bal)}</b></td></tr>`), 'No invoices for this customer yet.')}
+      <div class="between mt" id="stmt-close"><span class="small muted">Closing balance = balance owing − unused credit.</span><b>Closing balance ${money(st.running)}</b></div></div>` +
+      `<div class="card mt"><h3>Open invoices</h3>${table(['Invoice', 'Due', 'Total', 'Paid', 'Credited', 'Balance due'], st.open.map(L => `<tr data-open="${esc(L.b.id)}"><td><a href="#/invoice/${esc(L.b.id)}">${esc(L.b.id)}</a> ${ui.status(L.label, L.tone)}</td><td>${fmtDate(L.b.due)}</td><td class="num">${money(L.b.total)}</td><td class="num">${money(L.paid)}</td><td class="num">${money(L.credited)}</td><td class="num"><b>${money(L.balance)}</b></td></tr>`), 'Nothing owing.')}</div>`;
+  };
+
+  // ----- the invoice page's money panel -----
+  function invoiceMoneyPanel(b) {
+    const L = ledgerOf(b), ui = kit.ui, s = staff(), credits = customerCredits(b.customerId, b.t.ccy);
+    const pend = LG().writeoffs.filter(w => w.invoiceId === b.id);
+    const block = changeBlock(b);
+    const acts = !s ? '' : [
+      b.state === 'DRAFT' && b.j ? btn('inv-approve', 'Approve (AUTHORISED)', 'primary', `data-id="${b.id}"`) : '',
+      !L.voided && b.state !== 'DRAFT' && L.balance > 0 ? btn('inv-pay', 'Record payment', 'primary', `data-id="${b.id}"`) : '',
+      !L.voided && b.state !== 'DRAFT' && L.balance > 0 ? btn('inv-credit', 'Credit note', '', `data-id="${b.id}"`) : '',
+      !L.voided && b.state !== 'DRAFT' && L.balance > 0 && credits.length ? btn('inv-apply-credit', `Apply credit (${money(sum(credits, remaining))})`, '', `data-id="${b.id}"`) : '',
+      !L.voided && b.state !== 'DRAFT' && L.balance > 0 && L.balance <= WRITE_OFF_MAX ? btn('inv-writeoff', `Write off ${money(L.balance)}`, '', `data-id="${b.id}"`) : '',
+      btn('inv-edit', 'Edit', 'small', `data-id="${b.id}"${block ? ` title="${esc(block)}"` : ''}`),
+      btn('inv-void', b.state === 'DRAFT' ? 'Delete' : 'Void', 'small danger', `data-id="${b.id}"${block ? ` title="${esc(block)}"` : ''}`),
+      !b.meta.reissuedAs && b.state !== 'DRAFT' ? btn('inv-reissue', 'Credit & reissue', 'small', `data-id="${b.id}"`) : '',
+    ].join(' ');
+    const events = [
+      ...L.pays.map(p => ({ at: p.date, what: `Payment ${p.id}`, detail: `${p.method}${p.ref ? ` · ${p.ref}` : ''}${p.received > p.cents ? ` · ${money(p.received)} received, ${money(p.received - p.cents)} held as credit` : ''}`, amt: -p.cents, key: p.syncKey })),
+      ...L.allocs.map(a => ({ at: a.date, what: a.src.kind === 'writeoff' ? `Write-off ${a.src.id}` : /^OP-/.test(a.src.id) ? `Credit applied from ${a.src.id}` : `Credit note ${a.src.id}`, detail: a.src.kind === 'writeoff' ? `to Bad debts (${a.src.account})` : /^OP-/.test(a.src.id) ? `overpayment on ${a.src.fromInvoiceId}` : `${a.src.reason || ''}${a.src.invoiceId !== b.id ? ` (raised on ${a.src.invoiceId})` : ''}`, amt: -a.cents, key: a.syncKey })),
+      ...(L.settledElsewhere ? [{ at: (b.j?.invoice.paidAt || b.seeded?.paidAt || '').slice(0, 10), what: 'Paid in Xero', detail: 'no payment detail held in the CRM', amt: -L.settledElsewhere }] : []),
+    ].sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    const links = [b.seeded?.reissueOf && `Reissue of <a href="#/invoice/${esc(b.seeded.reissueOf)}">${esc(b.seeded.reissueOf)}</a>${b.seeded.creditId ? ` (credited by ${esc(b.seeded.creditId)})` : ''}`, b.meta.reissuedAs && `Reissued as <a href="#/invoice/${esc(b.meta.reissuedAs)}">${esc(b.meta.reissuedAs)}</a>${b.meta.reissueCredit ? ` after credit note ${esc(b.meta.reissueCredit)}` : ''}`, L.voided && `${b.state === 'DELETED' ? 'Deleted' : 'Voided'}${b.meta.voidReason ? `: ${esc(b.meta.voidReason)}` : ''}`].filter(Boolean);
+    return `<div class="card mt" id="inv-money"><div class="between"><h3>Payments &amp; credits ${ui.status(L.label, L.tone)}</h3><a class="small" href="#/statement/${esc(b.customerId)}">Customer statement →</a></div>
+      <div class="mt" id="inv-balance">${ui.kpis([{ label: 'Total inc GST', value: money(b.total), icon: 'doc', tone: 'blue', sub: b.t.ccy }, { label: 'Paid', value: money(L.paid + L.settledElsewhere), icon: 'dollar', tone: 'green', sub: `${L.pays.length} payment${L.pays.length === 1 ? '' : 's'}` }, { label: 'Credited', value: money(L.credited), icon: 'receipt', tone: 'grey', sub: `${new Set(L.allocs.map(a => a.src.id)).size} credit${new Set(L.allocs.map(a => a.src.id)).size === 1 ? '' : 's'} applied` }, { label: 'Balance due', value: money(L.balance), icon: 'clock', tone: L.balance ? 'amber' : 'green', sub: L.label }])}</div>
+      ${links.length ? `<div class="gate mt" id="inv-links"><b>Linked documents</b><p>${links.join('<br>')}</p></div>` : ''}
+      ${block && s && !L.voided ? `<p class="small muted mt" id="inv-lock">🔒 ${esc(block)}</p>` : ''}
+      ${pend.filter(w => w.status === 'pending').map(w => `<div class="gate warn mt" data-woff="${w.id}"><b>Write-off ${w.id} waiting for the owner</b><p>${money(w.cents)} · ${esc(w.reason)} · asked by ${esc(w.requestedBy)}. ${kit.role === 'owner' ? btn('woff-approve', 'Approve write-off', 'small primary', `data-id="${w.id}"`) + ' ' + btn('woff-reject', 'Reject', 'small', `data-id="${w.id}"`) : 'Only the owner can approve it.'}</p></div>`).join('')}
+      <div class="actions mt">${acts}</div>
+      ${table(['Date', 'What', 'Detail', 'Amount', 'Xero'], events.map(e => `<tr><td>${fmtDate(e.at)}</td><td><b>${esc(e.what)}</b></td><td class="small">${esc(e.detail)}</td><td class="num">${money(e.amt)}</td><td class="small">${e.key ? syncTag(SY().items.find(i => i.key === e.key)?.status || 'queued') : ''}</td></tr>`), 'No payments or credits yet.')}</div>`;
+  }
 
   // ===== Integration queue, webhooks and reconciliation (INT-01, INT-02) =====
   // Every push to Xero or Microsoft 365 is a queue item with an idempotency key such as xero:invoice:XI-0381.
@@ -1208,7 +1903,7 @@ function install(kit) {
     const hold = M().bills.filter(b => billState(b) === 'on hold').length, poWait = M().pos.filter(p => p.status === 'draft').length;
     const expired = M().quotes.filter(q => qState(q) === 'expired').length;
     return `<div class="card" id="mm-dash"><h3>Money & stock <small>follow the dollar</small></h3><ul class="list">
-      <li><a href="#/ar">Overdue receivables</a><b>${money(sum(od, i => i.total))}</b></li>
+      <li><a href="#/ar">Overdue receivables</a><b>${money(sum(od, i => i.balance))}</b></li>
       <li><a href="#/stock">Low-stock alerts</a>${tag(String(low.length), low.length ? 'red' : 'green')}</li>
       <li><a href="#/pos">Draft POs to approve</a><b>${poWait}</b></li>
       <li><a href="#/bills">Bills on hold (3-way match)</a>${tag(String(hold), hold ? 'amber' : 'green')}</li>
@@ -1228,6 +1923,9 @@ function install(kit) {
       ...m.bills.filter(x => hit(x.id, x.ref)).map(x => ({ type: 'Bill', label: `${x.id} (${x.ref})`, sub: billState(x), href: '#/bills' })),
       ...m.workOrders.filter(x => hit(x.id, x.jobId, kit.sub(x.subId)?.name)).map(x => ({ type: 'Work order', label: x.id, sub: `${kit.sub(x.subId)?.name} · ${x.status}`, href: '#/sub-work' })),
       ...m.parts.filter(x => hit(x.sku, x.name)).map(x => ({ type: 'Stock item', label: x.name, sub: x.sku, href: '#/stock' })),
+      ...(m.ledger?.credits || []).filter(x => hit(x.id, x.invoiceId, x.reason)).map(x => ({ type: 'Credit note', label: x.id, sub: `${x.kind === 'writeoff' ? 'Write-off' : 'Credit'} ${money(x.cents)} on ${x.invoiceId}`, href: `#/invoice/${x.invoiceId}` })),
+      ...(m.ledger?.payments || []).filter(x => hit(x.id, x.invoiceId, x.ref)).map(x => ({ type: 'Payment', label: x.id, sub: `${money(x.cents)} on ${x.invoiceId}`, href: `#/invoice/${x.invoiceId}` })),
+      ...(m.ledger?.overpays || []).filter(x => hit(x.id, x.fromInvoiceId)).map(x => ({ type: 'Customer credit', label: x.id, sub: `Overpayment ${money(x.cents)} with ${x.fromInvoiceId}`, href: `#/statement/${x.customerId}` })),
       ...(m.sync?.items || []).filter(x => hit(x.key, x.label)).map(x => ({ type: 'Sync', label: x.key, sub: `${x.label} · ${x.status}`, href: '#/sync' })),
     ].slice(0, 20);
   });
@@ -1236,8 +1934,8 @@ function install(kit) {
 export default {
   id: 'money',
   nav: [
-    { group: 'Money', items: [['quotebook', 'Quotes'], ['pricebook', 'Price book'], ['jobcost', 'Job costing'], ['ar', 'Receivables'], ['cashflow', 'Cash flow (13 weeks)'], ['profit', 'Profit report'], ['xero', 'Xero sync map'], ['sync', 'Sync & webhooks']], who: 'staff' },
-    { group: 'Supply chain', items: [['suppliers', 'Suppliers'], ['pos', 'Purchase orders'], ['stock', 'Stock by location'], ['bills', 'Bills (3-way match)']], who: 'staff' },
+    { group: 'Money', items: [['quotebook', 'Quotes'], ['pricebook', 'Price book'], ['jobcost', 'Job costing'], ['ar', 'Receivables'], ['cashflow', 'Cash flow (13 weeks)'], ['profit', 'Profit report'], ['reports', 'Reports & analytics'], ['xero', 'Xero sync map'], ['sync', 'Sync & webhooks']], who: 'staff' },
+    { group: 'Supply chain', items: [['suppliers', 'Suppliers'], ['pos', 'Purchase orders'], ['stock', 'Racking inventory'], ['bills', 'Bills (3-way match)']], who: 'staff' },
     { group: 'Team & tools', items: [['sub-onboarding', 'Subcontractor onboarding'], ['sub-work', 'Work orders'], ['sub-scorecard', 'Subcontractor scorecard']], who: 'staff' },
   ],
   roleNav: { inspector: [['stock', 'Van stock']], sub: [['sub-work', 'My work orders']] },

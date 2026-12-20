@@ -257,7 +257,7 @@ export default {
     h.assert(s.growth.emails.find(e => e.from === 'accounts@banksiahw.example')?.match?.by === 'domain', 'seed domain match failed');
     await h.act('inbox-new'); await h.submit({ from: 'tom@harbourline.example', fromName: 'Tom Briggs', subject: 'Forklift strike in Run C', body: 'Can someone look at Run C this week?' });
     await h.act('inbox-new'); await h.submit({ from: 'newstarter@harbourline.example', subject: 'Who do I send the PO to?', body: 'New here, who handles POs?' });
-    await h.act('inbox-new'); await h.submit({ from: 'kim.reyes@gmail.com', subject: 'Quote for Adelaide site', body: 'This is Kofi\'s colleague from Metro Furniture.' });
+    await h.act('inbox-new'); await h.submit({ from: 'kim.reyes.sample@gmail.invalid', subject: 'Quote for Adelaide site', body: 'This is Kofi\'s colleague from Metro Furniture.' });
     s = await h.state();
     const by = sub => s.growth.emails.find(e => e.subject === sub);
     h.assert(by('Forklift strike in Run C').match?.id === 'C-001' && by('Forklift strike in Run C').match.by === 'address', 'address match failed');
