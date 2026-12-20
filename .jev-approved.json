@@ -1389,7 +1389,21 @@
   "sandbox/factory/jev/r7/R7-01373.md": "3affab29df6741e9087d0babad130e84bd1ed56024d07a8e6df2e16b32b25258",
   "sandbox/factory/jev/r7/R7-01324.md": "6acef2b64f55648941df38cb1c3559f3b9d9be8dc40842087ebcfaffba3ecf5c",
   "sandbox/factory/jev/r7/R7-01348.md": "2951627bb3c7e1799076fa75b376f85860dba46273c8698c4ac678ba4ac944d9",
-  "sandbox/factory/jev/r7/R7-00749.md": "e83279e3d996339a2e72e2918e8d4d9dab8c2f20707acebe0252c5cf207f2df0"
+  "sandbox/factory/jev/r7/R7-00749.md": "e83279e3d996339a2e72e2918e8d4d9dab8c2f20707acebe0252c5cf207f2df0",
+  "sandbox/factory/jev/r8/R8-04574.md": "bfa084d5826f66a53c7bbffde7fa37b77b795b673455a5476e175e1e236d9e57",
+  "sandbox/factory/jev/r8/R8-04047.md": "891ca26761a588aaf522095720a82be70a8c92a2b61fa7ee791fd337c723c30e",
+  "sandbox/factory/jev/r8/R8-07990.md": "bcc1b37ac65bd8ed5dca65667260d75322483cb75fb04d9729beaf49eb2cf697",
+  "sandbox/factory/jev/r8/R8-04116.md": "5ad7d4c5f233e02bf69fed2bba82267b809d6648f7fd8e68c47acf4055c91acd",
+  "sandbox/factory/jev/r8/R8-04096.md": "ba1e964f56c19585f5337cb90cc5984a02112c0cb6667136740520afb0e27ab2",
+  "sandbox/factory/jev/r8/R8-04415.md": "59a2f6d4689381e73fb4f2d39f47a06d0eac02737ec3e707eec3c9c3d4c2283e",
+  "sandbox/factory/jev/r8/R8-07949.md": "7f95de5b0510aef09aba99429b9a0ae1ea0bd0e9559efa66cdfd0c1eab1b3067",
+  "sandbox/factory/jev/r8/R8-04622.md": "4da17dd8c079a2f817fc908a4216a05a377ddd95e760e2cb1c15e5b406f69674",
+  "sandbox/factory/jev/r8/R8-08049.md": "037d84099c3ac3502bab0a52861b1819e880bcc3f157e6deda6de09ea44147fb",
+  "sandbox/factory/jev/r8/R8-04074.md": "6d00253f640018f2bd6087b83d0de038527471128819ef6d225b12cdd9316230",
+  "sandbox/factory/jev/r8/R8-02345.md": "7b0a7c03c3a178c2834a32630ada7dfc36e3154cf5c207c8fb9f22ca15ac9f55",
+  "sandbox/factory/jev/r8/R8-04147.md": "d689109e5c4d719484432fbba1b40e7fbe8490a58a46f7b730711dc15234b847",
+  "sandbox/factory/jev/r8/R8-04593.md": "23bd498c9926cac795eecb370c2eaaa347cde98a46c7298d92c12e3be2b1190f",
+  "sandbox/factory/jev/r8/R8-07970.md": "81d4dfdbcc95fe09d1287333b792d61b7a7c515811709ef8ff0db0f63986f926"
  },
  "questions": {
   "rv-fix-urgency-a": {
