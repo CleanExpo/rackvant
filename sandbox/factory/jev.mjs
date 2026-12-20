@@ -4,7 +4,7 @@
 // then runs Pi-Dev-Ops `jev_platform scout` over the cards. Jev ranks for attention only:
 // its answers never change a job's pass/fail, which code owns.
 import { createHash } from 'node:crypto';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { TWISTS } from './generate.mjs';
 
@@ -54,10 +54,12 @@ export function card(s, raw) {
 
 export async function prepare(repo, round, sample, rawById) {
   const rel = `sandbox/factory/jev/r${round}`;
+  await rm(join(repo, rel), { recursive: true, force: true }); // a re-run replaces the round's cards, never adds to them
   await mkdir(join(repo, rel), { recursive: true });
   const manPath = join(repo, '.jev-approved.json');
   let man; try { man = JSON.parse(await readFile(manPath, 'utf8')); } catch { man = { _note: 'Reviewed Jev boundary for CleanExpo/rackvant. Cards are code-built from fictional sandbox jobs (Phill, 20 Dec 2026: Jev ranks a sample).', files: {}, questions: {} }; }
   Object.assign(man.questions, TEMPLATES);
+  for (const p of Object.keys(man.files)) if (p.startsWith(`${rel}/`)) delete man.files[p];
   for (const s of sample) {
     const body = card(s, rawById.get(s.id));
     const p = `${rel}/${s.id}.md`;
