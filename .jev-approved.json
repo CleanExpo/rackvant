@@ -1944,7 +1944,9 @@
   "sandbox/factory/jev/run2-r7/R18-04271.md": "b9217a4945fcb1cf6989b1800debb1f3504f9edc6ac46ae6b87a67b450816f52",
   "sandbox/factory/jev/run2-r7/R18-06749.md": "3f1908b3a85f19e3ec1356eff146e8c6c51acfc6e4e058b787e7f91d9508c8f1",
   "sandbox/factory/jev/run2-r7/R18-09562.md": "9a3386211b986e2d0e9e5cd479035e194d0bddcf3e9bc7d4059c20f826f4ccc3",
-  "sandbox/factory/jev/run2-r7/R18-06771.md": "bb1f548c0e751395f0f2efeb95c716f6d092b6deb7e766c66b170d5c98b1e539"
+  "sandbox/factory/jev/run2-r7/R18-06771.md": "bb1f548c0e751395f0f2efeb95c716f6d092b6deb7e766c66b170d5c98b1e539",
+  "sandbox/factory/jev/run2-r8/R19-05581.md": "b1b9bb391c76559d726e7d7a721b4fb98152ca007dab2b179fc8612b1422a01c",
+  "sandbox/factory/jev/run2-r8/R19-08034.md": "087914451f75e0026bb5344a63638d087342dd21560930d4ff0cb392de498466"
  },
  "questions": {
   "rv-fix-urgency-a": {
