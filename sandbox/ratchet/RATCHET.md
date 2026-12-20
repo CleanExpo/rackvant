@@ -23,3 +23,5 @@ Real payments, real logins, real customer data, a production database, sending r
 | Round | Strategy | Score | Kept? | Why |
 | --- | --- | --- | --- | --- |
 | 0 | Existing playground | 9/65 | baseline | |
+| 1 | Four parallel domain builders (people, money, growth, platform) | 65/65 (7.2x) | kept | Stable on 2 runs; judge openai/gpt-5.2 37/50 |
+| 1→2 | Catalogue v2 pinned: 14 harder capabilities from the judge's gaps | 65/79 | bar raised | |

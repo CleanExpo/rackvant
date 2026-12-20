@@ -1,85 +1,341 @@
 {
-  "version": 1,
-  "pinned": "2026-12-20",
-  "purpose": "What an Australian/NZ field-service start-up needs in one CRM to grow from 1 to 50 staff with contractors, subcontractors and suppliers. Each capability passes only when its browser check drives the playground UI and the outcome is visible in the UI or the saved state.",
-  "domains": {
-    "WEB": "Website CRM (site hosted on Cloudflare)",
-    "SAL": "Sales and quoting",
-    "OPS": "Jobs, inspections and assets",
-    "SCH": "Booking, scheduling and calendar",
-    "PPL": "People and HR (1 to 50 staff)",
-    "SUB": "Contractors and subcontractors",
-    "SUP": "Suppliers, purchasing and stock",
-    "FIN": "Money and Xero",
-    "EML": "Microsoft 365 email and calendar",
-    "SVC": "Customer service and portal",
-    "PLT": "Platform: automation, search, audit, reporting"
+ "version": 2,
+ "pinned": "2026-12-20",
+ "purpose": "What an Australian/NZ field-service start-up needs in one CRM to grow from 1 to 50 staff with contractors, subcontractors and suppliers. Each capability passes only when its browser check drives the playground UI and the outcome is visible in the UI or the saved state.",
+ "domains": {
+  "WEB": "Website CRM (site hosted on Cloudflare)",
+  "SAL": "Sales and quoting",
+  "OPS": "Jobs, inspections and assets",
+  "SCH": "Booking, scheduling and calendar",
+  "PPL": "People and HR (1 to 50 staff)",
+  "SUB": "Contractors and subcontractors",
+  "SUP": "Suppliers, purchasing and stock",
+  "FIN": "Money and Xero",
+  "EML": "Microsoft 365 email and calendar",
+  "SVC": "Customer service and portal",
+  "PLT": "Platform: automation, search, audit, reporting",
+  "SEC": "Tenancy and access (proved adversarially)",
+  "CMP": "AU/NZ compliance detail",
+  "INT": "Integration reliability",
+  "UX": "Usability at 50 staff"
+ },
+ "capabilities": [
+  {
+   "id": "WEB-01",
+   "t": "Website enquiry lands as a lead in the CRM with auto-reply and team alert"
   },
-  "capabilities": [
-    {"id":"WEB-01","t":"Website enquiry lands as a lead in the CRM with auto-reply and team alert"},
-    {"id":"WEB-02","t":"Lead keeps marketing attribution (UTM source/medium/campaign, landing page) from the website"},
-    {"id":"WEB-03","t":"Public online booking: a visitor picks a service and a free slot from real staff availability; a provisional booking and lead are created"},
-    {"id":"WEB-04","t":"Website callback / chat request captured as a lead with requested time"},
-    {"id":"WEB-05","t":"Lead score computed from fit + urgency and lead auto-assigned to an owner"},
-    {"id":"WEB-06","t":"Marketing funnel report by source: enquiries, quoted, won, revenue"},
-    {"id":"WEB-07","t":"Nurture sequence: unconverted leads get scheduled follow-up email drafts"},
-    {"id":"WEB-08","t":"Cloudflare edge endpoints (Workers/Pages Functions) for enquiry and booking exist and pass their unit tests"},
-    {"id":"SAL-01","t":"Sales pipeline with stage values and probability-weighted forecast"},
-    {"id":"SAL-02","t":"Quote builder from a price book with correct GST (AU 10%, NZ 15%) and totals"},
-    {"id":"SAL-03","t":"Customer accepts a quote online in the portal and it becomes a booked-ready job"},
-    {"id":"SAL-04","t":"Service agreements: recurring annual inspection contracts that generate the next job automatically"},
-    {"id":"SAL-05","t":"Quote versioning and expiry, with expired quotes flagged"},
-    {"id":"OPS-01","t":"Inspection job workflow with human approval gate before invoice"},
-    {"id":"OPS-02","t":"Rack asset register with QR IDs and status history"},
-    {"id":"OPS-03","t":"Red finding requires recorded client notification before submission"},
-    {"id":"OPS-04","t":"Corrective actions turn into a repair quote and a subcontracted repair job"},
-    {"id":"OPS-05","t":"Job costing: labour, parts and subcontractor costs against revenue give job margin"},
-    {"id":"OPS-06","t":"Job checklists / SWMS sign-off required before field work starts"},
-    {"id":"SCH-01","t":"Calendar of bookings by month"},
-    {"id":"SCH-02","t":"Dispatch board: staff by day with jobs assigned"},
-    {"id":"SCH-03","t":"Clash detection: a person cannot be double-booked or booked while on leave"},
-    {"id":"SCH-04","t":"Skills/licence matching: only qualified, in-date staff can be assigned to a job type"},
-    {"id":"SCH-05","t":"Appointment confirmation and day-before reminder (SMS/email) queued for the customer"},
-    {"id":"SCH-06","t":"Re-inspection due list with reminder drafting"},
-    {"id":"PPL-01","t":"Employee directory with role, employment type, manager and status"},
-    {"id":"PPL-02","t":"Onboarding checklist for new staff (TFN/IRD, super/KiwiSaver, Fair Work info statement, induction) tracked to completion"},
-    {"id":"PPL-03","t":"Licences and tickets register with expiry alerts (forklift, EWP, white card, first aid)"},
-    {"id":"PPL-04","t":"Timesheets against jobs with approval, exported as a Xero Payroll draft"},
-    {"id":"PPL-05","t":"Leave requests with manager approval that block scheduling"},
-    {"id":"PPL-06","t":"Role-based permissions matrix that scales (custom roles, per-module access)"},
-    {"id":"PPL-07","t":"Org chart / team structure generated from reporting lines"},
-    {"id":"PPL-08","t":"WHS incident and hazard register with corrective actions"},
-    {"id":"PPL-09","t":"Training records and inductions per person"},
-    {"id":"SUB-01","t":"Subcontractor register with insurance expiry blocking assignment"},
-    {"id":"SUB-02","t":"Subcontractor onboarding: ABN check, insurance, SWMS, signed agreement before activation"},
-    {"id":"SUB-03","t":"Subcontractor portal: accept/decline work orders and complete jobs"},
-    {"id":"SUB-04","t":"Subcontractor invoice (bill) recorded against a work order and pushed to Xero as a bill"},
-    {"id":"SUB-05","t":"Subcontractor performance scorecard (on-time, callbacks, rating)"},
-    {"id":"SUP-01","t":"Supplier directory with contacts, terms and categories"},
-    {"id":"SUP-02","t":"Purchase orders raised for parts (from a repair job) and sent to Xero as POs"},
-    {"id":"SUP-03","t":"Goods received against a PO updates stock"},
-    {"id":"SUP-04","t":"Stock by location (warehouse and vans) with reorder points and low-stock alerts"},
-    {"id":"SUP-05","t":"Parts used on a job deduct stock and add to job cost"},
-    {"id":"SUP-06","t":"Supplier bill matched to PO and receipt (3-way match) before approval"},
-    {"id":"FIN-01","t":"Invoice drafted to Xero only after approval, tax invoice fields (ABN, GST) present"},
-    {"id":"FIN-02","t":"Accounts receivable ageing (current, 30, 60, 90+) from invoices"},
-    {"id":"FIN-03","t":"Overdue invoice reminders (dunning) drafted"},
-    {"id":"FIN-04","t":"Xero sync map: contacts, items, tracking categories (region) with sync log"},
-    {"id":"FIN-05","t":"Cash-flow forecast: receivables in, bills/payroll out by week"},
-    {"id":"FIN-06","t":"Profit by job, customer and region report"},
-    {"id":"EML-01","t":"Shared inbox: Microsoft 365 emails matched to customer/lead and shown on their timeline"},
-    {"id":"EML-02","t":"Email templates with merge fields used to draft messages"},
-    {"id":"EML-03","t":"Outlook calendar sync model: CRM bookings create events; external busy time blocks slots"},
-    {"id":"SVC-01","t":"Customer portal scoped to one customer's sites, reports and quotes"},
-    {"id":"SVC-02","t":"Support cases with SLA timers and breach flags"},
-    {"id":"SVC-03","t":"Post-job customer feedback (NPS) captured and reported"},
-    {"id":"SVC-04","t":"Document vault per customer/site (reports, certificates, SWMS)"},
-    {"id":"PLT-01","t":"Automation rules engine: when an event happens, do an action; rules can be toggled and show run history"},
-    {"id":"PLT-02","t":"Global search across customers, sites, leads, jobs, people, suppliers"},
-    {"id":"PLT-03","t":"Audit log of who changed what, filterable"},
-    {"id":"PLT-04","t":"Notifications centre with unread counts per user"},
-    {"id":"PLT-05","t":"CSV import of customers/contacts with validation"},
-    {"id":"PLT-06","t":"Privacy (APP / NZ Privacy Act): export and erase a person's data on request"},
-    {"id":"PLT-07","t":"Growth plan view: headcount and capacity vs demand, hiring trigger at 1 to 50 staff"}
-  ]
+  {
+   "id": "WEB-02",
+   "t": "Lead keeps marketing attribution (UTM source/medium/campaign, landing page) from the website"
+  },
+  {
+   "id": "WEB-03",
+   "t": "Public online booking: a visitor picks a service and a free slot from real staff availability; a provisional booking and lead are created"
+  },
+  {
+   "id": "WEB-04",
+   "t": "Website callback / chat request captured as a lead with requested time"
+  },
+  {
+   "id": "WEB-05",
+   "t": "Lead score computed from fit + urgency and lead auto-assigned to an owner"
+  },
+  {
+   "id": "WEB-06",
+   "t": "Marketing funnel report by source: enquiries, quoted, won, revenue"
+  },
+  {
+   "id": "WEB-07",
+   "t": "Nurture sequence: unconverted leads get scheduled follow-up email drafts"
+  },
+  {
+   "id": "WEB-08",
+   "t": "Cloudflare edge endpoints (Workers/Pages Functions) for enquiry and booking exist and pass their unit tests"
+  },
+  {
+   "id": "SAL-01",
+   "t": "Sales pipeline with stage values and probability-weighted forecast"
+  },
+  {
+   "id": "SAL-02",
+   "t": "Quote builder from a price book with correct GST (AU 10%, NZ 15%) and totals"
+  },
+  {
+   "id": "SAL-03",
+   "t": "Customer accepts a quote online in the portal and it becomes a booked-ready job"
+  },
+  {
+   "id": "SAL-04",
+   "t": "Service agreements: recurring annual inspection contracts that generate the next job automatically"
+  },
+  {
+   "id": "SAL-05",
+   "t": "Quote versioning and expiry, with expired quotes flagged"
+  },
+  {
+   "id": "OPS-01",
+   "t": "Inspection job workflow with human approval gate before invoice"
+  },
+  {
+   "id": "OPS-02",
+   "t": "Rack asset register with QR IDs and status history"
+  },
+  {
+   "id": "OPS-03",
+   "t": "Red finding requires recorded client notification before submission"
+  },
+  {
+   "id": "OPS-04",
+   "t": "Corrective actions turn into a repair quote and a subcontracted repair job"
+  },
+  {
+   "id": "OPS-05",
+   "t": "Job costing: labour, parts and subcontractor costs against revenue give job margin"
+  },
+  {
+   "id": "OPS-06",
+   "t": "Job checklists / SWMS sign-off required before field work starts"
+  },
+  {
+   "id": "SCH-01",
+   "t": "Calendar of bookings by month"
+  },
+  {
+   "id": "SCH-02",
+   "t": "Dispatch board: staff by day with jobs assigned"
+  },
+  {
+   "id": "SCH-03",
+   "t": "Clash detection: a person cannot be double-booked or booked while on leave"
+  },
+  {
+   "id": "SCH-04",
+   "t": "Skills/licence matching: only qualified, in-date staff can be assigned to a job type"
+  },
+  {
+   "id": "SCH-05",
+   "t": "Appointment confirmation and day-before reminder (SMS/email) queued for the customer"
+  },
+  {
+   "id": "SCH-06",
+   "t": "Re-inspection due list with reminder drafting"
+  },
+  {
+   "id": "PPL-01",
+   "t": "Employee directory with role, employment type, manager and status"
+  },
+  {
+   "id": "PPL-02",
+   "t": "Onboarding checklist for new staff (TFN/IRD, super/KiwiSaver, Fair Work info statement, induction) tracked to completion"
+  },
+  {
+   "id": "PPL-03",
+   "t": "Licences and tickets register with expiry alerts (forklift, EWP, white card, first aid)"
+  },
+  {
+   "id": "PPL-04",
+   "t": "Timesheets against jobs with approval, exported as a Xero Payroll draft"
+  },
+  {
+   "id": "PPL-05",
+   "t": "Leave requests with manager approval that block scheduling"
+  },
+  {
+   "id": "PPL-06",
+   "t": "Role-based permissions matrix that scales (custom roles, per-module access)"
+  },
+  {
+   "id": "PPL-07",
+   "t": "Org chart / team structure generated from reporting lines"
+  },
+  {
+   "id": "PPL-08",
+   "t": "WHS incident and hazard register with corrective actions"
+  },
+  {
+   "id": "PPL-09",
+   "t": "Training records and inductions per person"
+  },
+  {
+   "id": "SUB-01",
+   "t": "Subcontractor register with insurance expiry blocking assignment"
+  },
+  {
+   "id": "SUB-02",
+   "t": "Subcontractor onboarding: ABN check, insurance, SWMS, signed agreement before activation"
+  },
+  {
+   "id": "SUB-03",
+   "t": "Subcontractor portal: accept/decline work orders and complete jobs"
+  },
+  {
+   "id": "SUB-04",
+   "t": "Subcontractor invoice (bill) recorded against a work order and pushed to Xero as a bill"
+  },
+  {
+   "id": "SUB-05",
+   "t": "Subcontractor performance scorecard (on-time, callbacks, rating)"
+  },
+  {
+   "id": "SUP-01",
+   "t": "Supplier directory with contacts, terms and categories"
+  },
+  {
+   "id": "SUP-02",
+   "t": "Purchase orders raised for parts (from a repair job) and sent to Xero as POs"
+  },
+  {
+   "id": "SUP-03",
+   "t": "Goods received against a PO updates stock"
+  },
+  {
+   "id": "SUP-04",
+   "t": "Stock by location (warehouse and vans) with reorder points and low-stock alerts"
+  },
+  {
+   "id": "SUP-05",
+   "t": "Parts used on a job deduct stock and add to job cost"
+  },
+  {
+   "id": "SUP-06",
+   "t": "Supplier bill matched to PO and receipt (3-way match) before approval"
+  },
+  {
+   "id": "FIN-01",
+   "t": "Invoice drafted to Xero only after approval, tax invoice fields (ABN, GST) present"
+  },
+  {
+   "id": "FIN-02",
+   "t": "Accounts receivable ageing (current, 30, 60, 90+) from invoices"
+  },
+  {
+   "id": "FIN-03",
+   "t": "Overdue invoice reminders (dunning) drafted"
+  },
+  {
+   "id": "FIN-04",
+   "t": "Xero sync map: contacts, items, tracking categories (region) with sync log"
+  },
+  {
+   "id": "FIN-05",
+   "t": "Cash-flow forecast: receivables in, bills/payroll out by week"
+  },
+  {
+   "id": "FIN-06",
+   "t": "Profit by job, customer and region report"
+  },
+  {
+   "id": "EML-01",
+   "t": "Shared inbox: Microsoft 365 emails matched to customer/lead and shown on their timeline"
+  },
+  {
+   "id": "EML-02",
+   "t": "Email templates with merge fields used to draft messages"
+  },
+  {
+   "id": "EML-03",
+   "t": "Outlook calendar sync model: CRM bookings create events; external busy time blocks slots"
+  },
+  {
+   "id": "SVC-01",
+   "t": "Customer portal scoped to one customer's sites, reports and quotes"
+  },
+  {
+   "id": "SVC-02",
+   "t": "Support cases with SLA timers and breach flags"
+  },
+  {
+   "id": "SVC-03",
+   "t": "Post-job customer feedback (NPS) captured and reported"
+  },
+  {
+   "id": "SVC-04",
+   "t": "Document vault per customer/site (reports, certificates, SWMS)"
+  },
+  {
+   "id": "PLT-01",
+   "t": "Automation rules engine: when an event happens, do an action; rules can be toggled and show run history"
+  },
+  {
+   "id": "PLT-02",
+   "t": "Global search across customers, sites, leads, jobs, people, suppliers"
+  },
+  {
+   "id": "PLT-03",
+   "t": "Audit log of who changed what, filterable"
+  },
+  {
+   "id": "PLT-04",
+   "t": "Notifications centre with unread counts per user"
+  },
+  {
+   "id": "PLT-05",
+   "t": "CSV import of customers/contacts with validation"
+  },
+  {
+   "id": "PLT-06",
+   "t": "Privacy (APP / NZ Privacy Act): export and erase a person's data on request"
+  },
+  {
+   "id": "PLT-07",
+   "t": "Growth plan view: headcount and capacity vs demand, hiring trigger at 1 to 50 staff"
+  },
+  {
+   "id": "SEC-01",
+   "t": "Customer portal tenancy proved adversarially: customer A cannot reach customer B's jobs, quotes, documents, cases, surveys or search results by URL, search or notification"
+  },
+  {
+   "id": "SEC-02",
+   "t": "Subcontractor and custom-role tenancy proved adversarially: no access to other subcontractors' work orders, bills or to money/people views by direct URL"
+  },
+  {
+   "id": "OPS-07",
+   "t": "Asset lineage: every approved inspection and completed repair writes per-bay history (job, inspector, risk, photo); a QR scan route opens the bay for field staff with its full chain"
+  },
+  {
+   "id": "SCH-07",
+   "t": "Reschedule cascade: moving a booking updates the calendar event, cancels the old reminder, queues a new one and notifies the customer, with no duplicates"
+  },
+  {
+   "id": "SCH-08",
+   "t": "Job duration and travel: bookings take hours from duration and travel by region; overlapping hours for one person are refused while two short jobs in a day fit"
+  },
+  {
+   "id": "SCH-09",
+   "t": "Field 'Today' view for inspectors that works on a 390px phone with no sideways scroll: today's jobs, directions link, pre-start, findings, submit"
+  },
+  {
+   "id": "INT-01",
+   "t": "Integration queue with idempotency and retries: a failed Xero/M365 push retries, never duplicates (same invoice pushed once), and failures are visible"
+  },
+  {
+   "id": "INT-02",
+   "t": "Inbound sync: a simulated Xero payment webhook and an M365 reply update CRM records (invoice paid, lead replied) and reconcile against the queue"
+  },
+  {
+   "id": "CMP-01",
+   "t": "Payroll rules are effective-dated: super guarantee 11.5% before 1 Jul 2025 and 12% from then; KiwiSaver employer 3% (3.5% from 1 Apr 2026); pay runs use the rate for the period"
+  },
+  {
+   "id": "CMP-02",
+   "t": "Line-level tax codes on quotes and invoices (GST on income, GST-free, NZ GST 15%) with tax-exclusive totals that reconcile to the Xero draft"
+  },
+  {
+   "id": "CMP-03",
+   "t": "WHS notifiable-incident logic by jurisdiction: serious injury, illness or dangerous incident triggers a regulator notice (Safe Work state regulator or WorkSafe NZ) with the preserve-the-site rule; minor ones do not"
+  },
+  {
+   "id": "CMP-04",
+   "t": "Retention policy table by record class; privacy erasure also scrubs audit log, outbox and inbox copies of personal data while keeping retained records anonymised"
+  },
+  {
+   "id": "UX-01",
+   "t": "Role-shaped navigation: collapsible groups, office sees at most 9 top-level items expanded by default, field and portal roles see only their few items"
+  },
+  {
+   "id": "UX-02",
+   "t": "Command palette (Ctrl/Cmd+K) to jump to any view or quick-create a lead, job, timesheet or case"
+  }
+ ],
+ "pinned_v2": "2026-12-20 after round 1 judge (openai/gpt-5.2, 37/50)"
 }
