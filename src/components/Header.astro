@@ -4,7 +4,8 @@ import { site } from '../lib/site.js';
 const current = Astro.url.pathname;
 ---
 <a class="skip-link" href="#main">Skip to content</a>
-{!site.live && <div class="launch-bar"><span>Client preview · Built for Australia and New Zealand.</span><a href="/about/">Meet the business <span aria-hidden="true">↗</span></a></div>}
+{site.sandbox && <div class="launch-bar sandbox-bar"><span><b>SANDBOX</b> Sample business. Enquiries go to the CRM playground in your browser, nowhere else.</span><a href="/playground/">Open the CRM playground <span aria-hidden="true">↗</span></a></div>}
+{!site.live && !site.sandbox && <div class="launch-bar"><span>Client preview · Built for Australia and New Zealand.</span><a href="/about/">Meet the business <span aria-hidden="true">↗</span></a></div>}
 <header class="site-header">
   <div class="header-inner">
     <a class="brand-link" href="/" aria-label="RACKVANT homepage"><Brand /></a>

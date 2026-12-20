@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lucas | Rackwise testing</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="Lucas test workspace"><span class="mark" aria-hidden="true">L</span><span>Lucas<small>Rackwise</small></span></a>
+      <nav class="navigation" aria-label="Test workspace">
+        <button type="button" aria-controls="section-job" data-section="job" aria-current="page">Test job</button>
+        <button type="button" aria-controls="section-ai" data-section="ai">AI connection</button>
+        <button type="button" aria-controls="section-billing" data-section="billing">Billing</button>
+        <button type="button" aria-controls="section-support" data-section="support">Testing help</button>
+      </nav>
+    </aside>
+
+    <main>
+      <header class="topbar"><span>Rackwise workspace</span><div class="workspace-controls"><label for="test-role">Test as</label><select id="test-role" disabled><option value="" disabled>Choose a test role</option><option value="office">Rackwise reviewer</option><option value="inspector">Assigned inspector</option><option value="other">Other business</option></select><span class="environment">Local test</span></div></header>
+      <p id="load-error" role="alert" hidden></p>
+      <p id="offline-warning" class="job-error" role="alert" hidden>Connection lost. Previously saved evidence is on this computer. Reconnect before submitting changes.</p>
+
+      <section class="page" id="section-job" aria-labelledby="job-heading">
+        <div class="page-title">
+          <h1 id="job-heading">Test an inspection</h1>
+          <p>Run a fictional Rackwise job through booking, evidence capture and an unsent invoice draft.</p>
+        </div>
+        <p id="job-error" class="job-error" role="alert" hidden></p>
+        <div id="job-empty" class="card" hidden><h2 id="job-empty-title"></h2><p id="job-empty-description"></p></div>
+        <div id="job-workspace" hidden>
+        <article class="card job-card">
+          <div class="job-heading"><div><p class="reference" id="job-reference">Loading…</p><h2 id="job-title">Inspection job</h2></div><span id="job-stage" class="tag"></span></div>
+          <dl class="job-details">
+            <div><dt>Customer</dt><dd id="job-customer"></dd></div>
+            <div><dt>Site</dt><dd id="job-site"></dd></div>
+            <div><dt>Site contact</dt><dd id="job-contact"></dd></div>
+          </dl>
+        </article>
+        <div class="columns">
+          <article class="card">
+            <h2>Job progress</h2>
+            <ol id="job-steps" class="steps"></ol>
+          </article>
+          <article class="card next-card">
+            <h2 id="action-title">Next step</h2>
+            <p id="action-body" aria-live="polite"></p>
+            <form id="workflow-form" hidden><div id="workflow-fields" class="form-fields"></div><button id="save-action" class="primary" type="submit">Save</button></form>
+            <button id="submit-report" class="primary" type="button" hidden>Submit report for review</button>
+            <button id="reset" class="secondary" type="button" hidden>Reset test</button>
+            <p class="note">Changes save locally. Slack, Outlook and Xero actions use fictional data and simulated receipts.</p>
+          </article>
+        </div>
+        <div id="job-detail" aria-label="Job evidence and drafts"></div>
+        <div id="job-coordination" aria-label="Internal job coordination"></div>
+        </div>
+      </section>
+
+      <section class="page" id="section-ai" aria-labelledby="ai-heading" hidden>
+        <div class="page-title"><h1 id="ai-heading">AI connection</h1><p>Use a Rackwise-owned Anthropic API key when you’re ready to test BYOK.</p></div>
+        <article class="card narrow">
+          <h2>Anthropic</h2>
+          <p id="provider-status" class="tag" role="status">Loading…</p>
+          <p>Phill can set the key in the local server configuration and restart Lucas. Keep the key out of email, tickets and screenshots.</p>
+          <button class="primary" id="verify-provider" type="button" disabled>Verify connection</button>
+          <p class="note">Verification lists available models. Requesting a BYOK handoff draft from the test job uses only fictional workflow status and counts and can incur provider usage.</p>
+        </article>
+        <article class="card narrow">
+          <h2>Composio test catalog</h2>
+          <p>Check tool metadata with a Rackwise test key. Messages, email drafts, appointments and invoices stay simulated.</p>
+          <button class="secondary" id="composio-check" type="button">Check Composio catalog</button>
+          <p id="composio-result" role="status"></p>
+        </article>
+      </section>
+
+      <section class="page" id="section-billing" aria-labelledby="billing-heading" hidden>
+        <div class="page-title"><h1 id="billing-heading">Billing</h1><p>Rackwise owns the required provider subscriptions and takes over their payments directly.</p></div>
+        <article class="card billing-summary"><div><h2>CRM maintenance</h2><p id="maintenance-status"></p></div><strong id="maintenance-price"></strong></article>
+        <article class="card table-card">
+          <table>
+            <caption>Provider costs to confirm</caption>
+            <thead><tr><th scope="col">Provider</th><th scope="col">Used for</th><th scope="col">Setup status</th></tr></thead>
+            <tbody id="vendors"></tbody>
+          </table>
+        </article>
+      </section>
+
+      <section class="page" id="section-support" aria-labelledby="support-heading" hidden>
+        <div class="page-title"><h1 id="support-heading">Testing help</h1><p>Phill is the contact for issues you find during the walkthrough.</p></div>
+        <article class="card narrow">
+          <h2>Report a test issue</h2>
+          <p id="support-status">Checking the support route…</p>
+          <p>Record the test job, what you expected, what happened and the time. Use fictional data in any screenshots.</p>
+          <button class="primary" id="copy-issue" type="button" disabled>Copy issue template</button>
+          <p id="copy-status" role="status"></p>
+          <textarea id="issue-template" aria-label="Test issue template" rows="7" hidden readonly></textarea>
+        </article>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

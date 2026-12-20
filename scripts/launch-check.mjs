@@ -14,6 +14,7 @@ try {
 if (env.PUBLIC_ABN && !/^\d{11}$/.test(env.PUBLIC_ABN.replace(/\s/g,''))) errors.push('PUBLIC_ABN: eleven digits required');
 for (const key of ['PUBLIC_CONTACT_EMAIL','LEAD_TO_EMAIL']) if (env[key] && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(env[key])) errors.push(`${key}: invalid email format`);
 if (env.PUBLIC_TURNSTILE_SITE_KEY && (env.PUBLIC_TURNSTILE_SITE_KEY.startsWith('1x000') || env.PUBLIC_TURNSTILE_SITE_KEY.startsWith('2x000') || env.PUBLIC_TURNSTILE_SITE_KEY.startsWith('3x000'))) errors.push('PUBLIC_TURNSTILE_SITE_KEY: Cloudflare test key cannot be used for launch');
+if (env.PUBLIC_SANDBOX_MODE === 'true') errors.push('PUBLIC_SANDBOX_MODE: the sandbox playground must never be launched as the production site');
 const days = Number(env.PUBLIC_PRIVACY_RETENTION_DAYS || 90);
 if (!Number.isInteger(days) || days < 1 || days > 3650) errors.push('PUBLIC_PRIVACY_RETENTION_DAYS: valid operator-reviewed period required');
 // Publishing a client demonstration is distinct from opening operational services.
