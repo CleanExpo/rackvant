@@ -857,6 +857,7 @@ A['lead-email'] = el => {
 };
 A['convert-lead'] = el => {
   const l = lead(el.dataset.id);
+  if (l.customerId) return toast(`${l.company} is already a customer.`);
   const nz = /new zealand|\bnz\b/i.test(l.location);
   modal('Convert to customer + inspection job', field('cname', 'Customer name', { value: l.company }) + `<div class="row">${field('country', 'Country', { options: [['AU', 'Australia'], ['NZ', 'New Zealand']], value: nz ? 'NZ' : 'AU' })}${field('abn', nz ? 'NZBN (optional)' : 'ABN (optional)', { required: false })}</div>` + field('sname', 'Site name', { value: l.location.split(',')[0] + ' site' }) + field('address', 'Site address', { value: l.location }) + `<div class="row">${field('runs', 'Rack runs', { type: 'number', value: 2, attrs: 'min="1" max="12"' })}${field('bays', 'Bays per run', { type: 'number', value: 6, attrs: 'min="1" max="40"' })}</div>`, 'Create', v => {
     const c = { id: next('customer', 'C-00'), name: v.cname, abn: v.country === 'AU' ? v.abn : '', nzbn: v.country === 'NZ' ? v.abn : '', country: v.country, industry: 'Not recorded', contacts: [{ name: l.name, role: 'Enquirer', email: l.email, phone: l.phone }] };
