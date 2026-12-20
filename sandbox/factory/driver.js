@@ -1,0 +1,76 @@
+// Runs inside the playground page (window.RV). Plays each job's steps through the same action
+// handlers the buttons call, so the CRM's own rules decide; nothing here re-implements them.
+// Called as: await page.evaluate(runBatch, jobs)
+export async function runBatch(jobs) {
+  const kit = window.RV;
+  const toastEl = document.querySelector('#toast');
+  const dlg = document.querySelector('#modal');
+  const form = document.querySelector('#modal-form');
+  const errors = [];
+  window.addEventListener('error', e => errors.push(String(e.message || e.error)));
+  const origErr = console.error;
+  console.error = (...a) => { errors.push(a.map(x => (x && x.message) || String(x)).join(' ').slice(0, 200)); };
+  const out = [];
+  for (const spec of jobs) {
+    const trace = [];
+    let leadId = null, jobId = null;
+    const t0 = performance.now();
+    const fp = () => { const S = kit.S; const j = jobId && S.jobs.find(x => x.id === jobId); return JSON.stringify([j, S.leads.length, S.customers.length, S.outbox.length, leadId && S.leads.find(l => l.id === leadId)?.stage]); };
+    for (const st of spec.steps) {
+      const s0 = performance.now();
+      errors.length = 0; toastEl.textContent = '';
+      kit.setRole(st.role);
+      const before = fp();
+      let thrown = null;
+      try {
+        if (st.act === 'inbox-lead') {
+          localStorage.setItem('rackvant-sandbox-inbox', JSON.stringify([{ ...st.values, at: new Date().toISOString() }]));
+          window.dispatchEvent(new Event('focus'));
+          const l = kit.S.leads.find(x => x.email === st.values.email && x.company === st.values.company);
+          leadId = l?.id || null;
+        } else {
+          const j = jobId ? kit.S.jobs.find(x => x.id === jobId) : null;
+          const el = { dataset: { id: st.act === 'convert-lead' ? leadId : jobId }, disabled: false, closest: () => null };
+          if (st.act === 'finding-notice') el.dataset.f = j?.findings[st.values.k]?.id;
+          const fn = kit.A[st.act];
+          if (!fn) throw new Error(`no action ${st.act}`);
+          fn(el);
+          if (dlg.open) {
+            const v = { ...st.values };
+            if (st.act === 'prestart-sign') { const boxes = [...form.querySelectorAll('input[type=checkbox][name^="c"]')]; boxes.forEach((b, i) => { b.checked = v.tick === 'all' || i < boxes.length - 1; }); delete v.tick; }
+            if (st.act === 'job-finding') { const as = kit.S.assets.filter(a => a.siteId === j.siteId); v.asset = as[v.bay % as.length]?.id; delete v.bay; }
+            for (const [k, val] of Object.entries(v)) {
+              const f = form.elements.namedItem(k); if (!f) continue;
+              if (f.type === 'checkbox') f.checked = !!val; else f.value = String(val);
+            }
+            form.querySelector('button[value="ok"]').click();
+            if (dlg.open) dlg.close();
+          }
+          if (st.act === 'convert-lead') { const l = kit.S.leads.find(x => x.id === leadId); const jj = l?.customerId && kit.S.jobs.find(x => x.customerId === l.customerId); jobId = jj?.id || null; }
+        }
+      } catch (e) { thrown = String(e.message || e).slice(0, 200); }
+      const after = fp();
+      const toast = toastEl.textContent;
+      const crash = thrown || errors[0] || (/went wrong/i.test(toast) ? toast : null);
+      const got = crash ? 'crash' : before === after ? 'unchanged' : 'changed';
+      trace.push({ role: st.role, act: st.act, expect: st.expect, got, toast: toast.slice(0, 160), error: crash || undefined, ms: Math.round(performance.now() - s0), note: st.note });
+    }
+    const S = kit.S;
+    const j = jobId && S.jobs.find(x => x.id === jobId);
+    const site = j && S.sites.find(s => s.id === j.siteId);
+    const cust = j && S.customers.find(c => c.id === j.customerId);
+    out.push({
+      id: spec.id, twists: spec.twists, expect: spec.expect, trace, ms: Math.round(performance.now() - t0),
+      xss: !!window.__xss, leadId, jobId,
+      job: j ? JSON.parse(JSON.stringify(j)) : null,
+      site: site ? { lastInspected: site.lastInspected, nextDue: site.nextDue } : null,
+      customer: cust ? { country: cust.country, name: cust.name } : null,
+      assets: site ? S.assets.filter(a => a.siteId === site.id).map(a => ({ id: a.id, status: a.status })) : [],
+      outbox: S.outbox.filter(o => o.ref === jobId || o.ref === leadId).map(o => ({ channel: o.channel, kind: o.kind, to: o.to, status: o.status, body: (o.body || '').slice(0, 600) })),
+      viewHasInjectedImg: !!document.querySelector('#view img[src="x"]'),
+    });
+    window.__xss = false;
+  }
+  console.error = origErr;
+  return out;
+}
