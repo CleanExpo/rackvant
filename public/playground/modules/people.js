@@ -1019,7 +1019,8 @@ function install(k) {
     const cur = person(jobStaffId(j));
     const opts = P().staff.filter(p => p.skills.includes('inspection') && p.status !== 'inactive').map(p => [p.id, `${p.name}${qualified(p.id, 'inspection').ok ? '' : ' (blocked)'}`]);
     const h = totalHours(j);
-    const alt = freeSlots(kit.addDays(kit.today(), 1), 10, 'inspection', { hours: h > VISIT_MAX ? VISIT_SPLIT : h, siteId: j.siteId, exceptJobId: j.id, staffId: cur?.id }).filter(s => `${s.date}T${s.start}` !== j.booking.at).slice(0, 4);
+    const others = days => freeSlots(kit.addDays(kit.today(), 1), days, 'inspection', { hours: h > VISIT_MAX ? VISIT_SPLIT : h, siteId: j.siteId, exceptJobId: j.id, staffId: cur?.id }).filter(s => `${s.date}T${s.start}` !== j.booking.at).slice(0, 4);
+    const near = others(10), alt = near.length ? near : others(60); // a full fortnight must not leave the form suggesting the booking it already has
     kit.modal(`Reschedule ${j.id}`, `<div class="row">${kit.field('date', 'New date', { type: 'date', value: alt[0]?.date || bookingDate(j) })}${kit.field('start', 'Arrive', { type: 'time', value: alt[0]?.start || j.booking.at.slice(11, 16) })}</div><div class="row">${kit.field('staffId', 'Inspector', { options: opts, value: cur?.id })}${kit.field('hours', 'Hours on site', { type: 'number', value: h, attrs: 'min="0.5" max="80" step="0.25"' })}</div>` + kit.field('reason', 'Why is it moving? (goes in the customer notice)', { value: 'Site asked for a different day', required: false }), 'Move booking', v => {
       mustManage();
       kit.rule(j.stage === 'booked', `${j.id} is ${j.stage}; only booked jobs can be moved.`);
