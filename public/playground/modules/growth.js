@@ -49,7 +49,8 @@ function fallbackSlots(from, days, jobType) {
     for (const s of staff) for (const start of SLOT_STARTS) out.push({ date, start, staffId: s.id });
   }
   // the host's own job bookings block the inspector named on the job
-  return out.filter(s => !kit.S.jobs.some(j => j.booking?.at?.slice(0, 10) === s.date && overlaps(toMin(j.booking.at.slice(11, 16)), toMin(j.booking.at.slice(11, 16)) + SLOT_MINUTES, toMin(s.start), toMin(s.start) + SLOT_MINUTES) && j.inspector === staffName(s.staffId)));
+  const laterDay = (j, s) => (j.booking?.moreDays || []).some(v => v.date === s.date && overlaps(toMin(v.start), toMin(v.start) + v.hours * 60, toMin(s.start), toMin(s.start) + SLOT_MINUTES)) && j.inspector === staffName(s.staffId);
+  return out.filter(s => !kit.S.jobs.some(j => laterDay(j, s)) && !kit.S.jobs.some(j => j.booking?.at?.slice(0, 10) === s.date && overlaps(toMin(j.booking.at.slice(11, 16)), toMin(j.booking.at.slice(11, 16)) + SLOT_MINUTES, toMin(s.start), toMin(s.start) + SLOT_MINUTES) && j.inspector === staffName(s.staffId)));
 }
 function rawSlots(from, days, jobType) {
   try {

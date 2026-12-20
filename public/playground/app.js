@@ -725,7 +725,7 @@ V.calendar = () => {
   const first = new Date(y, m - 1, 1);
   const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
   const evs = [
-    ...S.jobs.filter(j => j.booking).map(j => ({ d: j.booking.at.slice(0, 10), text: `${j.booking.at.slice(11, 16)} ${j.type === 'repair' ? 'Repair' : 'Inspect'}: ${site(j.siteId).name}`, cls: j.type === 'repair' ? 'repair' : '', to: `#/job/${j.id}` })),
+    ...S.jobs.filter(j => j.booking).flatMap(j => [{ date: j.booking.at.slice(0, 10), start: j.booking.at.slice(11, 16) }, ...(j.booking.moreDays || [])].map(v => [j, v])).map(([j, v]) => ({ d: v.date, text: `${v.start} ${j.type === 'repair' ? 'Repair' : 'Inspect'}: ${site(j.siteId).name}`, cls: j.type === 'repair' ? 'repair' : '', to: `#/job/${j.id}` })),
     ...S.sites.map(s => ({ d: s.nextDue, text: `Due: ${s.name}`, cls: 'due', to: `#/site/${s.id}` })),
   ];
   let cells = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div class="head">${d}</div>`).join('');
@@ -1013,7 +1013,7 @@ A['job-approve'] = el => wrap(() => {
     if (f.risk !== 'green') f.action = 'open';
   }
   for (const a of S.assets.filter(x => x.siteId === s.id && x.status === 'unknown')) a.status = 'green';
-  s.lastInspected = (j.booking?.at || today()).slice(0, 10); s.nextDue = addDays(s.lastInspected, 365);
+  s.lastInspected = j.booking?.moreDays?.at(-1)?.date || (j.booking?.at || today()).slice(0, 10); s.nextDue = addDays(s.lastInspected, 365);
   const c = customer(j.customerId);
   send('Outlook', 'Email draft', c.contacts[0]?.email || c.name, `Racking inspection report ${j.id}`, `Hi ${c.contacts[0]?.name || ''},\n\nYour inspection report for ${s.name} is ready in the RACKVANT portal.\n${j.findings.filter(f => f.risk === 'red').length} red, ${j.findings.filter(f => f.risk === 'amber').length} amber findings. We'll send a repair quote separately.\n\nRACKVANT`, j.id, 'Draft (not sent)');
   jobAct(j, `Report approved by ${who().label}. Next inspection due ${fmtDate(s.nextDue)}`);

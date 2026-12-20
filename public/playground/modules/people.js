@@ -115,6 +115,13 @@ function hoursWhy(j) {
   return `${bays} bays × ${HOURS_PER_BAY} h a bay${bays * HOURS_PER_BAY < MIN_JOB_HOURS ? `, minimum ${MIN_JOB_HOURS} h` : ''}`;
 }
 const estHours = j => Number(j?.booking?.hours) || jobHours(j);
+// A site too big for one day is visited over several: booking.at/hours is day 1, booking.moreDays the rest.
+const VISIT_MAX = 10, VISIT_SPLIT = 8;
+const totalHours = j => Number(j?.booking?.totalHours) || estHours(j);
+const visits = j => !j?.booking?.at ? [] : [{ date: j.booking.at.slice(0, 10), start: j.booking.at.slice(11, 16), hours: estHours(j) }, ...(j.booking.moreDays || [])];
+const visitOn = (j, date) => visits(j).find(v => v.date === date);
+const lastVisit = j => visits(j).at(-1)?.date;
+const daysText = j => visits(j).length > 1 ? `${visits(j).length} days on site: ${visits(j).map(v => `${kit.fmtDate(v.date)} ${v.start} (${v.hours} h)`).join(', ')}` : '';
 const toMin = t => { const [h, m] = String(t || '').split(':').map(Number); return h * 60 + (m || 0); };
 const toTime = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
 const fmtMins = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
@@ -200,9 +207,10 @@ function dayBlock(p, date) {
 function commitments(staffId, date, exceptJobId) {
   const out = [];
   for (const j of kit.S.jobs) {
-    if (j.id === exceptJobId || !j.booking?.at || bookingDate(j) !== date || jobStaffId(j) !== staffId) continue;
-    const from = toMin(j.booking.at.slice(11, 16));
-    out.push({ from, to: from + Math.round(estHours(j) * 60), region: siteRegion(kit.site(j.siteId)), label: `${j.id} at ${kit.site(j.siteId)?.name || 'site'}`, ref: j.id });
+    const vis = j.id === exceptJobId || jobStaffId(j) !== staffId ? null : visitOn(j, date);
+    if (!vis) continue;
+    const from = toMin(vis.start);
+    out.push({ from, to: from + Math.round(vis.hours * 60), region: siteRegion(kit.site(j.siteId)), label: `${j.id} at ${kit.site(j.siteId)?.name || 'site'}`, ref: j.id });
   }
   for (const b of kit.S.growth?.bookings || []) if (b.staffId === staffId && b.date === date && ['provisional', 'confirmed'].includes(b.status) && !b.jobId) out.push({ from: toMin(b.start), to: b.end ? toMin(b.end) : toMin(b.start) + 120, region: regionOf(kit.lead(b.leadId)?.location), label: `online booking ${b.id}`, ref: b.id });
   for (const b of kit.S.growth?.busy || []) if (b.staffId === staffId && b.date === date) out.push({ from: toMin(b.start), to: toMin(b.end), region: null, label: 'Outlook busy time', ref: b.id });
@@ -298,26 +306,34 @@ function assign(jobId, staffId, date, start = '08:00', hours, opts = {}) {
   const q = qualified(staffId, 'inspection'); kit.rule(q.ok, q.why);
   kit.rule(/^\d{2}:\d{2}$/.test(start || ''), 'Enter a start time like 08:00.');
   kit.rule(/^\d{4}-\d{2}-\d{2}$/.test(date || '') && date >= kit.today(), 'That day has passed. Pick today or a later date.');
-  const h = Number(hours) > 0 ? Math.round(Number(hours) * 4) / 4 : estHours(j);
-  kit.rule(h >= 0.5 && h <= 10, 'A booking is between half an hour and 10 hours on site. Split a bigger site over several days.');
-  const prev = j.stage === 'booked' && j.booking?.at ? { at: j.booking.at, staffId: jobStaffId(j), hours: estHours(j), name: person(jobStaffId(j))?.name || j.inspector } : null;
-  if (prev) kit.rule(!(prev.at === `${date}T${start}` && prev.staffId === staffId && prev.hours === h), 'That is the booking it already has. Pick a new time or person.');
+  const total = Number(hours) > 0 ? Math.round(Number(hours) * 4) / 4 : totalHours(j);
+  kit.rule(total >= 0.5 && total <= 80, 'A booking is between half an hour and 80 hours on site.');
+  const h = total > VISIT_MAX ? VISIT_SPLIT : total; // day 1; the rest follows on this person's next free days
+  const prev = j.stage === 'booked' && j.booking?.at ? { at: j.booking.at, staffId: jobStaffId(j), hours: totalHours(j), name: person(jobStaffId(j))?.name || j.inspector } : null;
+  if (prev) kit.rule(!(prev.at === `${date}T${start}` && prev.staffId === staffId && prev.hours === total), 'That is the booking it already has. Pick a new time or person.');
   const a = isAvailable(staffId, date, { start, hours: h, siteId: j.siteId, exceptJobId: j.id }); kit.rule(a.ok, a.why);
+  const moreDays = [];
+  for (let left = total - h, d = date, i = 0; left > 0; i++) {
+    kit.rule(i < 60, `${p.name} does not have enough free days in the next 60 to finish this ${total} h site. Pick another start or person.`);
+    d = kit.addDays(d, 1); const dayHours = Math.min(VISIT_SPLIT, left);
+    if (isAvailable(staffId, d, { start, hours: dayHours, siteId: j.siteId, exceptJobId: j.id }).ok) { moreDays.push({ date: d, start, hours: dayHours }); left -= dayHours; }
+  }
   const s = kit.site(j.siteId), c = kit.customer(j.customerId);
   const trip = travelPlan(p, date, toMin(start), siteRegion(s), j.id);
   const old = j.booking || {};
-  j.booking = { ...old, at: `${date}T${start}`, end: toTime(toMin(start) + Math.round(h * 60)), calendarId: old.calendarId || `OUT-CAL-${kit.next('cal', '')}`, hours: h, staffId, travelMins: trip.mins, travelFrom: trip.from };
+  j.booking = { ...old, at: `${date}T${start}`, end: toTime(toMin(start) + Math.round(h * 60)), calendarId: old.calendarId || `OUT-CAL-${kit.next('cal', '')}`, hours: h, staffId, travelMins: trip.mins, travelFrom: trip.from, totalHours: moreDays.length ? total : undefined, moreDays: moreDays.length ? moreDays : undefined };
+  const span = daysText(j);
   j.inspector = p.label; j.inspectorId = p.id;
   if (j.stage === 'quoted') { j.stage = 'booked'; if (j.quote) j.quote.state = 'ACCEPTED'; }
   const when = kit.fmtDateTime(j.booking.at);
-  const evTo = `${p.email}; Shared inspections calendar`, evSubject = `Inspection: ${s.name} (${j.id})`, evBody = eventText(j, p, date, start, h, trip);
+  const evTo = `${p.email}; Shared inspections calendar`, evSubject = `Inspection: ${s.name} (${j.id})`, evBody = eventText(j, p, date, start, h, trip) + (span ? `\n${span}` : '');
   const smsBody = `RACKVANT: reminder, ${firstName(p)} arrives ${kit.fmtDate(date)} at ${start} for your racking inspection at ${s.name}. Reply STOP to opt out.\n(Queued to send ${kit.fmtDate(prevWorkDay(date))} 9:00 am)`;
   const smsStatus = `Scheduled for ${prevWorkDay(date)} 09:00 (simulated)`;
   if (!prev) {
     j.booking.eventOb = kit.send('Outlook', 'Calendar event', evTo, evSubject, evBody, j.id).id;
-    j.booking.noticeOb = kit.send('Outlook', 'Booking confirmation draft', c.contacts[0]?.email || c.name, `Racking inspection confirmed: ${kit.fmtDate(date)}`, `Hi ${c.contacts[0]?.name || ''},\n\nYour racking inspection at ${s.name} is booked for ${when}. ${firstName(p)} from RACKVANT will arrive at ${start} and needs about ${h} hours on site.\n\nPlease reply in writing to confirm aisles will be clear and forklift traffic paused in the runs being inspected.\n\nKind regards,\nRACKVANT`, j.id, 'Draft (not sent)').id;
+    j.booking.noticeOb = kit.send('Outlook', 'Booking confirmation draft', c.contacts[0]?.email || c.name, `Racking inspection confirmed: ${kit.fmtDate(date)}`, `Hi ${c.contacts[0]?.name || ''},\n\nYour racking inspection at ${s.name} is booked for ${when}. ${firstName(p)} from RACKVANT will arrive at ${start} and needs about ${total} hours on site${span ? ` over ${moreDays.length + 1} days.\n${span}` : ''}.\n\nPlease reply in writing to confirm aisles will be clear and forklift traffic paused in the runs being inspected.\n\nKind regards,\nRACKVANT`, j.id, 'Draft (not sent)').id;
     j.booking.smsOb = kit.send('SMS', 'Day-before reminder (scheduled)', c.contacts[0]?.phone || 'site contact', `Reminder for ${kit.fmtDate(date)}`, smsBody, j.id, smsStatus).id;
-    kit.jobAct(j, `Booked for ${when} to ${j.booking.end} (${h} h) with ${p.name}; travel ${fmtMins(trip.mins)} from ${trip.from}`);
+    kit.jobAct(j, `Booked for ${when} to ${j.booking.end} (${h} h) with ${p.name}${span ? `; ${span}` : ''}; travel ${fmtMins(trip.mins)} from ${trip.from}`);
     kit.emit('people:assigned', { job: j, staffId, date });
     return j;
   }
@@ -334,7 +350,7 @@ function assign(jobId, staffId, date, start = '08:00', hours, opts = {}) {
   const sms = kit.send('SMS', 'Day-before reminder (scheduled)', c.contacts[0]?.phone || 'site contact', `Reminder for ${kit.fmtDate(date)}`, smsBody, j.id, smsStatus);
   for (const o of kit.S.outbox.filter(x => customerNotice(x, j.id))) { o.status = 'Superseded (not sent)'; o.supersededAt = stamp; }
   const reason = String(opts.reason || '').trim();
-  const notice = kit.send('Outlook', 'Reschedule notice draft', c.contacts[0]?.email || c.name, `Racking inspection moved to ${kit.fmtDate(date)} ${start}`, `Hi ${c.contacts[0]?.name?.split(' ')[0] || ''},\n\nWe need to move your racking inspection at ${s.name}.\n\nWas: ${kit.fmtDateTime(prev.at)}\nNow: ${when} to ${j.booking.end} with ${p.name}${reason ? `\nWhy: ${reason}` : ''}\n\n${moved ? 'Because the day has changed, please reply in writing again to confirm aisles will be clear and forklift traffic paused in the runs being inspected on the new day.' : 'Everything else stays the same.'}\n\nSorry for the change, and thanks for your patience.\nRACKVANT`, j.id, 'Draft (not sent)');
+  const notice = kit.send('Outlook', 'Reschedule notice draft', c.contacts[0]?.email || c.name, `Racking inspection moved to ${kit.fmtDate(date)} ${start}`, `Hi ${c.contacts[0]?.name?.split(' ')[0] || ''},\n\nWe need to move your racking inspection at ${s.name}.\n\nWas: ${kit.fmtDateTime(prev.at)}\nNow: ${when} to ${j.booking.end} with ${p.name}${span ? `\n${span}` : ''}${reason ? `\nWhy: ${reason}` : ''}\n\n${moved ? 'Because the day has changed, please reply in writing again to confirm aisles will be clear and forklift traffic paused in the runs being inspected on the new day.' : 'Everything else stays the same.'}\n\nSorry for the change, and thanks for your patience.\nRACKVANT`, j.id, 'Draft (not sent)');
   Object.assign(j.booking, { eventOb: ev.id, smsOb: sms.id, noticeOb: notice.id, reschedules: (old.reschedules || 0) + 1, previous: [...(old.previous || []), { at: prev.at, staffId: prev.staffId, hours: prev.hours, movedAt: stamp, reason }] });
   const cleared = [];
   if (moved && j.acknowledgement) { (j.ackHistory ||= []).push({ ...j.acknowledgement, forDate: prev.at.slice(0, 10) }); j.acknowledgement = null; cleared.push('site reply (ask the site to confirm the new day)'); }
@@ -507,10 +523,10 @@ function vDispatch() {
   const unbooked = kit.S.jobs.filter(j => j.type === 'inspection' && ['enquiry', 'quoted'].includes(j.stage));
   const mgr = isManager();
   const cell = (p, d) => {
-    const jobs = kit.S.jobs.filter(j => j.booking && bookingDate(j) === d && jobStaffId(j) === p.id).sort((a, b) => a.booking.at.localeCompare(b.booking.at));
+    const jobs = kit.S.jobs.filter(j => visitOn(j, d) && jobStaffId(j) === p.id).sort((a, b) => visitOn(a, d).start.localeCompare(visitOn(b, d).start));
     const lv = onLeave(p.id, d);
     const hol = holiday(d, p.country);
-    const bits = jobs.map(j => { const from = toMin(j.booking.at.slice(11, 16)); return `<div class="evrow"><a class="ev ${j.type === 'repair' ? 'repair' : ''}" href="#/job/${j.id}" title="${esc(kit.site(j.siteId)?.name)} · ${estHours(j)} h on site">${esc(toTime(from))}–${esc(toTime(from + Math.round(estHours(j) * 60)))} ${esc(j.id)}<br>${esc(kit.site(j.siteId)?.name)}</a>${mgr && j.stage === 'booked' ? `<button class="btn small dmove" data-act="job-reschedule" data-id="${j.id}" title="Move ${esc(j.id)} to another time or person">Move</button>` : ''}</div>`; }).join('');
+    const bits = jobs.map(j => { const vis = visitOn(j, d), from = toMin(vis.start); return `<div class="evrow"><a class="ev ${j.type === 'repair' ? 'repair' : ''}" href="#/job/${j.id}" title="${esc(kit.site(j.siteId)?.name)} · ${vis.hours} h on site">${esc(toTime(from))}–${esc(toTime(from + Math.round(vis.hours * 60)))} ${esc(j.id)}<br>${esc(kit.site(j.siteId)?.name)}</a>${mgr && j.stage === 'booked' ? `<button class="btn small dmove" data-act="job-reschedule" data-id="${j.id}" title="Move ${esc(j.id)} to another time or person">Move</button>` : ''}</div>`; }).join('');
     const free = !lv && !hol ? freeHours(p, d) : 0;
     const mark = lv ? `<span class="tag grey">${esc(lv.kind.split(' ')[0])} leave</span>` : hol ? `<span class="tag grey">${esc(hol)}</span>` : jobs.length ? `<span class="small muted">${hrs(free)} free</span>` : '';
     return `<td class="dcell ${lv || hol ? 'off' : ''}" data-staff="${p.id}" data-date="${d}">${mark}${bits}${mgr ? `<button class="btn small dplus" data-act="dispatch-assign" data-staff="${p.id}" data-date="${d}" title="Book ${esc(p.name)} on ${kit.fmtDate(d)}">+</button>` : ''}</td>`;
@@ -543,10 +559,10 @@ function defaultDay() { const t = kit.today(); return isWorkDay(t) ? t : workDay
 const DONE = ['review', 'approved', 'invoiced', 'paid', 'closed', 'completed'];
 // Everything on one person's day, with minutes from midnight: job blocks, the travel before each, other busy time.
 function dayPlan(p, date) {
-  const jobs = kit.S.jobs.filter(j => j.booking?.at && bookingDate(j) === date && jobStaffId(j) === p.id).sort((a, b) => a.booking.at.localeCompare(b.booking.at));
+  const jobs = kit.S.jobs.filter(j => visitOn(j, date) && jobStaffId(j) === p.id).sort((a, b) => visitOn(a, date).start.localeCompare(visitOn(b, date).start));
   const blocks = [];
   for (const j of jobs) {
-    const from = toMin(j.booking.at.slice(11, 16)), to = from + Math.round(estHours(j) * 60);
+    const vis = visitOn(j, date), from = toMin(vis.start), to = from + Math.round(vis.hours * 60);
     const region = siteRegion(kit.site(j.siteId));
     const trip = j.booking.travelMins != null && j.booking.travelFrom ? { mins: j.booking.travelMins, from: j.booking.travelFrom, how: travelHow(j.booking.travelMins) } : travelPlan(p, date, from, region, j.id);
     if (trip.mins) blocks.push({ kind: 'travel', from: from - trip.mins, to: from, mins: trip.mins, label: `Travel ${fmtMins(trip.mins)}`, why: `from ${trip.from} (${trip.how})`, job: j });
@@ -644,7 +660,7 @@ function techMatchesLic(t, cat) {
 }
 function nextJob(p) {
   const today = kit.today();
-  return kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking?.at && j.stage === 'booked' && bookingDate(j) >= today).sort((a, b) => a.booking.at.localeCompare(b.booking.at))[0];
+  return kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking?.at && j.stage === 'booked' && lastVisit(j) >= today).sort((a, b) => a.booking.at.localeCompare(b.booking.at))[0];
 }
 function utilisation(from, days) {
   const field = P().staff.filter(p => p.status !== 'inactive' && isFieldPerson(p) && !onboardLeft(p).length);
@@ -703,12 +719,12 @@ function vToday(id) {
   const p = (id && isManager() ? person(id) : null) || me();
   const day = kit.today();
   if (!p) return kit.head('Today', 'This role is not linked to a team member. Managers can open #/today/P-03 to see someone\'s day.');
-  const jobs = kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking?.at && bookingDate(j) === day).sort((a, b) => a.booking.at.localeCompare(b.booking.at));
+  const jobs = kit.S.jobs.filter(j => jobStaffId(j) === p.id && visitOn(j, day)).sort((a, b) => visitOn(a, day).start.localeCompare(visitOn(b, day).start));
   const next = kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking?.at && bookingDate(j) > day && j.stage === 'booked').sort((a, b) => a.booking.at.localeCompare(b.booking.at)).slice(0, 3);
   const blocked = dayBlock(p, day);
   const card = j => {
     const s = kit.site(j.siteId), c = kit.customer(j.customerId);
-    const from = toMin(j.booking.at.slice(11, 16)), to = from + Math.round(estHours(j) * 60);
+    const vis = visitOn(j, day), from = toMin(vis.start), to = from + Math.round(vis.hours * 60);
     const trip = travelPlan(p, day, from, siteRegion(s), j.id);
     const booked = j.stage === 'booked';
     const missing = j.findings.filter(f => !f.photo).length, redOpen = j.findings.filter(f => f.risk === 'red' && !f.notice).length;
@@ -757,7 +773,7 @@ function vMe() {
   const p = me();
   if (!p) return kit.head('My time, leave and tickets', 'This role is not linked to a team member.');
   const ts = P().timesheets.filter(t => t.staffId === p.id).sort((a, b) => b.date.localeCompare(a.date));
-  const mine = kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking && bookingDate(j) >= kit.today()).sort((a, b) => a.booking.at.localeCompare(b.booking.at));
+  const mine = kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking && lastVisit(j) >= kit.today()).sort((a, b) => a.booking.at.localeCompare(b.booking.at));
   return kit.head(`Hi ${firstName(p)}`, 'Your bookings, timesheets, leave and tickets.', kit.btn('ts-new', '+ Timesheet', 'primary') + kit.btn('leave-new', '+ Leave request') + kit.btn('whs-new', 'Report a hazard')) +
   `<div class="grid g2"><div class="card"><h3>Your upcoming site visits</h3><ul class="list">${mine.map(j => `<li><span><a href="#/job/${j.id}">${esc(j.id)}</a> · ${esc(kit.site(j.siteId)?.name)}<br><span class="small muted">${kit.fmtDateTime(j.booking.at)}</span></span>${j.prestart ? pill('pre-start signed', 'green') : pill('pre-start to sign', 'amber')}</li>`).join('') || '<li class="muted">Nothing booked.</li>'}</ul></div>
   <div class="card"><h3>Your tickets</h3><ul class="list">${p.licences.map(l => { const s = licStatus(l); return `<li><span>${esc(l.kind)}</span>${pill(s.text, s.cls)}</li>`; }).join('')}</ul></div></div>
@@ -836,7 +852,7 @@ function growthWeeks() {
     const ws = kit.addDays(start, w * 7), we = kit.addDays(ws, 6);
     let cap = 0;
     for (const p of field) { const days = workDaysBetween(ws, kit.addDays(ws, 4), p.country).filter(d => !onLeave(p.id, d)); cap += (p.hoursPerWeek / 5) * days.length * p.fieldShare * (qualified(p.id, 'inspection').ok ? 1 : 0); }
-    const booked = kit.sum(kit.S.jobs.filter(j => j.booking && bookingDate(j) >= ws && bookingDate(j) <= we), j => estHours(j));
+    const booked = kit.sum(kit.S.jobs.flatMap(visits).filter(v => v.date >= ws && v.date <= we), v => v.hours);
     const due = kit.S.sites.filter(s => s.nextDue >= ws && s.nextDue <= we && !kit.S.jobs.some(j => j.siteId === s.id && j.booking && bookingDate(j) >= kit.addDays(s.nextDue, -60)));
     const dueHours = kit.sum(due, s => jobHours({ type: 'inspection', siteId: s.id }));
     const demand = booked + dueHours + Number(P().extraDemand || 0);
@@ -904,7 +920,7 @@ function bookingCard(j) {
   if (!j.booking?.at || !['booked', 'review'].includes(j.stage)) return '';
   const p = person(jobStaffId(j)); const from = toMin(j.booking.at.slice(11, 16)); const h = estHours(j);
   const trip = j.booking.travelMins != null ? { mins: j.booking.travelMins, from: j.booking.travelFrom } : p ? travelPlan(p, bookingDate(j), from, siteRegion(kit.site(j.siteId)), j.id) : null;
-  return `<div class="gate" id="booking-card"><b>On site ${kit.fmtDate(bookingDate(j))} ${toTime(from)}–${toTime(from + Math.round(h * 60))} · ${h} h</b><p>${esc(hoursWhy(j))}${trip ? ` · travel ${fmtMins(trip.mins)} from ${esc(trip.from)}` : ''}${j.booking.calendarId ? ` · Outlook event ${esc(j.booking.calendarId)}${j.booking.reschedules ? ` (moved ${j.booking.reschedules} time${j.booking.reschedules === 1 ? '' : 's'})` : ''}` : ''}</p></div>`;
+  return `<div class="gate" id="booking-card"><b>On site ${kit.fmtDate(bookingDate(j))} ${toTime(from)}–${toTime(from + Math.round(h * 60))} · ${h} h</b><p>${daysText(j) ? `<b>${esc(daysText(j))}</b><br>` : ''}${esc(hoursWhy(j))}${trip ? ` · travel ${fmtMins(trip.mins)} from ${esc(trip.from)}` : ''}${j.booking.calendarId ? ` · Outlook event ${esc(j.booking.calendarId)}${j.booking.reschedules ? ` (moved ${j.booking.reschedules} time${j.booking.reschedules === 1 ? '' : 's'})` : ''}` : ''}</p></div>`;
 }
 
 // ---------- install ----------
@@ -984,14 +1000,16 @@ function install(k) {
     const opts = P().staff.filter(p => p.skills.includes('inspection') && p.status !== 'inactive').map(p => [p.label, `${p.name}${qualified(p.id, 'inspection').ok ? '' : ' (blocked)'}`]);
     const cur = byLabel(j.inspector);
     const h = jobHours(j);
-    const slots = freeSlots(kit.addDays(kit.today(), 1), 15, 'inspection', { hours: h, siteId: j.siteId });
+    const day1 = h > VISIT_MAX ? VISIT_SPLIT : h;
+    let slots = freeSlots(kit.addDays(kit.today(), 1), 15, 'inspection', { hours: day1, siteId: j.siteId });
+    if (!slots.length) slots = freeSlots(kit.addDays(kit.today(), 1), 60, 'inspection', { hours: day1, siteId: j.siteId });
     const slot = slots.find(s => !cur || s.staffId === cur.id) || slots[0];
-    kit.modal('Book inspection (Outlook)', kit.field('at', 'Date and arrival time', { type: 'datetime-local', value: `${slot?.date || kit.addDays(kit.today(), 3)}T${slot?.start || '08:00'}` }) + `<div class="row">${kit.field('inspector', 'Inspector', { options: opts, value: slot ? person(slot.staffId).label : j.inspector })}${kit.field('hours', 'Hours on site', { type: 'number', value: h, required: false, attrs: 'min="0.5" max="10" step="0.25"', hint: hoursWhy(j) })}</div>`, 'Book', v => {
+    kit.modal('Book inspection (Outlook)', kit.field('at', 'Date and arrival time', { type: 'datetime-local', value: `${slot?.date || kit.addDays(kit.today(), 3)}T${slot?.start || '08:00'}` }) + `<div class="row">${kit.field('inspector', 'Inspector', { options: opts, value: slot ? person(slot.staffId).label : j.inspector })}${kit.field('hours', 'Hours on site', { type: 'number', value: h, required: false, attrs: 'min="0.5" max="80" step="0.25"', hint: hoursWhy(j) })}</div>`, 'Book', v => {
       kit.staffOnly();
       kit.rule(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v.at), 'Enter a valid date and time.');
       const p = byLabel(v.inspector); kit.rule(p, 'Pick an inspector.');
       assign(j.id, p.id, v.at.slice(0, 10), v.at.slice(11, 16), v.hours);
-    }, `<p class="small muted">About ${h} h on site (${esc(hoursWhy(j))}). Only people who are qualified, in date and free for the whole visit, with travel time from their last job, can be booked. Working day 07:00 to 17:00.</p>`);
+    }, `<p class="small muted">About ${h} h on site (${esc(hoursWhy(j))}).${h > VISIT_MAX ? ` Too big for one day: it is booked as ${Math.ceil(h / VISIT_SPLIT)} visits of up to ${VISIT_SPLIT} h on the inspector's next free days.` : ''} Only people who are qualified, in date and free for the whole visit, with travel time from their last job, can be booked. Working day 07:00 to 17:00.</p>`);
   };
   // SCH-07: reschedule a booked job (job page and dispatch board)
   A['job-reschedule'] = el => {
@@ -999,9 +1017,9 @@ function install(k) {
     if (!j?.booking?.at) return kit.toast('This job has no booking to move.');
     const cur = person(jobStaffId(j));
     const opts = P().staff.filter(p => p.skills.includes('inspection') && p.status !== 'inactive').map(p => [p.id, `${p.name}${qualified(p.id, 'inspection').ok ? '' : ' (blocked)'}`]);
-    const h = estHours(j);
-    const alt = freeSlots(kit.addDays(kit.today(), 1), 10, 'inspection', { hours: h, siteId: j.siteId, exceptJobId: j.id, staffId: cur?.id }).filter(s => `${s.date}T${s.start}` !== j.booking.at).slice(0, 4);
-    kit.modal(`Reschedule ${j.id}`, `<div class="row">${kit.field('date', 'New date', { type: 'date', value: alt[0]?.date || bookingDate(j) })}${kit.field('start', 'Arrive', { type: 'time', value: alt[0]?.start || j.booking.at.slice(11, 16) })}</div><div class="row">${kit.field('staffId', 'Inspector', { options: opts, value: cur?.id })}${kit.field('hours', 'Hours on site', { type: 'number', value: h, attrs: 'min="0.5" max="10" step="0.25"' })}</div>` + kit.field('reason', 'Why is it moving? (goes in the customer notice)', { value: 'Site asked for a different day', required: false }), 'Move booking', v => {
+    const h = totalHours(j);
+    const alt = freeSlots(kit.addDays(kit.today(), 1), 10, 'inspection', { hours: h > VISIT_MAX ? VISIT_SPLIT : h, siteId: j.siteId, exceptJobId: j.id, staffId: cur?.id }).filter(s => `${s.date}T${s.start}` !== j.booking.at).slice(0, 4);
+    kit.modal(`Reschedule ${j.id}`, `<div class="row">${kit.field('date', 'New date', { type: 'date', value: alt[0]?.date || bookingDate(j) })}${kit.field('start', 'Arrive', { type: 'time', value: alt[0]?.start || j.booking.at.slice(11, 16) })}</div><div class="row">${kit.field('staffId', 'Inspector', { options: opts, value: cur?.id })}${kit.field('hours', 'Hours on site', { type: 'number', value: h, attrs: 'min="0.5" max="80" step="0.25"' })}</div>` + kit.field('reason', 'Why is it moving? (goes in the customer notice)', { value: 'Site asked for a different day', required: false }), 'Move booking', v => {
       mustManage();
       kit.rule(j.stage === 'booked', `${j.id} is ${j.stage}; only booked jobs can be moved.`);
       assign(j.id, v.staffId, v.date, v.start, v.hours, { reason: v.reason });
@@ -1035,7 +1053,7 @@ function install(k) {
     const p = person(el.dataset.staff), d = el.dataset.date;
     const jobs = kit.S.jobs.filter(j => j.type === 'inspection' && ['quoted', 'booked', 'enquiry'].includes(j.stage));
     const cs = commitments(p.id, d);
-    kit.modal(`Book ${p.name} on ${kit.fmtDate(d)}`, kit.field('job', 'Inspection job', { options: jobs.map(j => [j.id, `${j.id} · ${kit.site(j.siteId)?.name} · ${j.stage} · ${estHours(j)} h${j.booking ? ' (' + kit.fmtDate(bookingDate(j)) + ')' : ''}`]) }) + `<div class="row">${kit.field('start', 'Arrive', { type: 'time', value: '08:00' })}${kit.field('hours', 'Hours on site', { type: 'number', value: '', required: false, attrs: 'min="0.5" max="12" step="0.25" placeholder="auto"', hint: 'Leave blank to use 0.1 h a bay (minimum 2 h)' })}</div>`, 'Book and notify', v => {
+    kit.modal(`Book ${p.name} on ${kit.fmtDate(d)}`, kit.field('job', 'Inspection job', { options: jobs.map(j => [j.id, `${j.id} · ${kit.site(j.siteId)?.name} · ${j.stage} · ${estHours(j)} h${j.booking ? ' (' + kit.fmtDate(bookingDate(j)) + ')' : ''}`]) }) + `<div class="row">${kit.field('start', 'Arrive', { type: 'time', value: '08:00' })}${kit.field('hours', 'Hours on site', { type: 'number', value: '', required: false, attrs: 'min="0.5" max="80" step="0.25" placeholder="auto"', hint: 'Leave blank to use 0.1 h a bay (minimum 2 h)' })}</div>`, 'Book and notify', v => {
       mustManage();
       const j = assign(v.job, p.id, d, v.start, v.hours);
       kit.toast(`${j.id} booked with ${p.name}, ${j.booking.at.slice(11, 16)}–${j.booking.end}. Calendar event, confirmation email draft and day-before SMS queued.`);
@@ -1054,10 +1072,10 @@ function install(k) {
     const j = kit.job(el.dataset.id); if (!j) return kit.toast('Pick a job.');
     const h = jobHours(j), from = document.getElementById('dsp-day')?.dataset.date || defaultDay();
     const start = from < kit.today() ? kit.today() : from, m = nowMin();
-    const slots = freeSlots(start, 10, 'inspection', { hours: h, siteId: j.siteId }).filter(x => x.date > kit.today() || toMin(x.start) > m);
+    const slots = freeSlots(start, 10, 'inspection', { hours: h > VISIT_MAX ? VISIT_SPLIT : h, siteId: j.siteId }).filter(x => x.date > kit.today() || toMin(x.start) > m);
     const first = slots[0];
     const opts = P().staff.filter(p => p.skills.includes('inspection') && p.status !== 'inactive').map(p => [p.id, `${p.name}${qualified(p.id, 'inspection').ok ? '' : ' (blocked)'}`]);
-    kit.modal(`Book ${j.id} · ${kit.site(j.siteId)?.name}`, `<div class="row">${kit.field('staffId', 'Inspector', { options: opts, value: first?.staffId })}${kit.field('date', 'Date', { type: 'date', value: first?.date || start })}</div><div class="row">${kit.field('start', 'Arrive', { type: 'time', value: first?.start || '08:00' })}${kit.field('hours', 'Hours on site', { type: 'number', value: h, attrs: 'min="0.5" max="10" step="0.25"', hint: hoursWhy(j) })}</div>`, 'Book and notify', v => {
+    kit.modal(`Book ${j.id} · ${kit.site(j.siteId)?.name}`, `<div class="row">${kit.field('staffId', 'Inspector', { options: opts, value: first?.staffId })}${kit.field('date', 'Date', { type: 'date', value: first?.date || start })}</div><div class="row">${kit.field('start', 'Arrive', { type: 'time', value: first?.start || '08:00' })}${kit.field('hours', 'Hours on site', { type: 'number', value: h, attrs: 'min="0.5" max="80" step="0.25"', hint: hoursWhy(j) })}</div>`, 'Book and notify', v => {
       mustManage();
       const done = assign(j.id, v.staffId, v.date, v.start, v.hours);
       kit.toast(`${done.id} booked with ${person(v.staffId).name}, ${kit.fmtDate(v.date)} ${done.booking.at.slice(11, 16)}–${done.booking.end}. Calendar event, confirmation draft and day-before SMS queued.`);
@@ -1192,7 +1210,7 @@ function install(k) {
   A['leave-approve'] = el => kit.wrap(() => {
     mustManage(); const l = P().leave.find(x => x.id === el.dataset.id); kit.rule(l?.status === 'pending', 'Already decided.');
     const p = person(l.staffId);
-    const clash = kit.S.jobs.filter(j => j.stage === 'booked' && j.booking && jobStaffId(j) === l.staffId && bookingDate(j) >= l.from && bookingDate(j) <= l.to);
+    const clash = kit.S.jobs.filter(j => j.stage === 'booked' && j.booking && jobStaffId(j) === l.staffId && visits(j).some(v => v.date >= l.from && v.date <= l.to));
     l.status = 'approved'; l.decidedBy = kit.who().label; l.decidedAt = new Date().toISOString();
     kit.send('Outlook', 'Calendar event', `${p.email}; Shared team calendar`, `${p.name}: ${l.kind}`, `${kit.fmtDate(l.from)} to ${kit.fmtDate(l.to)} (out of office)`, null, 'Simulated');
     kit.log(`Leave approved for ${p.name} (${kit.fmtDate(l.from)} to ${kit.fmtDate(l.to)})`);
