@@ -1006,8 +1006,10 @@ A['job-approve'] = el => wrap(() => {
   rule(j.stage === 'review', 'Submit the report for review before approval.');
   j.approval = { by: who().label, at: new Date().toISOString() }; j.stage = 'approved';
   const s = site(j.siteId);
+  const rank = { green: 1, amber: 2, red: 3 }, worst = {}; // a bay shows its worst finding, whatever order they were captured in
+  for (const f of j.findings) if (!(rank[f.risk] <= rank[worst[f.assetId]])) worst[f.assetId] = f.risk;
   for (const f of j.findings) {
-    const a = asset(f.assetId); if (a) { a.status = f.risk; a.history.push({ at: today(), status: f.risk, note: `${j.id}: ${f.description}` }); }
+    const a = asset(f.assetId); if (a) { a.status = worst[f.assetId]; a.history.push({ at: today(), status: f.risk, note: `${j.id}: ${f.description}` }); }
     if (f.risk !== 'green') f.action = 'open';
   }
   for (const a of S.assets.filter(x => x.siteId === s.id && x.status === 'unknown')) a.status = 'green';
