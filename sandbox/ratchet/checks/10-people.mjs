@@ -89,7 +89,7 @@ export default {
     const au = s.outbox.find(o => o.channel === 'Xero Payroll' && /\(AU\)/.test(o.subject));
     h.assert(au && au.status === 'Draft (not sent)', 'no Xero Payroll AU draft');
     h.assert(/Jordan Reid[\s\S]*Ordinary Hours: 3 h @ \$45\.00 = \$135\.00[\s\S]*Superannuation guarantee 12% of OTE: \$16\.20/.test(au.body), 'pay run lines / 12% super wrong');
-    h.assert(s.outbox.some(o => o.channel === 'Xero Payroll' && /\(NZ\)/.test(o.subject) && /KiwiSaver employer contribution 3%/.test(o.body)), 'NZ pay run missing KiwiSaver');
+    h.assert(s.outbox.some(o => o.channel === 'Xero Payroll' && /\(NZ\)/.test(o.subject) && /KiwiSaver employer contribution 3\.5%/.test(o.body)), 'NZ pay run missing KiwiSaver');
     h.assert(s.ppl.timesheets.find(x => x.id === t.id).status === 'exported', 'timesheet not marked exported');
   },
   'PPL-05': async h => {

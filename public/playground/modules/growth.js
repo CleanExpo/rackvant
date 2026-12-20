@@ -189,12 +189,13 @@ function mergeContext(target) {
   const c = {};
   const me = kit.who()?.label || 'RACKVANT';
   c['me.name'] = me;
-  const putQuote = j => { if (j?.quote) { const sub = kit.jobTotal(j); const cust = kit.customer(j.customerId); c['quote.id'] = j.quote.id; c['quote.subtotal'] = cents(sub); c['quote.total'] = cents(Math.round(sub * (1 + kit.gstRate(cust)))); } };
+  const incGst = (lines, cust) => { const t = kit.api.money?.taxBreakdown?.((lines || []).map(l => ({ text: l.text, ex: l.cents, taxCode: l.taxCode })), cust?.country); return t ? t.total : Math.round(kit.sum(lines || [], l => l.cents) * (1 + kit.gstRate(cust))); };
+  const putQuote = j => { if (j?.quote) { const sub = kit.jobTotal(j); const cust = kit.customer(j.customerId); c['quote.id'] = j.quote.id; c['quote.subtotal'] = cents(sub); c['quote.total'] = cents(incGst(j.quote.lines, cust)); } };
   if (/^J-/.test(target)) {
     const j = kit.job(target); if (!j) return c;
     const cust = kit.customer(j.customerId), s = kit.site(j.siteId), p = cust?.contacts[0];
     Object.assign(c, { 'contact.name': p?.name, 'contact.first': p?.name?.split(' ')[0], 'contact.email': p?.email, company: cust?.name, 'site.name': s?.name, 'site.address': s?.address, 'site.nextDue': kit.fmtDate(s?.nextDue), 'job.id': j.id });
-    if (j.type === 'repair') { const t = kit.sum(j.lines || [], l => l.cents); c['quote.id'] = j.id; c['quote.subtotal'] = cents(t); c['quote.total'] = cents(Math.round(t * (1 + kit.gstRate(cust)))); } else putQuote(j);
+    if (j.type === 'repair') { const t = kit.sum(j.lines || [], l => l.cents); c['quote.id'] = j.id; c['quote.subtotal'] = cents(t); c['quote.total'] = cents(incGst(j.lines, cust)); } else putQuote(j);
     if (j.booking?.at) c['booking.when'] = kit.fmtDateTime(j.booking.at);
   } else if (/^L-/.test(target)) {
     const l = kit.lead(target); if (!l) return c;
@@ -528,7 +529,8 @@ export default {
     const { V, A } = kit;
     captureAttribution();
     kit.api.booking = { createProvisional, openSlots: (jobType, days) => openSlots(jobType, days).list };
-    kit.api.growth = { scoreLead, deals, matchEmail, merge: (text, target) => merge(text, mergeContext(target)).out };
+    // receiveEmail is also how the Microsoft 365 webhook (money.js, Sync & webhooks) drops a reply into the shared inbox.
+    kit.api.growth = { scoreLead, deals, matchEmail, receiveEmail, merge: (text, target) => merge(text, mergeContext(target)).out };
 
     // visitor role: the public website pages
     kit.ROLES.visitor = { label: 'Website visitor (public)', note: 'What a member of the public sees on the website: online booking and callback requests. No CRM access.', can: ['public'], views: ['book', 'callback', 'booked'], home: 'book', nav: () => [['Website', [['book', 'Book an inspection'], ['callback', 'Request a callback']]]] };
@@ -546,7 +548,7 @@ export default {
       return html + `<div class="grid g3 mt">
         <div class="card gw-score"><h3>Lead score <small>fit + urgency</small></h3><div class="between"><b style="font-size:26px">${sc.total}</b>${kit.tag(sc.grade, gradeCls(sc.grade))}</div><p class="small">Fit ${sc.fit}/50 · Urgency ${sc.urgency}/50</p><ul class="small" style="margin:0;padding-left:16px">${sc.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul><p class="small mt">Owner: <b>${esc(l.owner || 'unassigned')}</b> ${kit.btn('lead-reassign', 'Reassign', 'small', `data-id="${l.id}"`)}</p></div>
         <div class="card gw-attr"><h3>Marketing attribution</h3><dl class="kv"><dt>Source</dt><dd>${esc(l.utm_source || '—')}</dd><dt>Medium</dt><dd>${esc(l.utm_medium || '—')}</dd><dt>Campaign</dt><dd>${esc(l.utm_campaign || '—')}</dd><dt>Landing page</dt><dd>${esc(l.landing || '—')}</dd><dt>Referrer</dt><dd>${esc(l.referrer || '—')}</dd>${b ? `<dt>Online booking</dt><dd>${esc(b.id)} · ${kit.fmtDate(b.date)} ${esc(b.start)} ${kit.tag(b.status, b.status === 'confirmed' ? 'green' : 'amber')}</dd>` : ''}${l.callbackAt ? `<dt>Call back</dt><dd>${kit.fmtDateTime(l.callbackAt)} (${esc(l.channel || 'callback')})</dd>` : ''}</dl></div>
-        <div class="card"><h3>Follow-ups</h3><ul class="list">${ns.map(n => `<li><span>Day ${n.day} · ${kit.fmtDate(n.due)}</span>${kit.tag(n.status === 'stopped' ? `stopped: ${n.reason}` : n.status, n.status === 'drafted' ? 'green' : n.status === 'stopped' ? 'grey' : 'blue')}</li>`).join('') || '<li class="muted">No nurture sequence.</li>'}</ul><div class="actions mt">${kit.btn('tpl-use', 'Draft from template', 'small', `data-target="${l.id}"`)}</div></div></div>` + timeline('lead', id);
+        <div class="card"><h3>Follow-ups</h3>${l.repliedAt ? `<p class="small" id="lead-replied">${kit.tag('replied', 'green')} by email ${kit.fmtDateTime(l.repliedAt)}: follow-ups stopped</p>` : ''}<ul class="list">${ns.map(n => `<li><span>Day ${n.day} · ${kit.fmtDate(n.due)}</span>${kit.tag(n.status === 'stopped' ? `stopped: ${n.reason}` : n.status, n.status === 'drafted' ? 'green' : n.status === 'stopped' ? 'grey' : 'blue')}</li>`).join('') || '<li class="muted">No nurture sequence.</li>'}</ul><div class="actions mt">${kit.btn('tpl-use', 'Draft from template', 'small', `data-target="${l.id}"`)}</div></div></div>` + timeline('lead', id);
     };
     const baseCustomer = V.customer;
     V.customer = id => {

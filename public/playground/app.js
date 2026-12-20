@@ -144,19 +144,192 @@ for (const m of MODULES) for (const n of m.nav || []) {
 }
 const modAccess = r => MODULES.flatMap(m => m.access?.[r] || []);
 const modNav = r => MODULES.flatMap(m => m.roleNav?.[r] || []);
+// ---------- workspaces (UX-01) ----------
+// The office sees a handful of role workspaces instead of one long list. Modules still register
+// { group, items }: NAV_VIEW_WS pins known views to a workspace (and orders them), NAV_GROUP_WS maps
+// every module group name onto a workspace, and an unknown group becomes its own workspace, so no
+// view a module registers can drop out of the owner's sidebar.
+const WORKSPACES = [
+  ['today', 'Today'], ['sales', 'Sales & marketing'], ['service', 'Customers & service'], ['jobs', 'Jobs & schedule'],
+  ['people', 'People & contractors'], ['money', 'Money'], ['supply', 'Suppliers & stock'], ['admin', 'Admin & settings'],
+];
+const NAV_VIEW_WS = {
+  today: ['dashboard', 'notifications', 'calendar', 'search', 'assistant'],
+  sales: ['leads', 'pipeline', 'bookings', 'nurture', 'funnel', 'templates', 'book'],
+  service: ['customers', 'cases', 'inbox', 'agreements', 'feedback', 'docs', 'portal'],
+  jobs: ['jobs', 'dispatch', 'calsync', 'assets', 'actions', 'reminders'],
+  people: ['team', 'timesheets', 'leave', 'licences', 'training', 'whs', 'orgchart', 'subcontractors', 'sub-onboarding', 'sub-work', 'sub-scorecard', 'subportal', 'growthplan'],
+  money: ['quotebook', 'ar', 'jobcost', 'pricebook', 'cashflow', 'profit', 'xero'],
+  supply: ['suppliers', 'pos', 'bills', 'stock'],
+  admin: ['permissions', 'automations', 'integrations', 'outbox', 'audit', 'import', 'privacy', 'sandbox'],
+};
+const NAV_GROUP_WS = { 'Run the business': 'jobs', 'Grow the business': 'sales', 'Service': 'service', 'People & safety': 'people', 'Team & tools': 'people', 'Money': 'money', 'Supply chain': 'supply', 'Platform': 'admin', 'Portals': 'service', 'Sandbox': 'admin' };
+const NAV_DETAIL = { job: 'jobs', lead: 'leads', customer: 'customers', site: 'customers', asset: 'assets', case: 'cases', supplier: 'suppliers', po: 'pos', quotev: 'quotebook' };
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const dedupe = items => items.filter((it, i) => items.findIndex(x => x[0] === it[0]) === i);
+function staffWorkspaces() {
+  const ws = WORKSPACES.map(([key, label]) => ({ key, label, order: NAV_VIEW_WS[key] || [], items: [] }));
+  const seen = new Set();
+  for (const [group, items, whoFor] of NAV) {
+    if (whoFor === 'field') continue;
+    for (const [k, label] of items) {
+      if (seen.has(k)) continue; seen.add(k);
+      let w = ws.find(x => x.order.includes(k)) || ws.find(x => x.key === NAV_GROUP_WS[group]);
+      if (!w) { w = ws.find(x => x.key === `g-${slug(group)}`); if (!w) { w = { key: `g-${slug(group)}`, label: group, order: [], items: [] }; ws.splice(ws.findIndex(x => x.key === 'admin'), 0, w); } }
+      w.items.push([k, label]);
+    }
+  }
+  const rank = (w, k) => { const i = w.order.indexOf(k); return i < 0 ? 999 : i; };
+  for (const w of ws) w.items.sort((a, b) => rank(w, a[0]) - rank(w, b[0]));
+  return ws.filter(w => w.items.length).map(w => [w.label, w.items, w.key]);
+}
+// Returns [[label, items, key]]. Office roles get workspaces; every other role gets its own short list.
 function navFor() {
-  if (ROLES[role]?.nav) return [...ROLES[role].nav(), ['Sandbox', [['sandbox', 'Sandbox controls']]]];
-  if (role === 'customer') return [['Customer', [['portal', 'My sites & reports'], ...modNav('customer')]], ['Sandbox', [['sandbox', 'Sandbox controls']]]];
-  if (role === 'sub') return [['Subcontractor', [['subportal', 'My repair jobs'], ...modNav('sub')]], ['Sandbox', [['sandbox', 'Sandbox controls']]]];
-  if (role === 'inspector') return [['Field', [['field', 'My inspections'], ['jobs', 'All jobs'], ['assets', 'Asset register'], ['calendar', 'Calendar'], ...modNav('inspector')]], ['Sandbox', [['sandbox', 'Sandbox controls']]]];
-  return NAV.filter(n => n[2] !== 'field');
+  const sandboxG = ['Sandbox', [['sandbox', 'Sandbox controls']], 'sandbox'];
+  const keyed = groups => groups.map(([label, items, key]) => [label, dedupe(items), key || slug(label)]);
+  if (ROLES[role]?.nav) return keyed([...ROLES[role].nav(), sandboxG]);
+  if (role === 'customer') return keyed([['Customer', [['portal', 'My sites & reports'], ...modNav('customer')]], sandboxG]);
+  if (role === 'sub') return keyed([['Subcontractor', [['subportal', 'My repair jobs'], ...modNav('sub')]], sandboxG]);
+  if (role === 'inspector') {
+    const mine = ['today', 'me', 'whs', 'notifications', 'calsync'], extra = modNav('inspector');
+    return keyed([['My day', [['field', 'My inspections'], ['calendar', 'Calendar'], ...extra.filter(i => mine.includes(i[0]))], 'myday'], ['Look up', [['jobs', 'All jobs'], ['assets', 'Asset register'], ...extra.filter(i => !mine.includes(i[0]))], 'lookup'], sandboxG]);
+  }
+  return staffWorkspaces();
 }
 function counts() {
   return { leads: S.leads.filter(l => l.stage === 'new').length, actions: actions().filter(a => a.finding.action === 'open').length, reminders: S.sites.filter(s => daysUntil(s.nextDue) <= 42).length, jobs: S.jobs.filter(j => j.stage === 'review').length };
 }
+// Open/closed state per role, remembered in this browser. Default: office roles open only "Today";
+// small role lists open everything. The current view's workspace always opens, unless the person
+// has just collapsed it while standing on that view.
+const navStateKey = () => `rackvant-nav-open:${role}`;
+const navCompact = () => role === 'owner' || role === 'office';
+let navCurrent = '', navCollapsedHere = '';
+function navOpenState() { try { return JSON.parse(localStorage.getItem(navStateKey()) || '{}') || {}; } catch { return {}; } }
 function renderNav(current) {
-  const c = counts();
-  $('#nav').innerHTML = navFor().map(([group, items]) => `<div class="group">${esc(group)}</div>` + items.map(([k, label]) => `<a href="#/${k}" ${k === current ? 'aria-current="page"' : ''}>${esc(label)}${c[k] ? `<span class="count">${c[k]}</span>` : ''}</a>`).join('')).join('');
+  current = NAV_DETAIL[current] || current;
+  navCurrent = current;
+  const c = counts(), st = navOpenState(), groups = navFor();
+  const curWs = groups.find(g => g[1].some(i => i[0] === current))?.[2];
+  $('#nav').innerHTML = groups.map(([label, items, key]) => {
+    const open = (st[key] ?? (!navCompact() || key === 'today')) || (key === curWs && navCollapsedHere !== `${key}:${current}`);
+    return `<div class="ws${open ? ' open' : ''}" data-ws="${esc(key)}"><button type="button" class="ws-h" data-ws-toggle="${esc(key)}" aria-expanded="${open}" aria-controls="ws-${esc(key)}"><span class="ws-label">${esc(label)}</span><span class="ws-badge"></span><span class="ws-chev" aria-hidden="true"></span></button>` +
+      `<div class="ws-items" id="ws-${esc(key)}"${open ? '' : ' hidden'}>${items.map(([k, l]) => `<a href="#/${k}" ${k === current ? 'aria-current="page"' : ''}>${esc(l)}${c[k] ? `<span class="count">${c[k]}</span>` : ''}</a>`).join('')}</div></div>`;
+  }).join('');
+  queueMicrotask(bubbleNavCounts); // after modules decorate links on 'render' (e.g. the notifications bell)
+}
+// Sum every badge inside a workspace onto its header, so a collapsed group still shows work waiting.
+function bubbleNavCounts() {
+  for (const box of document.querySelectorAll('#nav .ws')) {
+    const total = [...box.querySelectorAll('.ws-items a .count')].reduce((t, el) => t + (parseInt(el.textContent, 10) || 0), 0);
+    const b = box.querySelector('.ws-badge');
+    b.innerHTML = total ? `<span class="count" title="${total} waiting in this section">${total}</span>` : '';
+  }
+}
+function toggleWorkspace(key, open) {
+  const box = document.querySelector(`#nav .ws[data-ws="${CSS.escape(key)}"]`); if (!box) return;
+  open = open ?? !box.classList.contains('open');
+  box.classList.toggle('open', open);
+  box.querySelector('.ws-h').setAttribute('aria-expanded', String(open));
+  box.querySelector('.ws-items').hidden = !open;
+  const st = navOpenState(); st[key] = open; localStorage.setItem(navStateKey(), JSON.stringify(st));
+  navCollapsedHere = !open && box.querySelector('[aria-current]') ? `${key}:${navCurrent}` : '';
+}
+
+// ---------- command palette (UX-02) ----------
+// Ctrl+K / Cmd+K (or the sidebar button): fuzzy-jump to any page this role may open, or quick-create.
+// Quick-create runs the same actions as the buttons on each page, so every rule they enforce still applies.
+const QUICK_CREATE = [
+  { label: 'New lead', act: 'new-lead', view: () => 'leads', ok: () => can('all') },
+  { label: 'New inspection job', act: 'new-job', view: () => 'jobs', ok: () => can('all') },
+  { label: 'New customer', act: 'new-customer', view: () => 'customers', ok: () => can('all') },
+  { label: 'New timesheet', act: 'ts-new', view: () => (allowed('timesheets') ? 'timesheets' : 'me'), ok: () => allowed('timesheets') || allowed('me') },
+  { label: 'New leave request', act: 'leave-new', view: () => (allowed('leave') ? 'leave' : 'me'), ok: () => allowed('leave') || allowed('me') },
+  { label: () => (role === 'customer' ? 'New support request' : 'New support case'), act: 'plt-case-new', view: () => 'cases', ok: () => allowed('cases') },
+  { label: 'Report a hazard', act: 'whs-new', view: () => 'whs', ok: () => allowed('whs') },
+];
+const pal = { items: [], i: 0 };
+function fuzzyScore(q, text) {
+  text = String(text).toLowerCase();
+  let score = 0;
+  for (const tok of q.toLowerCase().split(/\s+/).filter(Boolean)) {
+    const at = text.indexOf(tok);
+    if (at >= 0) { score += 100 - Math.min(at, 50) + (at === 0 || /[\s&(-]/.test(text[at - 1]) ? 40 : 0); continue; }
+    let p = -1, gaps = 0;
+    for (const ch of tok) { const n = text.indexOf(ch, p + 1); if (n < 0) return 0; if (p >= 0) gaps += n - p - 1; p = n; }
+    score += Math.max(1, 40 - gaps * 3);
+  }
+  return score;
+}
+function paletteEntries() {
+  const out = [];
+  for (const q of QUICK_CREATE) {
+    if (!A[q.act] || !q.ok()) continue;
+    const label = typeof q.label === 'function' ? q.label() : q.label;
+    out.push({ kind: 'create', act: q.act, label, hint: 'Create', hay: `${label} new create add`, run: () => runQuickCreate(q) });
+  }
+  const seen = new Set();
+  for (const [group, items] of navFor()) for (const [k, label] of items) {
+    if (seen.has(k) || !V[k] || !allowed(k)) continue; seen.add(k);
+    out.push({ kind: 'go', key: k, label, hint: group, hay: `${label} ${group} ${k}`, run: () => { location.hash = `#/${k}`; } });
+  }
+  return out;
+}
+function paletteFilter(q) {
+  const all = paletteEntries();
+  q = q.trim();
+  let list = all;
+  if (q) list = all.map(e => ({ e, s: Math.max(fuzzyScore(q, e.label) * 2, fuzzyScore(q, e.hay)) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).map(x => x.e);
+  if (q && allowed('search') && V.search) list.push({ kind: 'search', label: `Search records for "${q}"`, hint: 'Search', run: () => { location.hash = `#/search/${encodeURIComponent(q)}`; } });
+  return list;
+}
+function renderPalette() {
+  const ul = $('#cmdk-list'), q = $('#cmdk-q');
+  pal.items = paletteFilter(q.value);
+  pal.i = Math.min(pal.i, Math.max(0, pal.items.length - 1));
+  ul.innerHTML = pal.items.length ? pal.items.map((e, i) => `<li role="option" id="cmdk-o-${i}" data-i="${i}" class="cmdk-${e.kind}"${e.key ? ` data-go="${esc(e.key)}"` : ''}${e.act ? ` data-create="${esc(e.act)}"` : ''} aria-selected="${i === pal.i}"><span>${esc(e.label)}</span><small>${esc(e.hint)}</small></li>`).join('') : '<li class="cmdk-none" role="presentation">Nothing matches. Try a page name, or "new" to create something.</li>';
+  q.setAttribute('aria-activedescendant', pal.items.length ? `cmdk-o-${pal.i}` : '');
+  ul.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+}
+function openPalette() {
+  const d = $('#cmdk'); if (!d || d.open || $('#modal').open) return;
+  $('#cmdk-q').value = ''; pal.i = 0; renderPalette();
+  d.showModal(); $('#cmdk-q').focus();
+}
+function closePalette() { const d = $('#cmdk'); if (d?.open) d.close(); }
+function runPalette(i) { const e = pal.items[i]; if (!e) return; closePalette(); e.run(); }
+function runQuickCreate(q) {
+  const v = q.view();
+  const go = () => { const el = document.createElement('button'); el.dataset.act = q.act; A[q.act](el); };
+  if (v && allowed(v) && V[v] && route().name !== v) { window.addEventListener('hashchange', () => setTimeout(go), { once: true }); location.hash = `#/${v}`; }
+  else go();
+}
+function navInit() {
+  $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-ws-toggle]'); if (b) toggleWorkspace(b.dataset.wsToggle); });
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  const k = $('#cmdk-open kbd'); if (k) k.textContent = mac ? '⌘K' : 'Ctrl K';
+  $('#cmdk-open')?.addEventListener('click', openPalette);
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { if ($('#modal').open) return; e.preventDefault(); if ($('#cmdk').open) closePalette(); else openPalette(); }
+  });
+  const q = $('#cmdk-q'), ul = $('#cmdk-list'), d = $('#cmdk');
+  q.addEventListener('input', () => { pal.i = 0; renderPalette(); });
+  q.addEventListener('keydown', e => {
+    const n = pal.items.length;
+    if (e.key === 'ArrowDown') { e.preventDefault(); pal.i = n ? (pal.i + 1) % n : 0; renderPalette(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); pal.i = n ? (pal.i - 1 + n) % n : 0; renderPalette(); }
+    else if (e.key === 'Home' && e.ctrlKey) { e.preventDefault(); pal.i = 0; renderPalette(); }
+    else if (e.key === 'End' && e.ctrlKey) { e.preventDefault(); pal.i = Math.max(0, n - 1); renderPalette(); }
+    else if (e.key === 'Enter') { e.preventDefault(); runPalette(pal.i); }
+  });
+  ul.addEventListener('mousemove', e => {
+    const li = e.target.closest('[data-i]'); if (!li || Number(li.dataset.i) === pal.i) return;
+    pal.i = Number(li.dataset.i);
+    for (const o of ul.querySelectorAll('[data-i]')) o.setAttribute('aria-selected', String(o === li));
+    q.setAttribute('aria-activedescendant', li.id);
+  });
+  ul.addEventListener('click', e => { const li = e.target.closest('[data-i]'); if (li) runPalette(Number(li.dataset.i)); });
+  d.addEventListener('click', e => { if (e.target === d) closePalette(); });
 }
 
 // ---------- views ----------
@@ -557,6 +730,7 @@ A['new-job'] = el => {
 };
 function jobAct(j, text) { j.activity.push({ at: new Date().toISOString(), text, by: who().label }); log(`${j.id}: ${text}`, j.id); emit('job:activity', { job: j, text }); emit(`job:${j.type}:${j.stage}`, { job: j, text }); }
 const staffOnly = () => rule(role === 'owner' || role === 'office', 'Only the owner or office can do this. Change "Playing as".');
+const fieldOnly = () => rule(isStaff() || can('field'), 'Only RACKVANT field staff or the office can record inspection work.');
 A['job-quote'] = el => {
   const j = job(el.dataset.id); const bays = S.assets.filter(a => a.siteId === j.siteId).length;
   modal('Draft quote (Xero)', field('scope', 'Scope', { value: `Visual racking inspection, ${bays} bays, AS 4084.2 classification` }) + `<div class="row">${field('amount', 'Inspection fee ex GST', { type: 'number', value: Math.max(450, bays * 30), attrs: 'min="1"' })}${field('travel', 'Travel and report ex GST', { type: 'number', value: 240, attrs: 'min="0"' })}</div>`, 'Save draft quote', v => {
@@ -585,7 +759,7 @@ A['job-book'] = el => {
 A['job-ack'] = el => {
   const j = job(el.dataset.id);
   modal('Record site\'s written reply', field('reply', 'What the site confirmed in writing', { type: 'textarea', value: 'Aisles cleared from 7:30. Forklift traffic paused in inspected runs until 11:00.' }), 'Record', v => {
-    rule(j.stage === 'booked', 'Book the inspection before recording the reply.');
+    fieldOnly(); rule(j.stage === 'booked', 'Book the inspection before recording the reply.');
     rule(v.reply.trim().length > 5, 'Enter the written reply.');
     j.acknowledgement = { reply: v.reply.trim(), at: new Date().toISOString() }; jobAct(j, 'Written site reply recorded');
   });
@@ -594,7 +768,7 @@ A['job-finding'] = el => {
   const j = job(el.dataset.id);
   const as = S.assets.filter(a => a.siteId === j.siteId);
   modal('Add finding', field('asset', 'Bay', { options: as.map(a => [a.id, `${a.id} (${a.run}, bay ${a.bay})`]) }) + field('risk', 'Classification', { options: [['green', 'Green: within tolerance, monitor'], ['amber', 'Amber: offload, isolate, repair within ~4 weeks'], ['red', 'Red: offload now, exclude forklifts, repair before restocking']] }) + field('description', 'What you saw', { type: 'textarea' }) + `<div><label><input type="checkbox" name="samplePhoto" checked style="width:auto"> Attach a sample photo now</label></div>`, 'Add finding', v => {
-    rule(j.stage === 'booked' && j.acknowledgement, 'Record the written acknowledgement before capturing evidence.');
+    fieldOnly(); rule(j.stage === 'booked' && j.acknowledgement, 'Record the written acknowledgement before capturing evidence.');
     rule(j.findings.length < 50, 'This sandbox job supports up to 50 findings.');
     rule(v.description.trim(), 'Describe the finding.');
     const f = { id: `F-${Date.now().toString(36)}`, assetId: v.asset, risk: v.risk, description: v.description.trim(), photo: v.samplePhoto ? ['/images/steel-640.webp', '/images/parts-640.webp', '/images/hero-640.webp'][j.findings.length % 3] : null, notice: null };
@@ -604,6 +778,7 @@ A['job-finding'] = el => {
 };
 A['finding-photo'] = el => {
   const j = job(el.dataset.id), f = j.findings.find(x => x.id === el.dataset.f);
+  if (!(isStaff() || can('field'))) return toast('Only RACKVANT field staff or the office can record inspection work.');
   const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/png,image/jpeg,image/webp';
   input.onchange = () => {
     const file = input.files[0]; if (!file) return;
@@ -623,7 +798,7 @@ A['finding-photo'] = el => {
 A['finding-notice'] = el => {
   const j = job(el.dataset.id), f = j.findings.find(x => x.id === el.dataset.f), c = customer(j.customerId);
   modal('Record red-finding conversation', field('text', 'What was said, and to whom', { type: 'textarea', value: `Called ${c.contacts[0]?.name} on site. Bay ${f.assetId} offloaded and isolated; forklifts excluded until repaired.` }) + `<div><label><input type="checkbox" name="sms" checked style="width:auto"> Also queue an SMS alert to the site contact</label></div>`, 'Record', v => {
-    rule(j.stage === 'booked', 'Notifications are recorded before review.');
+    fieldOnly(); rule(j.stage === 'booked', 'Notifications are recorded before review.');
     f.notice = { at: new Date().toISOString(), text: v.text.trim() };
     if (v.sms) send('SMS', 'Red-finding alert', c.contacts[0]?.phone || 'site contact', `Red finding ${f.assetId}`, `RACKVANT: red damage found at ${f.assetId}. Keep it offloaded and isolated until repaired.`, j.id);
     jobAct(j, `Red-finding conversation recorded for ${f.assetId}`);
@@ -631,14 +806,14 @@ A['finding-notice'] = el => {
 };
 function wrap(fn) { try { fn(); save(); render(); } catch (e) { if (e instanceof RuleError) toast(e.message); else { console.error(e); toast('Something went wrong in the playground.'); } } }
 A['job-submit'] = el => wrap(() => {
-  const j = job(el.dataset.id);
+  const j = job(el.dataset.id); fieldOnly();
   rule(j.stage === 'booked' && j.acknowledgement, 'Complete the site-preparation record first.');
   rule(j.findings.length && j.findings.every(f => f.photo), 'Attach a photo to every finding before review.');
   rule(j.findings.every(f => f.risk !== 'red' || f.notice), 'Record the client conversation for every red finding.');
   j.stage = 'review'; jobAct(j, 'Report submitted for human review');
   send('Slack', 'Channel post', '#inspections', `${j.id} ready for review`, `${site(j.siteId).name}: ${j.findings.length} findings (${j.findings.filter(f => f.risk === 'red').length} red, ${j.findings.filter(f => f.risk === 'amber').length} amber).`, j.id);
 });
-A['job-return'] = el => modal('Return to inspector', field('why', 'What needs fixing'), 'Return', v => { const j = job(el.dataset.id); rule(j.stage === 'review', 'Only reports in review can be returned.'); j.stage = 'booked'; jobAct(j, `Returned to inspector: ${v.why}`); });
+A['job-return'] = el => modal('Return to inspector', field('why', 'What needs fixing'), 'Return', v => { const j = job(el.dataset.id); staffOnly(); rule(j.stage === 'review', 'Only reports in review can be returned.'); j.stage = 'booked'; jobAct(j, `Returned to inspector: ${v.why}`); });
 A['job-approve'] = el => wrap(() => {
   const j = job(el.dataset.id); staffOnly();
   rule(j.stage === 'review', 'Submit the report for review before approval.');
@@ -663,13 +838,13 @@ A['job-invoice'] = el => wrap(() => {
   send('Xero', 'Invoice draft', customer(j.customerId).name, `Invoice ${j.invoice.id}`, `${j.quote.lines.map(l => `${l.text}: ${money(l.cents)}`).join('\n')}\n\n${taxInvoice(customer(j.customerId), j.invoice.cents)}`, j.id, 'Draft (not sent)'); emit('invoice:drafted', { job: j, invoice: j.invoice });
   jobAct(j, `Invoice ${j.invoice.id} drafted in Xero`);
 });
-A['job-paid'] = el => wrap(() => { const j = job(el.dataset.id); j.invoice.state = 'PAID'; j.invoice.paidAt = new Date().toISOString(); emit('invoice:paid', { job: j, invoice: j.invoice }); jobAct(j, `Xero: invoice ${j.invoice.id} paid`); });
+A['job-paid'] = el => wrap(() => { const j = job(el.dataset.id); staffOnly(); j.invoice.state = 'PAID'; j.invoice.paidAt = new Date().toISOString(); emit('invoice:paid', { job: j, invoice: j.invoice }); jobAct(j, `Xero: invoice ${j.invoice.id} paid`); });
 A['job-update'] = el => {
   const j = job(el.dataset.id);
   modal('Team update', field('channel', 'Channel', { options: ['Slack', 'Outlook'] }) + field('message', 'Message', { type: 'textarea', value: `${j.id} at ${site(j.siteId).name}: ${nextStep(j).text}` }), 'Post (simulated)', v => { send(v.channel, v.channel === 'Slack' ? 'Channel post' : 'Internal email draft', v.channel === 'Slack' ? '#inspections' : 'office@rackvant.example', `${j.id} update`, v.message, j.id); jobAct(j, `${v.channel} update posted (simulated)`); });
 };
-A.hold = el => modal('Record hold-up', field('note', 'What is holding this job up?'), 'Record', v => { const j = job(el.dataset.id); (j.holdUps ??= []).push({ id: Date.now().toString(36), note: v.note, at: new Date().toISOString(), resolvedAt: null }); jobAct(j, `Hold-up: ${v.note}`); });
-A['resolve-hold'] = el => wrap(() => { const j = job(el.dataset.id); const h = j.holdUps.find(x => x.id === el.dataset.hold); h.resolvedAt = new Date().toISOString(); jobAct(j, `Hold-up resolved: ${h.note}`); });
+A.hold = el => modal('Record hold-up', field('note', 'What is holding this job up?'), 'Record', v => { const j = job(el.dataset.id); rule(isStaff(), 'Staff only.'); (j.holdUps ??= []).push({ id: Date.now().toString(36), note: v.note, at: new Date().toISOString(), resolvedAt: null }); jobAct(j, `Hold-up: ${v.note}`); });
+A['resolve-hold'] = el => wrap(() => { const j = job(el.dataset.id); rule(isStaff(), 'Staff only.'); const h = j.holdUps.find(x => x.id === el.dataset.hold); h.resolvedAt = new Date().toISOString(); jobAct(j, `Hold-up resolved: ${h.note}`); });
 A['job-report'] = el => {
   const j = job(el.dataset.id), s = site(j.siteId), c = customer(j.customerId);
   const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to open the report.');
@@ -690,7 +865,7 @@ A['repair-from-actions'] = () => wrap(() => {
   location.hash = `#/job/${r.id}`;
 });
 A['repair-quote'] = el => wrap(() => { const j = job(el.dataset.id); staffOnly(); rule(j.stage === 'draft', 'Already sent.'); j.stage = 'quoted'; send('Xero', 'Quote draft', customer(j.customerId).name, `Repair quote ${j.id}`, j.lines.map(l => `${l.text}: ${money(l.cents)}`).join('\n'), j.id, 'Draft (not sent)'); send('Outlook', 'Email draft', customer(j.customerId).contacts[0]?.email, 'Repair quote ready to approve', 'Your repair quote is ready in the RACKVANT portal.', j.id, 'Draft (not sent)'); jobAct(j, 'Repair quote published to the customer portal'); });
-A['repair-customer-approve'] = el => wrap(() => { const j = job(el.dataset.id); rule(j.stage === 'quoted', 'This quote is not waiting for approval.'); if (role === 'customer') rule(j.customerId === ROLES.customer.customerId, 'Not your quote.'); j.stage = 'customer approved'; j.customerApproval = { by: role === 'customer' ? who().label : `${customer(j.customerId).contacts[0]?.name} (simulated)`, at: new Date().toISOString() }; jobAct(j, 'Customer approved the repair quote'); toast('Repair quote approved.'); });
+A['repair-customer-approve'] = el => wrap(() => { const j = job(el.dataset.id); rule(j.stage === 'quoted', 'This quote is not waiting for approval.'); rule(['owner', 'office', 'customer'].includes(role), 'Only the customer (or the office on their behalf) can approve a repair quote.'); if (role === 'customer') rule(j.customerId === ROLES.customer.customerId, 'Not your quote.'); j.stage = 'customer approved'; j.customerApproval = { by: role === 'customer' ? who().label : `${customer(j.customerId).contacts[0]?.name} (simulated)`, at: new Date().toISOString() }; jobAct(j, 'Customer approved the repair quote'); toast('Repair quote approved.'); });
 A['repair-assign'] = el => {
   const j = job(el.dataset.id);
   modal('Assign subcontractor & book', field('sub', 'Subcontractor', { options: S.subcontractors.map(s => [s.id, `${s.name} (${s.regions})${insuranceOk(s) ? '' : ' INSURANCE EXPIRED'}`]) }) + field('at', 'Date and time', { type: 'datetime-local', value: addDays(today(), 5) + 'T07:00' }), 'Assign', v => {
@@ -704,6 +879,7 @@ A['repair-assign'] = el => {
 };
 A['repair-complete'] = el => wrap(() => {
   const j = job(el.dataset.id); rule(j.stage === 'scheduled', 'Schedule the repair first.');
+  rule(['owner', 'office', 'sub'].includes(role), 'Only the office or the assigned subcontractor can complete a repair.');
   if (role === 'sub') rule(j.subcontractorId === ROLES.sub.subId, 'Not your job.');
   for (const [jid, fid] of j.actionRefs) { const f = job(jid).findings.find(x => x.id === fid); f.action = 'repaired'; const a = asset(f.assetId); if (a) { a.status = 'green'; a.history.push({ at: today(), status: 'green', note: `Repaired under ${j.id}` }); } }
   j.stage = 'completed'; jobAct(j, 'Repair completed; bays returned to green');
@@ -735,7 +911,9 @@ function allowed(name) {
 function render() {
   let { name, id } = route();
   if (!allowed(name) || !V[name]) { name = ROLES[role]?.home || { customer: 'portal', sub: 'subportal', inspector: 'field' }[role] || 'dashboard'; id = undefined; }
-  if (name === 'job' && role === 'customer' && job(id)?.customerId !== ROLES.customer.customerId) name = 'portal';
+  // Record-level guard (trust module): someone else's record shows "Not available" and is audited.
+  if (id !== undefined && V.denied && kit.api.trust && !kit.api.trust.canRoute(name, id)) { id = `${name}/${id}`; name = 'denied'; }
+  else if (name === 'job' && role === 'customer' && job(id)?.customerId !== ROLES.customer.customerId) name = 'portal';
   renderNav(name === 'job' ? 'jobs' : name === 'lead' ? 'leads' : name === 'customer' || name === 'site' ? 'customers' : name === 'asset' ? 'assets' : name);
   $('#view').innerHTML = V[name](id);
   emit('render', { name, id });
@@ -768,6 +946,7 @@ function init() {
   window.addEventListener('hashchange', () => { render(); $('#main').focus({ preventScroll: true }); window.scrollTo(0, 0); });
   window.addEventListener('storage', e => { if (e.key === INBOX && e.newValue) { if (ingestInbox()) render(); } });
   window.addEventListener('focus', () => { if (ingestInbox()) render(); });
+  navInit();
   render();
 }
 // ---------- module kit ----------
