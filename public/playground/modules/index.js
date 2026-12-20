@@ -4,4 +4,5 @@ import people from './people.js';
 import money from './money.js';
 import growth from './growth.js';
 import platform from './platform.js';
-export const MODULES = [people, money, growth, platform];
+import trust from './trust.js';
+export const MODULES = [people, money, growth, platform, trust];
