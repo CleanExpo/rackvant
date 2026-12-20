@@ -60,7 +60,7 @@ const ACTIONS = {
 };
 
 let kit;
-const ui = { docCust: '', searchQ: '', audWho: '', audRef: '', audQ: '', audKind: '', csv: '', preview: null, importResult: null, privEmail: '', privFound: null, privResult: null, noteRole: '', caseFilter: 'open' };
+const ui = { docCust: '', searchQ: '', audWho: '', audRef: '', audQ: '', audKind: '', csv: '', preview: null, importResult: null, privEmail: '', privFound: null, privResult: null, noteRole: '', caseFilter: 'open', chain: null };
 let depth = 0;
 
 // ---------- small helpers ----------
@@ -110,8 +110,59 @@ function audit(entry = {}) {
   const e = { id: kit.next('pltAudit', 'AU-'), at: entry.at || now(), who: entry.who || kit.who()?.label || 'System', what: String(entry.what || entry.text || 'Change'), ref: entry.ref || '', kind: entry.kind || 'change', events: entry.events || [] };
   if (entry.before !== undefined) e.before = entry.before;
   if (entry.after !== undefined) e.after = entry.after;
-  P().audit.unshift(e); P().audit.length = Math.min(P().audit.length, 2000);
+  P().audit.unshift(e);
+  // Trimming keeps the fingerprint of the newest dropped entry, so the chain still verifies from there.
+  if (P().audit.length > 2000) { const cut = P().audit.slice(2000).find(x => x.hash); if (cut) P().auditAnchor = { seq: cut.seq, hash: cut.hash }; P().audit.length = 2000; }
+  scheduleSeal();
   return e;
+}
+
+// ---------- tamper-evident audit chain (SEC-06) ----------
+// Every entry is sealed with SHA-256 over (fingerprint of the entry before it + the entry's own fields) and a
+// running sequence number. Editing an entry breaks its own fingerprint; deleting one leaves a gap in the
+// sequence and a broken link. Sealing is async (WebCrypto), runs one at a time, and never re-seals a sealed entry.
+// The "events" tags are left out: they are added to an entry after the fact by the event bus.
+const auditBody = e => JSON.stringify([e.seq, e.id, e.at, e.who, e.what, e.ref ?? '', e.kind ?? '', e.before ?? null, e.after ?? null]);
+async function sha256(text) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+let chainQ = Promise.resolve(), sealQueued = false;
+const enqueue = fn => (chainQ = chainQ.then(fn).catch(err => console.error('audit chain', err)));
+function scheduleSeal() { if (sealQueued) return chainQ; sealQueued = true; return enqueue(async () => { sealQueued = false; await sealAudit(); }); }
+async function sealAudit() {
+  const S = kit.S, list = S?.plt?.audit; if (!list) return;
+  let i = 0; while (i < list.length && !list[i].hash) i++;
+  if (!i) return;
+  const head = list[i], todo = list.slice(0, i).reverse(); // oldest unsealed first
+  let prev = head?.hash ?? S.plt.auditAnchor?.hash ?? '', seq = head?.seq ?? S.plt.auditAnchor?.seq ?? 0;
+  for (const e of todo) { e.seq = ++seq; e.prev = prev; e.hash = await sha256(prev + auditBody(e)); prev = e.hash; }
+  if (kit.S === S) kit.save();
+  if (S.plt.audit[0] && !S.plt.audit[0].hash) await sealAudit();
+}
+// Walk the chain oldest to newest. Returns { ok, checked, head } or the first broken entry with what is wrong.
+async function verifyAudit() {
+  await chainQ;
+  const S = kit.S, list = [...(S.plt.audit || [])].reverse();
+  let prev = S.plt.auditAnchor?.hash ?? '', seq = S.plt.auditAnchor?.seq ?? 0, checked = 0;
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
+    if (!e.hash) { if (list.slice(i).every(x => !x.hash)) break; return { ok: false, at: e.id, seq: e.seq, problem: 'has no fingerprint (its seal was removed)' }; }
+    if (e.seq > seq + 1) { const gap = e.seq - seq - 1; return { ok: false, at: e.id, seq: e.seq, problem: `follows a gap: entr${gap === 1 ? 'y' : 'ies'} #${seq + 1}${gap > 1 ? `–#${e.seq - 1}` : ''} ${gap === 1 ? 'is' : 'are'} missing (deleted)`, missing: [seq + 1, e.seq - 1] }; }
+    if (e.seq !== seq + 1) return { ok: false, at: e.id, seq: e.seq, problem: `is out of order (expected #${seq + 1})` };
+    if (e.prev !== prev) return { ok: false, at: e.id, seq: e.seq, problem: 'does not link to the entry before it (an entry was replaced, moved or deleted)' };
+    if (await sha256(prev + auditBody(e)) !== e.hash) return { ok: false, at: e.id, seq: e.seq, problem: 'was changed after it was recorded (its contents no longer match its fingerprint)', who: e.who, when: e.at };
+    prev = e.hash; seq = e.seq; checked++;
+  }
+  return { ok: true, checked, head: prev, seq };
+}
+// Lawful redaction (privacy erasure) rewrites text inside old entries, so the chain is re-sealed from the
+// oldest entry and the re-seal itself is recorded with the previous head fingerprint and the earlier verdict.
+function resealAudit(why, ref) {
+  return enqueue(async () => {
+    const S = kit.S, list = [...S.plt.audit].reverse().filter(e => e.hash);
+    const oldHead = list.at(-1)?.hash || '';
+    let prev = S.plt.auditAnchor?.hash ?? '', changed = 0;
+    for (const e of list) { const h = await sha256(prev + auditBody(e)); if (h !== e.hash || e.prev !== prev) changed++; e.prev = prev; e.hash = h; prev = h; }
+    audit({ what: `Audit chain re-sealed after ${why}: ${changed} entr${changed === 1 ? 'y' : 'ies'} redacted and re-fingerprinted. Previous head #${oldHead.slice(0, 16)}`, ref, kind: 'privacy' });
+  });
 }
 
 // ---------- rules engine (PLT-01) ----------
@@ -313,6 +364,53 @@ function nps(list) {
 // ---------- document vault (SVC-04) ----------
 function docsFor(customerId) { return P().docs.filter(d => !customerId || d.customerId === customerId); }
 function expiryTag(d) { if (!d.expires) return kit.tag('no expiry', 'grey'); const n = kit.daysUntil(d.expires); return kit.tag(n < 0 ? `expired ${-n} d ago` : n <= 30 ? `expires in ${n} d` : `valid to ${kit.fmtDate(d.expires)}`, n < 0 ? 'red' : n <= 30 ? 'amber' : 'green'); }
+// ---------- safe uploads (SEC-05) ----------
+// The file's first bytes decide what it is (the name and the browser's MIME type are only claims).
+// Allowed: PDF, PNG, JPEG and Word .docx, up to 10 MB. Executables and scripts are refused even when renamed.
+const MAX_UPLOAD = 10 * 1024 * 1024;
+const UPLOAD_KINDS = { pdf: 'PDF', png: 'PNG', jpg: 'JPEG', jpeg: 'JPEG', docx: 'Word document (DOCX)' };
+const fmtBytes = n => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+// Keep only the last path part, drop control and bidi-override characters (they can disguise "fdp.exe" as
+// "exe.pdf") and characters Windows forbids, collapse spaces, cap the length but keep the extension.
+function cleanFileName(name) {
+  let t = String(name || '').normalize('NFC').split(/[\\/]/).pop();
+  t = t.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/[<>:"|?*]/g, '').replace(/\s+/g, ' ').trim().replace(/^[.\s]+/, '').replace(/\.{2,}/g, '.');
+  if (t.length > 120) { const m = /(\.[a-z0-9]{1,5})$/i.exec(t); t = t.slice(0, 120 - (m?.[1].length || 0)).trim() + (m?.[1] || ''); }
+  return t || 'document';
+}
+function sniff(b, size) {
+  const at = (i, ...xs) => xs.every((x, k) => b[i + k] === x), ascii = (i, str) => [...str].every((c, k) => b[i + k] === c.charCodeAt(0));
+  if (at(0, 0x4d, 0x5a)) return { bad: 'a Windows program (executable)' };
+  if (at(0, 0x7f, 0x45, 0x4c, 0x46)) return { bad: 'a Linux program (executable)' };
+  if (at(0, 0xcf, 0xfa, 0xed, 0xfe) || at(0, 0xfe, 0xed, 0xfa, 0xcf) || at(0, 0xca, 0xfe, 0xba, 0xbe)) return { bad: 'a macOS program (executable)' };
+  if (ascii(0, '#!')) return { bad: 'a script' };
+  if (ascii(0, '%PDF-')) return { kind: 'PDF' };
+  if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return { kind: 'PNG' };
+  if (at(0, 0xff, 0xd8, 0xff)) return { kind: 'JPEG' };
+  if (at(0, 0x50, 0x4b, 0x03, 0x04)) {
+    const text = new TextDecoder('latin1').decode(b);
+    if (text.includes('[Content_Types].xml') && text.includes('word/')) return /vbaProject\.bin/.test(text) ? { bad: 'a Word file with macros' } : { kind: 'Word document (DOCX)' };
+    return { bad: 'a zip archive, not a Word document' };
+  }
+  const head = new TextDecoder('latin1').decode(b.slice(0, 512)).trimStart().toLowerCase();
+  if (/^<(!doctype|html|script|svg|\?xml)/.test(head)) return { bad: 'a web page or script (HTML/SVG)' };
+  return { bad: size ? 'an unrecognised file type' : 'empty' };
+}
+async function checkUpload(file) {
+  const name = cleanFileName(file.name), ext = (/\.([a-z0-9]+)$/i.exec(name)?.[1] || '').toLowerCase();
+  const out = { name, original: file.name, bytes: file.size, ext };
+  if (!UPLOAD_KINDS[ext]) return { ...out, ok: false, why: `.${ext || '(no extension)'} files are not allowed. Upload a PDF, PNG, JPEG or Word .docx file.` };
+  if (file.size > MAX_UPLOAD) return { ...out, ok: false, why: `${fmtBytes(file.size)} is over the 10 MB limit. Compress or split the file.` };
+  if (!file.size) return { ...out, ok: false, why: 'The file is empty.' };
+  const bytes = new Uint8Array(await (ext === 'docx' ? file : file.slice(0, 4096)).arrayBuffer());
+  const s = sniff(bytes, file.size);
+  if (s.bad) return { ...out, ok: false, why: `This is ${s.bad}${/executable|script/.test(s.bad) ? `, not a PDF or image. It was renamed "${name}". Not stored.` : `, not a ${UPLOAD_KINDS[ext]}. Not stored.`}`, danger: /executable|script|macros/.test(s.bad) };
+  if (s.kind !== UPLOAD_KINDS[ext]) return { ...out, ok: false, why: `The file is a ${s.kind} but its name ends in .${ext}: the extension does not match the content. Rename it and try again.` };
+  const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return { ...out, ok: true, kind: s.kind, sha256: [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2, '0')).join('') };
+}
+const uploads = new WeakMap(); // File -> Promise<result>
+
 function addDoc(d) { const doc = { id: kit.next('pltDoc', 'DOC-'), uploadedAt: now(), by: kit.who()?.label || 'System', shared: true, ...d }; P().docs.unshift(doc); return doc; }
 
 // ---------- search (PLT-02) ----------
@@ -372,6 +470,8 @@ function validateCsv(text) {
     const existing = S.customers.find(c => c.name.toLowerCase() === r.company.toLowerCase() || (ctry === 'AU' && abn && c.abn?.replace(/\s/g, '') === abn) || (ctry === 'NZ' && nzbn && c.nzbn === nzbn));
     if (existing && ctry === 'AU' && abn && existing.abn && existing.abn.replace(/\s/g, '') !== abn && existing.name.toLowerCase() === r.company.toLowerCase()) errors.push(`${existing.name} already has ABN ${existing.abn}`);
     if (existing && !errors.length) notes.push(`Adds a contact to existing customer ${existing.name}`);
+    const formula = Object.entries(r).filter(([, v]) => /^[=@]/.test(v)).map(([k]) => k);
+    if (formula.length) notes.push(`${formula.join(', ')} start${formula.length === 1 ? 's' : ''} with = or @: kept as plain text, and CSV exports add a leading apostrophe so a spreadsheet will not run it as a formula`);
     out.push({ line, r: { ...r, country: ctry, abn, nzbn }, errors, notes, existingId: existing?.id || null });
   });
   return { rows: out, valid: out.filter(x => !x.errors.length).length, invalid: out.filter(x => x.errors.length).length };
@@ -476,6 +576,7 @@ function erasePerson(email, reason, jurisdiction) {
   kit.log(`Privacy erasure ${pr.id} completed for ${pr.subject}: ${pr.anonymised.length} records anonymised, ${f.invoices.length} tax records kept. Reason: ${pr.reason}`, pr.id);
   kit.emit('privacy:erased', { request: pr, ref: pr.id });
   P().audit.filter(x => x.ref === pr.id).forEach(x => { x.kind = 'privacy'; });
+  resealAudit(`privacy erasure ${pr.id}`, pr.id);
   return pr;
 }
 
@@ -508,7 +609,7 @@ function install(k) {
     const j = d.job;
     if (!P().docs.some(x => x.ref === j.id)) addDoc({ customerId: j.customerId, siteId: j.siteId, type: 'Certificate', name: `Repair completion record ${j.id}`, expires: null, ref: j.id, by: 'Automatic on completion' });
   });
-  kit.on('render', () => { scanBreaches(); decorateChrome(); });
+  kit.on('render', () => { scanBreaches(); decorateChrome(); if (P()?.audit?.[0] && !P().audit[0].hash) scheduleSeal(); });
 
   // Search providers for this module's own records.
   kit.searchProviders.push(q => P().cases.filter(c => [c.id, c.subject, c.detail, c.contact?.name].some(x => String(x || '').toLowerCase().includes(q))).map(c => ({ type: 'Support case', label: `${c.id} · ${c.subject}`, sub: `${kit.customer(c.customerId)?.name || ''} · ${c.priority} · ${c.status}`, href: `#/case/${c.id}` })));
@@ -535,6 +636,7 @@ function install(k) {
   style.textContent = `#plt-side-search{margin:0 0 10px}#plt-side-search input{width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid rgba(127,127,127,.35);font:inherit;font-size:13px}
 .plt-res{display:block;padding:8px 10px;border-bottom:1px solid rgba(127,127,127,.15);text-decoration:none;color:inherit}.plt-res:hover{background:rgba(127,127,127,.08)}.plt-res b{display:block}
 .plt-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.plt-filters input,.plt-filters select{padding:7px 9px;border-radius:8px;border:1px solid rgba(127,127,127,.35);font:inherit;font-size:13px}
+#plt-upload-state.plt-upload-bad{color:var(--red,#d92d20);font-weight:600}
 #plt-csv{width:100%;min-height:170px;font:12px/1.4 ui-monospace,monospace;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid rgba(127,127,127,.35)}
 .plt-json{max-height:340px;overflow:auto;font-size:12px;background:rgba(127,127,127,.08);padding:10px;border-radius:8px;white-space:pre-wrap}
 tr.plt-bad td{background:rgba(220,60,60,.06)}tr.plt-unread td{font-weight:600}.plt-score{display:flex;gap:4px;flex-wrap:wrap}`;
@@ -689,29 +791,44 @@ tr.plt-bad td{background:rgba(220,60,60,.06)}tr.plt-unread td{font-weight:600}.p
     const people = [...new Set(P().audit.map(a => a.who))].sort();
     const q = ui.audQ.toLowerCase(), ref = ui.audRef.toLowerCase();
     const list = P().audit.filter(a => (!ui.audWho || a.who === ui.audWho) && (!ref || String(a.ref).toLowerCase().includes(ref)) && (!q || `${a.what} ${a.events.join(' ')} ${a.before || ''} ${a.after || ''}`.toLowerCase().includes(q)) && (!ui.audKind || a.kind === ui.audKind));
-    return head('Audit log', `Who changed what, and when. ${P().audit.length} entries kept in this browser; entries cannot be edited from the CRM.`, btn('plt-audit-csv', 'Download CSV')) +
+    const c = ui.chain, sealed = P().audit.filter(a => a.hash).length;
+    const chainBox = c ? `<div id="plt-chain" class="gate ${c.pending ? '' : c.ok ? '' : 'err'} mt" data-ok="${c.pending ? 'pending' : c.ok}" data-at="${esc(c.at || '')}" role="status">${c.pending ? '<b>Checking every fingerprint…</b>' : c.ok
+      ? `<b>${kit.ui.icon('check', 16)} Chain verified</b><p>All ${c.checked} sealed entries match their SHA-256 fingerprints and link in order (#1 to #${c.seq}). Head fingerprint <code>${esc(c.head.slice(0, 16))}…</code>. Keep a copy of the head (for example in the monthly CSV export): a log rebuilt from scratch will not reproduce it.</p>`
+      : `<b>${kit.ui.icon('alert', 16)} Chain broken at entry ${esc(c.at)} (#${esc(c.seq)})</b><p>Entry ${esc(c.at)} ${esc(c.problem)}. Entries before it are intact. Treat this as a security incident: export the log, then check who had access to this browser or the database.</p>`}</div>` : '';
+    return head('Audit log', `Who changed what, and when. ${P().audit.length} entries kept in this browser, ${sealed} sealed with a SHA-256 fingerprint chain; entries cannot be edited from the CRM.`, btn('plt-audit-verify', 'Verify chain', 'primary') + btn('plt-audit-csv', 'Download CSV')) + chainBox +
       `<div class="plt-filters"><select id="plt-aud-who" aria-label="Person"><option value="">Everyone</option>${people.map(p => `<option ${p === ui.audWho ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select><input id="plt-aud-ref" placeholder="Record, e.g. J-2003" value="${esc(ui.audRef)}" aria-label="Record"><input id="plt-aud-q" placeholder="Text contains…" value="${esc(ui.audQ)}" aria-label="Text"><select id="plt-aud-kind" aria-label="Kind"><option value="">All kinds</option>${['change', 'event', 'history', 'privacy', 'import'].map(k => `<option ${k === ui.audKind ? 'selected' : ''}>${k}</option>`).join('')}</select>${btn('plt-audit-clear', 'Clear filters', 'small')}</div>
       <p class="small muted" id="plt-aud-count">${list.length} matching entr${list.length === 1 ? 'y' : 'ies'}</p>
       <div class="table-wrap"><table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Record</th></tr></thead><tbody>${list.slice(0, 300).map(a => `<tr class="plt-aud-row"><td class="small">${kit.fmtDateTime(a.at)}</td><td>${esc(a.who)}</td><td>${esc(a.what)}${a.before !== undefined ? `<br><span class="small muted">before: ${esc(a.before)} · after: ${esc(a.after)}</span>` : ''}${a.events.length ? `<br>${a.events.map(e => `<code class="small">${esc(e)}</code>`).join(' ')}` : ''}</td><td>${refLink(a.ref)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">No entries match.</td></tr>'}</tbody></table></div>`;
   };
   A['plt-audit-clear'] = () => { Object.assign(ui, { audWho: '', audRef: '', audQ: '', audKind: '' }); kit.render(); };
+  A['plt-audit-verify'] = async () => {
+    ui.chain = { pending: true }; kit.render();
+    const r = await verifyAudit(); ui.chain = r; kit.render();
+    if (!r.ok) { audit({ what: `Audit chain verification failed: entry ${r.at} (#${r.seq}) ${r.problem}`, ref: r.at, kind: 'security' }); kit.save(); toast(`Audit log tampering detected at ${r.at}.`); }
+    else toast(`Audit chain verified: ${r.checked} entries.`);
+  };
+  // Cells are neutralised against spreadsheet formula injection (kit.ui.downloadCsv).
   A['plt-audit-csv'] = () => {
-    const rows = [['when', 'who', 'what', 'record', 'kind'], ...P().audit.map(a => [a.at, a.who, a.what, a.ref, a.kind])];
-    const csv = rows.map(r => r.map(x => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); const a = document.createElement('a'); a.href = url; a.download = `rackvant-audit-${kit.today()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    kit.ui.downloadCsv(`rackvant-audit-${kit.today()}.csv`, [['seq', 'when', 'who', 'what', 'record', 'kind', 'sha256', 'previous sha256'], ...P().audit.map(a => [a.seq ?? '', a.at, a.who, a.what, a.ref, a.kind, a.hash || '(not sealed yet)', a.prev ?? ''])]);
     kit.log('Audit log downloaded as CSV');
   };
 
   // ===== CSV import =====
   V.import = () => {
     const p = ui.preview, res = ui.importResult;
-    return head('Import customers and contacts', 'Paste a CSV exported from a spreadsheet, Xero contacts or an old CRM. Each row is one contact; rows with the same company become one customer. Only valid rows are imported.', btn('plt-import-sample', 'Use sample CSV')) +
+    return head('Import customers and contacts', 'Paste a CSV exported from a spreadsheet, Xero contacts or an old CRM. Each row is one contact; rows with the same company become one customer. Only valid rows are imported.', btn('plt-import-sample', 'Use sample CSV') + btn('plt-customers-csv', 'Download customers CSV')) +
       `<div class="card"><label for="plt-csv"><b>CSV</b> <span class="small muted">required columns: company, country (AU or NZ), contact, email · optional: abn, nzbn, industry, phone, role</span></label><textarea id="plt-csv" spellcheck="false" placeholder="company,country,abn,nzbn,industry,contact,email,phone,role">${esc(ui.csv)}</textarea>
       <div class="flex mt" style="gap:8px">${btn('plt-import-check', 'Check rows', 'primary')}${p && !p.fatal && p.valid ? btn('plt-import-go', `Import ${p.valid} valid row${p.valid === 1 ? '' : 's'}`, 'primary') : ''}</div>
       <p class="small muted">Checks: required columns and values, email format, ABN checksum (ATO algorithm), NZBN 13 digits with a valid check digit, duplicate emails in the file or already in the CRM.</p></div>` +
       (p?.fatal ? `<div class="gate warn mt"><b>Can't read this file</b><p>${esc(p.fatal)}</p></div>` : '') +
       (p && !p.fatal ? `<div class="card mt"><h3>Check result <small>${p.valid} ready · ${p.invalid} with errors (skipped)</small></h3><div class="table-wrap"><table><thead><tr><th>Row</th><th>Company</th><th>Contact</th><th>Email</th><th>Result</th></tr></thead><tbody>${p.rows.map(x => `<tr class="${x.errors.length ? 'plt-bad' : ''}" data-line="${x.line}"><td>${x.line}</td><td>${esc(x.r.company)}<br><span class="small muted">${esc(x.r.country)} ${esc(x.r.abn ? 'ABN ' + fmtAbn(x.r.abn) : x.r.nzbn ? 'NZBN ' + x.r.nzbn : '')}</span></td><td>${esc(x.r.contact)}</td><td>${esc(x.r.email)}</td><td>${x.errors.length ? x.errors.map(e => tag(e, 'red')).join(' ') : tag('ready', 'green')} ${x.notes.map(n => `<span class="small muted">${esc(n)}</span>`).join('; ')}</td></tr>`).join('')}</tbody></table></div></div>` : '') +
       (res ? `<div class="gate mt"><b>Imported</b><p>${res.customers} new customer${res.customers === 1 ? '' : 's'}, ${res.contacts} contact${res.contacts === 1 ? '' : 's'} added. ${res.skipped} row${res.skipped === 1 ? '' : 's'} skipped.</p></div>` : '');
+  };
+  // Same columns as the import, so a file can go out and come back. Formula-looking cells get a leading apostrophe.
+  A['plt-customers-csv'] = () => {
+    const rows = kit.S.customers.flatMap(c => (c.contacts.length ? c.contacts : [{}]).map(p => [c.name, c.country, c.abn || '', c.nzbn || '', c.industry || '', p.name || '', p.email || '', p.phone || '', p.role || '']));
+    kit.ui.downloadCsv(`rackvant-customers-${kit.today()}.csv`, [['company', 'country', 'abn', 'nzbn', 'industry', 'contact', 'email', 'phone', 'role'], ...rows]);
+    kit.log(`Customers downloaded as CSV (${rows.length} contacts)`);
   };
   A['plt-import-sample'] = () => { ui.csv = SAMPLE_CSV; ui.preview = null; ui.importResult = null; kit.render(); };
   A['plt-import-check'] = () => { ui.csv = document.getElementById('plt-csv')?.value ?? ui.csv; ui.preview = validateCsv(ui.csv); ui.importResult = null; kit.render(); };
@@ -873,16 +990,22 @@ tr.plt-bad td{background:rgba(220,60,60,.06)}tr.plt-unread td{font-weight:600}.p
     const expiring = list.filter(d => d.expires && kit.daysUntil(d.expires) <= 30);
     return head(myCustomerId() ? 'Your documents' : 'Document vault', myCustomerId() ? 'Inspection reports, certificates, safe work method statements (SWMS) and insurance certificates for your sites.' : 'Reports, certificates, SWMS and insurance certificates per customer and site. Shared documents appear in that customer\'s portal.', picker + (myCustomerId() ? '' : btn('plt-doc-add', '+ Upload document', 'primary', `data-c="${esc(cid)}"`))) +
       (expiring.length && !myCustomerId() ? `<div class="gate warn"><b>${expiring.length} document${expiring.length === 1 ? '' : 's'} expired or expiring within 30 days</b><p>${expiring.map(d => `${esc(d.name)} (${esc(kit.customer(d.customerId)?.name)})`).join('<br>')}</p></div>` : '') +
-      `<div class="table-wrap mt"><table><thead><tr><th>Document</th><th>Type</th>${myCustomerId() ? '' : '<th>Customer</th>'}<th>Site</th><th>Expiry</th><th>Added</th>${myCustomerId() ? '' : '<th>Portal</th>'}</tr></thead><tbody>${list.map(d => `<tr data-doc="${d.id}"><td><b>${esc(d.name)}</b>${d.file ? `<br><span class="small muted">${esc(d.file)}</span>` : ''}${d.ref ? `<br><span class="small">${myCustomerId() && /^J-/.test(d.ref) ? esc(d.ref) : refLink(d.ref)}</span>` : ''}</td><td>${tag(d.type, d.type === 'SWMS' ? 'blue' : d.type === 'Insurance certificate' ? 'amber' : 'grey')}</td>${myCustomerId() ? '' : `<td>${esc(kit.customer(d.customerId)?.name || '')}</td>`}<td>${esc(kit.site(d.siteId)?.name || 'All sites')}</td><td>${expiryTag(d)}</td><td class="small">${kit.fmtDate(d.uploadedAt)}<br><span class="muted">${esc(d.by)}</span></td>${myCustomerId() ? '' : `<td>${btn('plt-doc-share', d.shared ? 'Shared' : 'Hidden', 'small', `data-id="${d.id}"`)}</td>`}</tr>`).join('') || '<tr><td colspan="7" class="muted">No documents yet.</td></tr>'}</tbody></table></div>`;
+      `<div class="table-wrap mt"><table><thead><tr><th>Document</th><th>Type</th>${myCustomerId() ? '' : '<th>Customer</th>'}<th>Site</th><th>Expiry</th><th>Added</th>${myCustomerId() ? '' : '<th>Portal</th>'}</tr></thead><tbody>${list.map(d => `<tr data-doc="${d.id}"><td><b>${esc(d.name)}</b>${d.file ? `<br><span class="small muted">${esc(d.file)}${d.upload ? ` · ${esc(d.upload.kind)} · checked · ${fmtBytes(d.upload.bytes)}` : ''}</span>` : ''}${d.ref ? `<br><span class="small">${myCustomerId() && /^J-/.test(d.ref) ? esc(d.ref) : refLink(d.ref)}</span>` : ''}</td><td>${tag(d.type, d.type === 'SWMS' ? 'blue' : d.type === 'Insurance certificate' ? 'amber' : 'grey')}</td>${myCustomerId() ? '' : `<td>${esc(kit.customer(d.customerId)?.name || '')}</td>`}<td>${esc(kit.site(d.siteId)?.name || 'All sites')}</td><td>${expiryTag(d)}</td><td class="small">${kit.fmtDate(d.uploadedAt)}<br><span class="muted">${esc(d.by)}</span></td>${myCustomerId() ? '' : `<td>${btn('plt-doc-share', d.shared ? 'Shared' : 'Hidden', 'small', `data-id="${d.id}"`)}</td>`}</tr>`).join('') || '<tr><td colspan="7" class="muted">No documents yet.</td></tr>'}</tbody></table></div>`;
   };
   A['plt-doc-add'] = el => {
     const S = kit.S, c0 = el.dataset.c || S.customers[0].id;
-    modal('Upload document (simulated)', field('customer', 'Customer', { options: S.customers.map(c => [c.id, c.name]), value: c0 }) + field('site', 'Site', { options: [['', 'All sites for this customer'], ...S.sites.map(s => [s.id, `${s.name} (${kit.customer(s.customerId)?.name})`])], required: false }) +
-      `<div class="row">${field('type', 'Type', { options: DOC_TYPES })}${field('expires', 'Expiry date', { type: 'date', required: false, hint: 'Leave blank if it does not expire' })}</div>` + field('name', 'Document name', { hint: 'e.g. SWMS: replace damaged upright, Port Botany' }) + field('file', 'File name', { required: false, value: 'document.pdf', hint: 'Sandbox: no file is stored, only its details.' }) + field('shared', 'Show in the customer portal', { type: 'checkbox', required: false, value: 'yes', attrs: 'checked' }), 'Upload', v => {
+    modal('Upload document', field('customer', 'Customer', { options: S.customers.map(c => [c.id, c.name]), value: c0 }) + field('site', 'Site', { options: [['', 'All sites for this customer'], ...S.sites.map(s => [s.id, `${s.name} (${kit.customer(s.customerId)?.name})`])], required: false }) +
+      `<div class="row">${field('type', 'Type', { options: DOC_TYPES })}${field('expires', 'Expiry date', { type: 'date', required: false, hint: 'Leave blank if it does not expire' })}</div>` + field('name', 'Document name', { hint: 'e.g. SWMS: replace damaged upright, Port Botany' }) +
+      `<div><label for="fld-upload">File</label><input id="fld-upload" name="upload" type="file" accept=".pdf,.png,.jpg,.jpeg,.docx,application/pdf,image/png,image/jpeg,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><div class="hint" id="plt-upload-state" data-upload-state="none" role="status">PDF, PNG, JPEG or Word .docx, up to 10 MB. The content is checked, not just the name.</div></div>` +
+      field('file', 'Or a reference to a file kept elsewhere', { required: false, value: 'document.pdf', hint: 'e.g. the paper certificate in the site folder. Sandbox: only the details are kept.' }) + field('shared', 'Show in the customer portal', { type: 'checkbox', required: false, value: 'yes', attrs: 'checked' }), 'Upload', (v, form) => {
       officeOnly(); rule(v.name.trim(), 'Name the document.');
+      const f = form?.querySelector('[name="upload"]')?.files?.[0], st = document.getElementById('plt-upload-state')?.dataset.uploadState;
+      const res = f && uploads.get(f)?.result;
+      if (f) { rule(res, 'Still checking the file. Try again in a moment.'); rule(res.ok, res.why); }
+      rule(st !== 'refused', 'Remove the refused file first.');
       if (v.site) rule(kit.site(v.site)?.customerId === v.customer, 'That site belongs to a different customer.');
       if (['Insurance certificate', 'SWMS'].includes(v.type) && !v.expires) toast('Tip: insurance certificates and SWMS usually have a review or expiry date.');
-      const d = addDoc({ customerId: v.customer, siteId: v.site || '', type: v.type, name: v.name.trim(), expires: v.expires || null, file: v.file || '', shared: !!v.shared });
+      const d = addDoc({ customerId: v.customer, siteId: v.site || '', type: v.type, name: v.name.trim(), expires: v.expires || null, file: res ? res.name : v.file ? cleanFileName(v.file) : '', shared: !!v.shared, ...(res ? { upload: { kind: res.kind, bytes: res.bytes, sha256: res.sha256, checkedAt: now() } } : {}) });
       kit.log(`Document ${d.id} uploaded: ${d.type} "${d.name}" for ${kit.customer(d.customerId)?.name}`, d.id);
       if (d.shared && kit.ROLES.customer?.customerId === d.customerId) notify('customer', `New document in your portal: ${d.name}`, d.id, 'document vault');
       ui.docCust = v.customer;
@@ -910,6 +1033,19 @@ tr.plt-bad td{background:rgba(220,60,60,.06)}tr.plt-unread td{font-weight:600}.p
   document.addEventListener('change', e => {
     if (e.target.id === 'plt-aud-who') { ui.audWho = e.target.value; kit.render(); }
     if (e.target.id === 'plt-aud-kind') { ui.audKind = e.target.value; kit.render(); }
+    if (e.target.id === 'fld-upload') {
+      const f = e.target.files?.[0], box = document.getElementById('plt-upload-state'); if (!box) return;
+      if (!f) { box.dataset.uploadState = 'none'; box.textContent = 'No file chosen.'; return; }
+      box.dataset.uploadState = 'checking'; box.textContent = 'Checking the file…';
+      const entry = { result: null }; uploads.set(f, entry);
+      checkUpload(f).then(r => {
+        entry.result = r;
+        if (e.target.files?.[0] !== f) return;
+        box.dataset.uploadState = r.ok ? 'ok' : 'refused'; box.className = r.ok ? 'hint' : 'hint plt-upload-bad';
+        box.textContent = r.ok ? `${r.kind} · ${fmtBytes(r.bytes)} · checked. Saved as "${r.name}".` : r.why;
+        if (!r.ok) { audit({ what: `Upload refused: ${r.why.replace(/\s*Not stored\.$/, '')} (${r.name}, ${fmtBytes(r.bytes)})`, ref: '', kind: 'security' }); kit.save(); toast(r.why); }
+      }).catch(() => { box.dataset.uploadState = 'refused'; box.textContent = 'Could not read that file.'; });
+    }
     if (e.target.id === 'plt-doc-cust') { ui.docCust = e.target.value; location.hash = e.target.value ? `#/docs/${e.target.value}` : '#/docs'; kit.render(); }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'plt-priv-email') { e.preventDefault(); A['plt-priv-find'](); } });
