@@ -14,6 +14,55 @@ export const nzbnValid = v => { const d = String(v || '').replace(/\s/g, ''); if
 const NZ_REGION = { Auckland: 'AKL', Canterbury: 'CAN', Waikato: 'WKO', Wellington: 'WGN', Otago: 'OTA', 'Bay of Plenty': 'BOP' };
 const REGION_OPTIONS = ['AU-NSW', 'AU-ACT', 'AU-VIC', 'AU-QLD', 'AU-SA', 'AU-WA', 'AU-TAS', 'AU-NT', 'NZ-AKL', 'NZ-WKO', 'NZ-BOP', 'NZ-WGN', 'NZ-CAN', 'NZ-OTA'];
 
+// ---------- line-level tax codes (CMP-02) ----------
+// Xero tax types. Line amounts are always tax exclusive; GST is worked out on each line and rounded to the
+// cent (half up), then the line GST amounts are added. This is how Xero totals an "Exclusive" invoice, so the
+// CRM total and the Xero draft agree to the cent.
+export const TAX = {
+  OUTPUT: { pct: 10, name: 'GST on Income (10%)', short: 'GST 10%', where: ['AU'] },
+  EXEMPTOUTPUT: { pct: 0, name: 'GST Free Income', short: 'GST-free', where: ['AU', 'NZ'] },
+  OUTPUT2: { pct: 15, name: 'GST on Income (NZ 15%)', short: 'GST 15%', where: ['NZ'] },
+};
+export const lineGst = (exCents, code) => Math.round((exCents * (TAX[code]?.pct ?? 0)) / 100);
+const defaultTax = country => (country === 'NZ' ? 'OUTPUT2' : 'OUTPUT');
+const taxFor = (code, country) => (TAX[code]?.where.includes(country) ? code : defaultTax(country));
+const taxOptions = country => Object.entries(TAX).filter(([, t]) => t.where.includes(country)).map(([k, t]) => [k, `${k} · ${t.name}`]);
+// lines: [{ text, code?, qty?, unit?, ex, taxCode? }] -> per-line GST, totals and a by-code summary.
+export function taxBreakdown(lines, country) {
+  const rows = lines.map(l => { const taxCode = taxFor(l.taxCode, country); return { ...l, taxCode, gst: lineGst(l.ex, taxCode) }; });
+  const byCode = {};
+  for (const r of rows) { const b = (byCode[r.taxCode] ??= { base: 0, gst: 0 }); b.base += r.ex; b.gst += r.gst; }
+  const codes = Object.keys(byCode);
+  const sub = rows.reduce((t, r) => t + r.ex, 0), gst = rows.reduce((t, r) => t + r.gst, 0);
+  return { rows, byCode, uniform: codes.length <= 1 ? codes[0] || defaultTax(country) : null, sub, gst, total: sub + gst, country };
+}
+const toCents = d => Math.round(Number(d) * 100);
+const dollars = c => Math.round(c) / 100;
+
+// ---------- integration queue (INT-01/02) ----------
+const SYNC_MAX = 5; // attempts before a push goes to dead letters
+const SYNC_BACKOFF = 30000; // 30 s, then 1, 2, 4 min
+// What the simulated Xero file holds for invoices on day one, with two deliberate drifts for reconciliation.
+function syncSeed(S, now, drift) {
+  const at = new Date(now).toISOString();
+  const rec = (id, customerId, cents, status, extra = {}) => {
+    const c = S.customers.find(x => x.id === customerId), tax = lineGst(cents, defaultTax(c?.country));
+    return [`invoice:${id}`, { key: `invoice:${id}`, type: 'invoice', number: id, contact: c?.name, currency: c?.country === 'NZ' ? 'NZD' : 'AUD', subtotal: cents, tax, total: cents + tax, status, creates: 1, writes: 1, calls: 1, remoteId: `XINV-${id}`, createdAt: at, updatedAt: at, note: 'Imported from Xero', ...extra }];
+  };
+  const records = Object.fromEntries([
+    ...(S.money?.invoices || []).map(i => rec(i.id, i.customerId, i.cents, i.state)),
+    ...S.jobs.filter(j => j.invoice).map(j => rec(j.invoice.id, j.customerId, j.invoice.cents, j.invoice.state)),
+  ]);
+  const log = [];
+  if (drift) {
+    const paid = records['invoice:INV-0298'], edited = records['invoice:INV-0304'];
+    if (paid) { paid.status = 'PAID'; paid.note = 'Paid in Xero while the CRM was offline: the payment webhook never arrived'; }
+    if (edited) { edited.subtotal = 192000; edited.tax = lineGst(192000, 'OUTPUT'); edited.total = edited.subtotal + edited.tax; edited.note = 'Edited directly in Xero: $50 after-hours surcharge added'; }
+    log.push({ at: new Date(now - 3 * DAY).toISOString(), text: 'Webhook endpoint unreachable for 2 h (CRM maintenance). Missed Xero events are picked up by reconciliation.', ok: false });
+  }
+  return { outage: { xero: '', m365: '' }, items: [], records, idem: {}, inbound: [], seen: [], log };
+}
+
 function seed(S, now) {
   const d = n => new Date(now + n * DAY).toISOString().slice(0, 10);
   const iso = n => new Date(now + n * DAY).toISOString();
@@ -47,6 +96,8 @@ function seed(S, now) {
     { code: 'BASEPLATE', name: 'Base plate supply and fit', cents: 12000, unit: 'each', sku: 'BP-STD' },
     { code: 'ROWSPACER', name: 'Row spacer supply and fit', cents: 6500, unit: 'each', sku: 'RS-300' },
     { code: 'LAB-HR', name: 'Labour hour (repair crew)', cents: 11500, unit: 'hour' },
+    { code: 'SAFETYLOCK', name: 'Beam safety lock supply and fit', cents: 1995, unit: 'each', sku: 'LOCK-BS' },
+    { code: 'EXPORTKIT', name: 'Spare parts kit shipped overseas (export)', cents: 24990, unit: 'kit', tax: 'EXEMPTOUTPUT' },
   ];
   const pos = [
     { id: 'PO-1001', supplierId: 'SUP-01', jobId: null, deliverTo: 'WH', status: 'received', createdAt: iso(-24), approvedBy: 'Mario (owner)', lines: [{ sku: 'UPR-3000', qty: 4, costCents: 18500, received: 4 }, { sku: 'BEAM-2700', qty: 8, costCents: 9500, received: 8 }] },
@@ -114,6 +165,7 @@ function seed(S, now) {
       log: [{ at: iso(-1), text: 'Nightly sync (simulated): 0 created, 7 invoices refreshed, 1 payment pulled (INV-0289)', ok: true }],
     },
   };
+  S.money.sync = syncSeed(S, now, true);
 }
 
 function install(kit) {
@@ -174,7 +226,7 @@ function install(kit) {
     return entry;
   }
   const priceBook = () => M().priceBook.map(({ code, name, cents: c, unit }) => ({ code, name, cents: c, unit }));
-  kit.api.money = { jobCost, addCost, priceBook, regionOf };
+  kit.api.money = { jobCost, addCost, priceBook, regionOf, taxBreakdown, lineGst, TAX };
 
   // ---------- stock ----------
   const lowStock = () => M().parts.flatMap(p => M().locations.map(l => ({ p, l, qty: qtyOf(p.sku, l.id), point: M().reorder[p.sku]?.[l.id] ?? 0 }))).filter(x => x.point > 0 && x.qty <= x.point);
@@ -225,9 +277,9 @@ function install(kit) {
     const fromJobs = kit.S.jobs.filter(j => j.invoice && j.invoice.state !== 'PAID').map(j => {
       const meta = M().invMeta[j.invoice.id] || {};
       const issued = meta.issued || today();
-      return { id: j.invoice.id, customerId: j.customerId, siteId: j.siteId, jobId: j.id, text: `${j.type === 'repair' ? 'Repair' : 'Inspection'} ${j.id}`, cents: j.invoice.cents, issued, due: meta.due || kit.addDays(issued, 14), state: j.invoice.state, source: 'CRM' };
+      return { id: j.invoice.id, customerId: j.customerId, siteId: j.siteId, jobId: j.id, text: `${j.type === 'repair' ? 'Repair' : 'Inspection'} ${j.id}`, cents: j.invoice.cents, gst: invTax(j).gst, issued, due: meta.due || kit.addDays(issued, 14), state: j.invoice.state, source: 'CRM' };
     });
-    return [...seeded, ...fromJobs].map(i => { const c = kit.customer(i.customerId); const gst = Math.round(i.cents * kit.gstRate(c)); return { ...i, gst, total: i.cents + gst, overdue: -kit.daysUntil(i.due), c }; });
+    return [...seeded, ...fromJobs].map(i => { const c = kit.customer(i.customerId); const gst = i.gst ?? Math.round(i.cents * kit.gstRate(c)); return { ...i, gst, total: i.cents + gst, overdue: -kit.daysUntil(i.due), c }; });
   }
   const BUCKETS = [['Current', i => i.overdue <= 0], ['1–30 days', i => i.overdue >= 1 && i.overdue <= 30], ['31–60 days', i => i.overdue > 30 && i.overdue <= 60], ['61–90 days', i => i.overdue > 60 && i.overdue <= 90], ['90+ days', i => i.overdue > 90]];
   const lastDun = id => M().dunning.filter(d => d.invoiceId === id).sort((a, b) => b.at.localeCompare(a.at))[0];
@@ -250,8 +302,9 @@ function install(kit) {
   }
   function draftDun(inv) {
     const level = dunLevel(inv); const { subj, body } = dunText(inv, level);
-    kit.send('Outlook', `Overdue reminder (${level})`, inv.c?.contacts?.[0]?.email || inv.c?.name, subj, body, inv.id, 'Draft (not sent)');
+    const ob = kit.send('Outlook', `Overdue reminder (${level})`, inv.c?.contacts?.[0]?.email || inv.c?.name, subj, body, inv.id, 'Draft (not sent)');
     M().dunning.push({ invoiceId: inv.id, level, at: new Date().toISOString() });
+    sync.enqueue({ system: 'm365', op: 'mail-draft', key: `m365:mail:dunning:${inv.id}:${M().dunning.filter(d => d.invoiceId === inv.id).length}`, ref: inv.id, label: `Outlook draft: ${level} reminder for ${inv.id}`, outboxId: ob.id, payload: { mailbox: 'accounts@rackvant.example', to: ob.to, subject: subj, isDraft: true } });
     return level;
   }
 
@@ -287,7 +340,17 @@ function install(kit) {
   };
 
   // ---------- events ----------
-  kit.on('invoice:drafted', ({ invoice }) => { const m = kit.S.money; if (m && invoice) m.invMeta[invoice.id] ??= { issued: today(), due: kit.addDays(today(), 14) }; });
+  kit.on('invoice:drafted', ({ job: j, invoice }) => {
+    const m = kit.S.money; if (!m || !invoice) return;
+    m.invMeta[invoice.id] ??= { issued: today(), due: kit.addDays(today(), 14) };
+    if (!j) return;
+    // Rewrite the core outbox record so the human-readable tax invoice shows every line with its tax code,
+    // then push the Xero draft through the integration queue (idempotency key = the invoice number).
+    const ob = kit.S.outbox.find(o => o.channel === 'Xero' && o.kind === 'Invoice draft' && o.subject === `Invoice ${invoice.id}`);
+    if (ob) ob.body = invoiceText(j);
+    pushInvoice(j, ob?.id);
+  });
+  kit.on('invoice:paid', ({ invoice }) => { const r = invoice && kit.S.money?.sync?.records[`invoice:${invoice.id}`]; if (r && r.status !== 'PAID') { r.status = 'PAID'; r.updatedAt = new Date().toISOString(); } });
   kit.on('job:repair:scheduled', ({ job: j }) => {
     const m = kit.S.money; if (!m || !j.subcontractorId) return;
     if (m.workOrders.some(w => w.jobId === j.id && w.subId === j.subcontractorId && ['offered', 'accepted'].includes(w.status))) return;
@@ -398,7 +461,8 @@ function install(kit) {
     rule(p.status === 'approved', 'Approve the PO before sending it to Xero.');
     p.status = 'sent'; p.sentAt = new Date().toISOString();
     const body = `PURCHASE ORDER ${p.id}\nSupplier: ${s.name} (ABN ${s.abn})\nDeliver to: ${locName(p.deliverTo)}${p.jobId ? `\nJob reference: ${p.jobId} (tracking: Region ${regionOf(kit.job(p.jobId)?.siteId)})` : ''}\n\n${p.lines.map(l => `${l.qty} × ${part(l.sku).name} (${l.sku}) @ ${money(l.costCents)} = ${money(l.qty * l.costCents)}`).join('\n')}\n\nTotal ex GST: ${money(poTotal(p))}\nAccount: 630 Inventory · Tax: GST on Expenses`;
-    kit.send('Xero', 'Purchase order draft', s.name, `Purchase order ${p.id}`, body, p.id, 'Draft (not sent)');
+    const ob = kit.send('Xero', 'Purchase order draft', s.name, `Purchase order ${p.id}`, body, p.id, 'Draft (not sent)');
+    sync.enqueue({ system: 'xero', op: 'po', key: `xero:po:${p.id}`, recKey: `po:${p.id}`, ref: p.id, label: `Purchase order ${p.id} (${s.name})`, outboxId: ob.id, payload: { PurchaseOrderNumber: p.id, Status: 'DRAFT', Contact: { Name: s.name, ContactID: M().xero.linked[s.id] || null }, Reference: p.jobId || '', DeliveryAddress: locName(p.deliverTo), LineAmountTypes: 'Exclusive', LineItems: p.lines.map(l => ({ ItemCode: l.sku, Description: part(l.sku)?.name, Quantity: l.qty, UnitAmount: dollars(l.costCents), AccountCode: '630', TaxType: 'INPUT' })) } });
     kit.send('Outlook', 'Email draft', s.contacts[0]?.email || s.name, `RACKVANT purchase order ${p.id}`, `Hi ${s.contacts[0]?.name || ''},\n\nPlease find purchase order ${p.id} attached (from Xero). Deliver to ${locName(p.deliverTo)}.\n\nThanks,\nRACKVANT`, p.id, 'Draft (not sent)');
     if (p.jobId && kit.job(p.jobId)) kit.jobAct(kit.job(p.jobId), `${p.id} sent to Xero as a draft PO`);
     kit.log(`${p.id} pushed to Xero as a draft PO`, p.id);
@@ -494,6 +558,11 @@ function install(kit) {
       const c = jobCost(id);
       view.insertAdjacentHTML('beforeend', `<div class="card mt" id="mm-jobcost"><div class="between"><h3 style="margin:0">Job costing</h3><a class="btn small" href="#/jobcost/${esc(id)}">Open job costing</a></div>${staff() ? `<p class="small">Revenue ${money(c.revenue)} · labour ${money(c.labour)} · parts ${money(c.parts)} · subcontractors ${money(c.subs)} · <b>margin ${money(c.margin)}</b> ${marginTag(c)}</p>` : '<p class="small muted">Record parts used from your van.</p>'}</div>`);
     }
+    if (name === 'job' && staff() && kit.job(id)?.invoice) {
+      const j = kit.job(id), t = invTax(j), it = SY().items.find(i => i.recKey === `invoice:${j.invoice.id}`);
+      view.insertAdjacentHTML('beforeend', `<div class="card mt" id="mm-invoice"><div class="between"><h3 style="margin:0">Tax invoice ${esc(j.invoice.id)}</h3><a class="btn small" href="#/invoice/${esc(j.invoice.id)}">Lines, tax codes and Xero draft</a></div><p class="small">${money(t.sub)} ex GST + GST ${money(t.gst)} = <b>${money(t.total)} ${t.ccy}</b> · Xero push ${it ? syncTag(it.status) : tag('not queued', 'grey')}</p></div>`);
+    }
+    if (name === 'integrations' && staff()) view.insertAdjacentHTML('afterbegin', `<div class="gate"><b>Integration queue</b><p>Pushes to Xero and Microsoft 365 retry safely with idempotency keys. Webhooks and reconciliation live on <a href="#/sync">Sync &amp; webhooks</a>.</p></div>`);
     if (name === 'subcontractors' && staff()) view.insertAdjacentHTML('afterbegin', `<div class="gate"><b>Onboarding & performance</b><p>Before a subcontractor can be assigned they need a valid ABN/NZBN, current insurance, SWMS on file and a signed agreement. <a href="#/sub-onboarding">Subcontractor onboarding</a> · <a href="#/sub-work">Work orders</a> · <a href="#/sub-scorecard">Scorecard</a></p></div>`);
     if (name === 'subportal') view.insertAdjacentHTML('afterbegin', `<div class="gate"><b>Work orders</b><p>Accept or decline new work, mark jobs complete and send your invoice from <a href="#/sub-work">My work orders</a>.</p></div>`);
   });
@@ -533,15 +602,19 @@ function install(kit) {
     rule(!probs.length, `Can't approve ${b.id}: ${probs.join(' ')}`);
     if (b.kind === 'expense') rule(kit.role === 'owner', 'Bills without a PO need the owner to approve.');
     b.status = 'approved'; b.approvedBy = kit.who().label; b.approvedAt = new Date().toISOString();
+    let billOb = null;
     if (b.kind === 'sub') {
       const w = wo(b.woId), s = kit.sub(b.supplierId), j = kit.job(b.jobId);
-      kit.send('Xero', 'Bill draft (ACCPAY)', s.name, `Bill ${b.ref} · ${s.name}`, `Supplier bill from ${s.name} (${subRec(s.id).taxId})\nWork order ${w.id} · job ${b.jobId}\nAmount ex GST: ${money(b.cents)}\nGST: ${money(b.gstCents)}\nTotal: ${money(b.cents + b.gstCents)}\nAccount: 320 Subcontractors · Tracking: Region ${regionOf(j?.siteId)}\nDue: ${fmtDate(b.due)}`, b.id, 'Draft (not sent)');
+      billOb = kit.send('Xero', 'Bill draft (ACCPAY)', s.name, `Bill ${b.ref} · ${s.name}`, `Supplier bill from ${s.name} (${subRec(s.id).taxId})\nWork order ${w.id} · job ${b.jobId}\nAmount ex GST: ${money(b.cents)}\nGST: ${money(b.gstCents)}\nTotal: ${money(b.cents + b.gstCents)}\nAccount: 320 Subcontractors · Tracking: Region ${regionOf(j?.siteId)}\nDue: ${fmtDate(b.due)}`, b.id, 'Draft (not sent)');
       addCost(b.jobId, { kind: 'subs', cents: b.cents, text: `${s.name} bill ${b.ref} (${w.id})`, billId: b.id });
       if (j) kit.jobAct(j, `Subcontractor bill ${b.ref} approved: ${money(b.cents)} added to job cost`);
     } else {
       const s = supplier(b.supplierId);
-      kit.send('Xero', 'Bill draft (ACCPAY)', s.name, `Bill ${b.ref} · ${s.name}`, `${b.poId ? `Matched to ${b.poId} and goods received (3-way match).\n` : 'No PO: approved by owner.\n'}${b.kind === 'supplier' ? b.lines.map(l => `${l.qty} × ${part(l.sku)?.name} @ ${money(l.unitCents)}`).join('\n') : b.text}\nTotal ex GST: ${money(billTotal(b))}\nDue: ${fmtDate(b.due)}`, b.id, 'Draft (not sent)');
+      billOb = kit.send('Xero', 'Bill draft (ACCPAY)', s.name, `Bill ${b.ref} · ${s.name}`, `${b.poId ? `Matched to ${b.poId} and goods received (3-way match).\n` : 'No PO: approved by owner.\n'}${b.kind === 'supplier' ? b.lines.map(l => `${l.qty} × ${part(l.sku)?.name} @ ${money(l.unitCents)}`).join('\n') : b.text}\nTotal ex GST: ${money(billTotal(b))}\nDue: ${fmtDate(b.due)}`, b.id, 'Draft (not sent)');
     }
+    const who = b.kind === 'sub' ? kit.sub(b.supplierId) : supplier(b.supplierId);
+    const gstB = b.kind === 'sub' ? b.gstCents || 0 : Math.round(billTotal(b) * 0.1);
+    sync.enqueue({ system: 'xero', op: 'bill', key: `xero:bill:${b.id}`, recKey: `bill:${b.id}`, ref: b.id, label: `Bill ${b.ref} (${who?.name})`, outboxId: billOb?.id, payload: { Type: 'ACCPAY', InvoiceNumber: b.ref, Reference: b.poId || b.woId || '', Status: 'DRAFT', Contact: { Name: who?.name, ContactID: M().xero.linked[who?.id] || null }, LineAmountTypes: 'Exclusive', LineItems: [{ Description: b.poId ? `Goods on ${b.poId}` : b.woId ? `Work order ${b.woId}` : b.text, Quantity: 1, UnitAmount: dollars(billTotal(b)), AccountCode: b.kind === 'sub' ? '320' : b.poId ? '630' : '449', TaxType: gstB ? 'INPUT' : 'NONE', LineAmount: dollars(billTotal(b)), TaxAmount: dollars(gstB) }], SubTotal: dollars(billTotal(b)), TotalTax: dollars(gstB), Total: dollars(billTotal(b) + gstB), DueDate: b.due } });
     kit.log(`${b.id} approved and pushed to Xero as a draft bill`, b.id); audit({ action: 'bill.approve', ref: b.id, text: `${b.id} approved` });
     toast('Approved. Draft bill is in the Xero outbox.');
   });
@@ -554,7 +627,13 @@ function install(kit) {
 
   // ===== Quotes from the price book (SAL-02, SAL-05) =====
   const qState = q => (q.status === 'sent' && kit.daysUntil(q.expires) < 0 ? 'expired' : q.status);
-  const qTotals = q => { const c = kit.customer(q.customerId); const sub = sum(q.lines, l => l.qty * l.cents); const gst = Math.round(sub * kit.gstRate(c)); return { sub, gst, total: sub + gst, rate: gstPct(c), ccy: ccy(c) }; };
+  const qRows = q => q.lines.map(l => ({ text: l.name, code: l.code, qty: l.qty, unit: l.cents, unitName: l.unit, ex: l.qty * l.cents, taxCode: l.taxCode, note: l.note }));
+  const qTotals = q => { const c = kit.customer(q.customerId); return { ...taxBreakdown(qRows(q), c?.country), rate: gstPct(c), ccy: ccy(c) }; };
+  const countryName = c => (c?.country === 'NZ' ? 'New Zealand' : 'Australia');
+  // Totals block shared by quotes and invoices: one GST line if every line has the same code, else one per code.
+  const gstDl = (t, c, id, extra = '') => `<dl class="kv mt" id="${id}"><dt>Subtotal ex GST</dt><dd>${money(t.sub)} ${t.ccy}</dd>${t.uniform ? `<dt>${TAX[t.uniform].short} (${countryName(c)})</dt><dd>${money(t.gst)}</dd>` : Object.entries(t.byCode).map(([k, b]) => `<dt>${TAX[k].short} on ${money(b.base)} <code>${k}</code></dt><dd>${money(b.gst)}</dd>`).join('') + `<dt>GST total (added line by line)</dt><dd>${money(t.gst)}</dd>`}<dt><b>Total inc GST</b></dt><dd><b>${money(t.total)} ${t.ccy}</b></dd>${extra}</dl>`;
+  const taxText = (t, ccyStr) => `Amounts are tax exclusive. GST is worked out on each line and rounded to the cent.\n\n${t.rows.map(r => `${r.code ? `${r.code} ` : ''}${r.text}: ${r.qty || 1}${r.unitName ? ` ${r.unitName}` : ''} × ${money(r.unit ?? r.ex)} = ${money(r.ex)} · Tax ${r.taxCode} (${TAX[r.taxCode].name}) · GST ${money(r.gst)}`).join('\n')}\n\nSubtotal ex GST: ${money(t.sub)}\n${t.uniform ? `${TAX[t.uniform].short}: ${money(t.gst)}` : Object.entries(t.byCode).map(([k, b]) => `${TAX[k].short} (${k}) on ${money(b.base)}: ${money(b.gst)}`).join('\n')}\nGST total: ${money(t.gst)}\nTotal inc GST: ${money(t.total)} ${ccyStr}`;
+  const taxCells = (r, editAct = '') => `<td><code>${r.taxCode}</code><br><span class="small muted">${TAX[r.taxCode].name}</span>${editAct}</td><td class="num">${money(r.gst)}</td>`;
   V.quotebook = () => {
     const qs = [...M().quotes].sort((a, b) => b.number.localeCompare(a.number) || b.version - a.version);
     const expired = qs.filter(q => qState(q) === 'expired');
@@ -574,8 +653,8 @@ function install(kit) {
     }
     return head(`${q.number} v${q.version} · ${q.title}`, `${esc(c?.name)} · ${esc(kit.site(q.siteId)?.name || '')} · ${statusTag(st)}`, a.join(''), crumb('quotebook', 'Quotes')) +
       (st === 'expired' ? `<div class="gate err"><b>Expired ${fmtDate(q.expires)}</b><p>This quote can no longer be accepted. Revise it to issue v${q.version + 1} with current prices and a new 30-day expiry.</p></div>` : '') +
-      `<div class="grid g2"><div class="card" style="grid-column:span 2">${table(['Code', 'Item', 'Qty', 'Unit price', 'Line total ex GST'], q.lines.map((l, i) => `<tr><td><code>${esc(l.code)}</code></td><td>${esc(l.name)}${l.note ? `<br><span class="small muted">${esc(l.note)}</span>` : ''}</td><td class="num">${l.qty} ${esc(l.unit)}</td><td class="num">${money(l.cents)}</td><td class="num">${money(l.qty * l.cents)} ${q.status === 'draft' && staff() ? btn('q-del-line', '✕', 'small', `data-id="${q.id}" data-i="${i}" aria-label="Remove line"`) : ''}</td></tr>`), 'No lines yet. Add items from the price book.')}
-        <dl class="kv mt" id="q-totals"><dt>Subtotal ex GST</dt><dd>${money(t.sub)} ${t.ccy}</dd><dt>GST ${t.rate}% (${c?.country === 'NZ' ? 'New Zealand' : 'Australia'})</dt><dd>${money(t.gst)}</dd><dt><b>Total inc GST</b></dt><dd><b>${money(t.total)} ${t.ccy}</b></dd><dt>Valid until</dt><dd>${fmtDate(q.expires)} (30 days${q.sentAt ? ' from sending' : ' from today'})</dd></dl></div></div>
+      `<div class="grid g2"><div class="card" style="grid-column:span 2">${table(['Code', 'Item', 'Qty', 'Unit price', 'Line total ex GST', 'Tax code', 'GST'], t.rows.map((r, i) => { const edit = q.status === 'draft' && staff(); return `<tr data-line="${i}"><td><code>${esc(r.code)}</code></td><td>${esc(r.text)}${r.note ? `<br><span class="small muted">${esc(r.note)}</span>` : ''}</td><td class="num">${r.qty} ${esc(r.unitName)}</td><td class="num">${money(r.unit)}</td><td class="num">${money(r.ex)} ${edit ? btn('q-del-line', '✕', 'small', `data-id="${q.id}" data-i="${i}" aria-label="Remove line"`) : ''}</td>${taxCells(r, edit ? ` ${btn('q-tax', 'Change', 'small', `data-id="${q.id}" data-i="${i}"`)}` : '')}</tr>`; }), 'No lines yet. Add items from the price book.')}
+        ${gstDl(t, c, 'q-totals', `<dt>Valid until</dt><dd>${fmtDate(q.expires)} (30 days${q.sentAt ? ' from sending' : ' from today'})</dd>`)}</div></div>
       <div class="card mt"><h3>Versions</h3><ul class="list">${versions.map(v => `<li><a href="#/quotev/${v.id}">${v.number} v${v.version}</a><span>${money(qTotals(v).total)} ${statusTag(qState(v))}</span></li>`).join('')}</ul>${q.jobId ? `<p class="small">Accepted: job <a href="#/job/${q.jobId}">${q.jobId}</a></p>` : ''}</div>`;
   };
   A['q-new'] = () => modal('New quote', field('site', 'Customer and site', { options: kit.S.sites.map(s => [s.id, `${kit.customer(s.customerId)?.name} · ${s.name} (${s.country})`]) }) + field('title', 'Title', { value: 'Racking inspection' }), 'Create draft', v => {
@@ -584,20 +663,30 @@ function install(kit) {
     const q = { id: `${n}-v1`, number: n, version: 1, customerId: s.customerId, siteId: s.id, title: v.title.trim() || 'Quote', lines: [], status: 'draft', createdAt: new Date().toISOString(), sentAt: null, expires: kit.addDays(today(), 30) };
     M().quotes.push(q); kit.log(`Quote ${n} v1 drafted for ${kit.customer(s.customerId)?.name}`, q.id); location.hash = `#/quotev/${q.id}`;
   });
-  A['q-line'] = el => modal('Add from price book', field('code', 'Item', { options: M().priceBook.map(p => [p.code, `${p.name} · ${money(p.cents)} per ${p.unit}`]) }) + field('qty', 'Quantity', { type: 'number', value: 1, attrs: 'min="1" step="1"' }) + field('note', 'Note on the line (optional)', { required: false }), 'Add line', v => {
+  A['q-line'] = el => { const country = kit.customer(quote(el.dataset.id)?.customerId)?.country; modal('Add from price book', field('code', 'Item', { options: M().priceBook.map(p => [p.code, `${p.name} · ${money(p.cents)} per ${p.unit}${p.tax ? ` · ${TAX[p.tax].short}` : ''}`]) }) + field('qty', 'Quantity', { type: 'number', value: 1, attrs: 'min="1" step="1"' }) + field('tax', 'Tax code (Xero)', { options: [['auto', `Item default (${TAX[defaultTax(country)].short} for ${countryName({ country })}, or the item's own code)`], ...taxOptions(country)], hint: 'Use GST-free (EXEMPTOUTPUT) for exports and other GST-free supplies. Line amounts are ex GST.' }) + field('note', 'Note on the line (optional)', { required: false }), 'Add line', v => {
     staffOnly(); const q = quote(el.dataset.id); rule(q.status === 'draft', 'Only draft quotes can change. Revise to make a new version.');
     const n = Number(v.qty); rule(Number.isInteger(n) && n > 0, 'Quantity must be a whole number above zero.');
     const p = M().priceBook.find(x => x.code === v.code);
-    q.lines.push({ code: p.code, name: p.name, unit: p.unit, qty: n, cents: p.cents, note: v.note || '' });
-  });
+    const ctry = kit.customer(q.customerId)?.country;
+    rule(v.tax === 'auto' || TAX[v.tax]?.where.includes(ctry), `${v.tax} can't be used for a ${countryName({ country: ctry })} customer.`);
+    q.lines.push({ code: p.code, name: p.name, unit: p.unit, qty: n, cents: p.cents, note: v.note || '', taxCode: v.tax === 'auto' ? taxFor(p.tax, ctry) : v.tax });
+  }); };
+  A['q-tax'] = el => { const q = quote(el.dataset.id), i = Number(el.dataset.i), l = q.lines[i], country = kit.customer(q.customerId)?.country; modal(`Tax code for ${l.name}`, field('tax', 'Tax code (Xero)', { options: taxOptions(country), value: taxFor(l.taxCode, country) }), 'Save', v => {
+    staffOnly(); rule(q.status === 'draft', 'Only draft quotes can change. Revise to make a new version.');
+    rule(TAX[v.tax]?.where.includes(country), `${v.tax} can't be used for a ${countryName({ country })} customer.`);
+    l.taxCode = v.tax; kit.log(`${q.number} v${q.version}: ${l.code} tax code set to ${v.tax}`, q.id);
+  }); };
   A['q-del-line'] = el => wrap(() => { const q = quote(el.dataset.id); rule(q.status === 'draft', 'Only draft quotes can change.'); q.lines.splice(Number(el.dataset.i), 1); });
   A['q-send'] = el => wrap(() => {
     staffOnly(); const q = quote(el.dataset.id), c = kit.customer(q.customerId), t = qTotals(q);
     rule(q.status === 'draft', 'Already sent.'); rule(q.lines.length, 'Add at least one line before sending.');
     q.status = 'sent'; q.sentAt = new Date().toISOString(); q.expires = kit.addDays(today(), 30);
-    const body = `QUOTE ${q.number} v${q.version} · ${q.title}\nTo: ${c.name} (${c.country === 'NZ' ? `NZBN ${c.nzbn || 'not recorded'}` : `ABN ${c.abn || 'not recorded'}`})\n\n${q.lines.map(l => `${l.code} ${l.name}: ${l.qty} ${l.unit} × ${money(l.cents)} = ${money(l.qty * l.cents)}`).join('\n')}\n\nSubtotal ex GST: ${money(t.sub)}\nGST ${t.rate}%: ${money(t.gst)}\nTotal inc GST: ${money(t.total)} ${t.ccy}\nValid until ${fmtDate(q.expires)}`;
-    kit.send('Xero', 'Quote draft', c.name, `Quote ${q.number} v${q.version}`, body, q.id, 'Draft (not sent)');
-    kit.send('Outlook', 'Email draft', c.contacts[0]?.email || c.name, `Your RACKVANT quote ${q.number}`, `Hi ${c.contacts[0]?.name || ''},\n\nYour quote for ${q.title.toLowerCase()} is attached: ${money(t.total)} ${t.ccy} including GST, valid until ${fmtDate(q.expires)}.\n\nKind regards,\nRACKVANT`, q.id, 'Draft (not sent)');
+    for (const l of q.lines) l.taxCode = taxFor(l.taxCode, c.country); // freeze the codes that were sent
+    const body = `QUOTE ${q.number} v${q.version} · ${q.title}\nTo: ${c.name} (${c.country === 'NZ' ? `NZBN ${c.nzbn || 'not recorded'}` : `ABN ${c.abn || 'not recorded'}`})\n${taxText(t, t.ccy)}\nValid until ${fmtDate(q.expires)}`;
+    const ob = kit.send('Xero', 'Quote draft', c.name, `Quote ${q.number} v${q.version}`, body, q.id, 'Draft (not sent)');
+    sync.enqueue({ system: 'xero', op: 'quote', key: `xero:quote:${q.id}`, recKey: `quote:${q.id}`, ref: q.id, label: `Quote ${q.number} v${q.version} (${c.name})`, outboxId: ob.id, payload: xeroDoc({ QuoteNumber: `${q.number}-v${q.version}`, Title: q.title, Status: 'DRAFT', ExpiryDate: q.expires }, { Name: c.name, ContactID: M().xero.linked[c.id] || null }, t, t.ccy, regionOf(q.siteId)) });
+    const mail = kit.send('Outlook', 'Email draft', c.contacts[0]?.email || c.name, `Your RACKVANT quote ${q.number}`, `Hi ${c.contacts[0]?.name || ''},\n\nYour quote for ${q.title.toLowerCase()} is attached: ${money(t.total)} ${t.ccy} including GST, valid until ${fmtDate(q.expires)}.\n\nKind regards,\nRACKVANT`, q.id, 'Draft (not sent)');
+    sync.enqueue({ system: 'm365', op: 'mail-draft', key: `m365:mail:quote:${q.id}`, ref: q.id, label: `Outlook draft: quote ${q.number} v${q.version}`, outboxId: mail.id, payload: { mailbox: 'accounts@rackvant.example', to: mail.to, subject: mail.subject, isDraft: true } });
     kit.log(`Quote ${q.number} v${q.version} sent (${money(t.total)} inc GST)`, q.id);
     toast('Quote drafted in Xero and Outlook. Nothing was sent.');
   });
@@ -618,8 +707,10 @@ function install(kit) {
     rule(qState(q) !== 'expired', `${q.number} v${q.version} expired on ${fmtDate(q.expires)}. Revise it before accepting.`);
     rule(q.status === 'sent', 'Only a sent quote can be accepted.');
     q.status = 'accepted'; q.acceptedAt = new Date().toISOString();
-    const repairish = q.lines.some(l => ['UPRIGHT', 'BEAM', 'BASEPLATE', 'ROWSPACER', 'LAB-HR'].includes(l.code));
-    const lines = q.lines.map(l => ({ text: `${l.name} × ${l.qty}`, cents: l.qty * l.cents }));
+    const repairish = q.lines.some(l => ['UPRIGHT', 'BEAM', 'BASEPLATE', 'ROWSPACER', 'LAB-HR', 'SAFETYLOCK'].includes(l.code));
+    const ctry = kit.customer(q.customerId)?.country;
+    // Lines keep their item code, quantity, unit price and tax code so the invoice can show them line by line.
+    const lines = q.lines.map(l => ({ text: `${l.name} × ${l.qty}`, cents: l.qty * l.cents, code: l.code, qty: l.qty, unitCents: l.cents, taxCode: taxFor(l.taxCode, ctry) }));
     let j;
     if (repairish) {
       j = { id: kit.next('job', 'J-'), type: 'repair', title: q.title, customerId: q.customerId, siteId: q.siteId, stage: 'customer approved', sourceJob: `Quote ${q.number} v${q.version}`, actionRefs: [], lines, subcontractorId: null, booking: null, activity: [], findings: [], customerApproval: { by: `${kit.customer(q.customerId)?.contacts[0]?.name} (quote accepted)`, at: q.acceptedAt } };
@@ -630,7 +721,7 @@ function install(kit) {
     toast(`Accepted. Job ${j.id} created.`);
   });
   V.pricebook = () => head('Price book', 'Standard sell prices ex GST. Quotes copy the price at the time of quoting; revising a quote re-prices it. Each item maps to a Xero item code.', '', crumb('quotebook', 'Quotes')) +
-    table(['Code', 'Item', 'Unit', 'Sell price ex GST', 'Stock part', ''], M().priceBook.map(p => `<tr><td><code>${p.code}</code></td><td>${esc(p.name)}</td><td>${esc(p.unit)}</td><td class="num">${money(p.cents)}</td><td>${p.sku ? `${esc(part(p.sku)?.name)} <span class="small muted">cost ${money(part(p.sku)?.costCents)}</span>` : '—'}</td><td>${staff() ? btn('pb-edit', 'Edit price', 'small', `data-code="${p.code}"`) : ''}</td></tr>`));
+    table(['Code', 'Item', 'Unit', 'Sell price ex GST', 'Default tax code', 'Stock part', ''], M().priceBook.map(p => `<tr><td><code>${p.code}</code></td><td>${esc(p.name)}</td><td>${esc(p.unit)}</td><td class="num">${money(p.cents)}</td><td class="small">${p.tax ? `<code>${p.tax}</code> ${TAX[p.tax].name}` : '<code>OUTPUT</code> (AU) · <code>OUTPUT2</code> (NZ)'}</td><td>${p.sku ? `${esc(part(p.sku)?.name)} <span class="small muted">cost ${money(part(p.sku)?.costCents)}</span>` : '—'}</td><td>${staff() ? btn('pb-edit', 'Edit price', 'small', `data-code="${p.code}"`) : ''}</td></tr>`));
   A['pb-edit'] = el => { const p = M().priceBook.find(x => x.code === el.dataset.code); modal(`Price for ${p.code}`, field('price', `${p.name} ex GST ($ per ${p.unit})`, { type: 'number', value: (p.cents / 100).toFixed(2), attrs: 'min="0.01" step="0.01"' }), 'Save', v => { staffOnly(); rule(Number(v.price) > 0, 'Enter a price.'); p.cents = cents(v.price); kit.log(`Price book: ${p.code} now ${money(p.cents)}`); }); };
 
   // ===== AR ageing (FIN-02) & dunning (FIN-03) =====
@@ -640,7 +731,7 @@ function install(kit) {
     const overdue = inv.filter(i => i.overdue > 0);
     return head('Receivables (AR ageing)', 'Unpaid Xero invoices by days past due. Reminders are drafted in Outlook (polite, then firm, then final) for a person to review and send.', staff() ? btn('dun-all', `Draft reminders for overdue (${overdue.length})`, 'primary') : '') +
       `<div class="grid g4" style="grid-template-columns:repeat(5,1fr)">${totals.map(t => `<div class="card kpi" data-bucket="${esc(t.label)}"><span>${t.label}</span><b>${money(sum(t.list, i => i.total))}</b><small>${t.list.length} invoice${t.list.length === 1 ? '' : 's'}</small></div>`).join('')}</div>` +
-      `<div class="card mt">${table(['Invoice', 'Customer', 'Issued', 'Due', 'Days overdue', 'Total inc GST', 'Last reminder', ''], inv.map(i => { const ld = lastDun(i.id); return `<tr data-inv="${i.id}"><td><b>${i.id}</b><br><span class="small muted">${esc(i.text)} · ${i.source}</span></td><td>${esc(i.c?.name)}<br><span class="small muted">${esc(regionOf(i.siteId))}</span></td><td>${fmtDate(i.issued)}</td><td>${fmtDate(i.due)}</td><td>${i.overdue > 0 ? tag(`${i.overdue} d`, i.overdue > 60 ? 'red' : i.overdue > 30 ? 'amber' : 'blue') : tag('not due', 'green')}</td><td class="num">${money(i.total)} ${ccy(i.c)}</td><td>${ld ? `${esc(ld.level)} · ${fmtDate(ld.at.slice(0, 10))}` : '—'}</td><td>${staff() && i.overdue > 0 ? btn('dun-draft', `Draft ${dunLevel(i)} reminder`, 'small', `data-id="${i.id}"`) : ''}${staff() && i.source === 'Xero' ? btn('inv-paid', 'Simulate payment', 'small', `data-id="${i.id}"`) : ''}</td></tr>`; }), 'No unpaid invoices.')}</div>
+      `<div class="card mt">${table(['Invoice', 'Customer', 'Issued', 'Due', 'Days overdue', 'Total inc GST', 'Last reminder', ''], inv.map(i => { const ld = lastDun(i.id); return `<tr data-inv="${i.id}"><td><b><a href="#/invoice/${esc(i.id)}">${i.id}</a></b><br><span class="small muted">${esc(i.text)} · ${i.source}</span></td><td>${esc(i.c?.name)}<br><span class="small muted">${esc(regionOf(i.siteId))}</span></td><td>${fmtDate(i.issued)}</td><td>${fmtDate(i.due)}</td><td>${i.overdue > 0 ? tag(`${i.overdue} d`, i.overdue > 60 ? 'red' : i.overdue > 30 ? 'amber' : 'blue') : tag('not due', 'green')}</td><td class="num">${money(i.total)} ${ccy(i.c)}</td><td>${ld ? `${esc(ld.level)} · ${fmtDate(ld.at.slice(0, 10))}` : '—'}</td><td>${staff() && i.overdue > 0 ? btn('dun-draft', `Draft ${dunLevel(i)} reminder`, 'small', `data-id="${i.id}"`) : ''}${staff() && i.source === 'Xero' ? btn('inv-paid', 'Simulate payment', 'small', `data-id="${i.id}"`) : ''}</td></tr>`; }), 'No unpaid invoices.')}</div>
       <p class="small muted mt">Total owed ${money(sum(inv, i => i.total))} inc GST, of which ${money(sum(overdue, i => i.total))} is overdue.</p>`;
   };
   A['dun-draft'] = el => wrap(() => { staffOnly(); const inv = arInvoices().find(i => i.id === el.dataset.id); rule(inv && inv.overdue > 0, 'That invoice is not overdue.'); const level = draftDun(inv); kit.log(`${level[0].toUpperCase() + level.slice(1)} reminder drafted for ${inv.id} (${inv.c?.name})`, inv.id); toast(`${level[0].toUpperCase() + level.slice(1)} reminder drafted in Outlook. Review it before sending.`); });
@@ -653,7 +744,7 @@ function install(kit) {
     kit.log(`Dunning run: ${due.length} reminder draft(s) (${levels.join(', ')})`);
     toast(`${due.length} reminder drafts saved in the Outlook outbox.`);
   });
-  A['inv-paid'] = el => wrap(() => { staffOnly(); const i = M().invoices.find(x => x.id === el.dataset.id); i.state = 'PAID'; i.paidAt = today(); kit.log(`Xero: ${i.id} paid (simulated)`, i.id); });
+  A['inv-paid'] = el => wrap(() => { staffOnly(); const i = M().invoices.find(x => x.id === el.dataset.id); i.state = 'PAID'; i.paidAt = today(); const r = M().sync?.records[`invoice:${i.id}`]; if (r) r.status = 'PAID'; kit.log(`Xero: ${i.id} paid (simulated)`, i.id); });
 
   // ===== Xero sync map (FIN-04) =====
   const xeroContacts = () => [
@@ -674,7 +765,7 @@ function install(kit) {
       `<div class="grid g4"><div class="card kpi"><span>Waiting to sync</span><b>${n}</b><small>${pend.contacts.length} contacts · ${pend.items.length} items · ${pend.regions.length} tracking options</small></div><div class="card kpi"><span>Last sync</span><b style="font-size:16px">${M().xero.log[0] ? kit.fmtDateTime(M().xero.log[0].at) : 'never'}</b><small>${esc(M().xero.log[0]?.text || '')}</small></div><div class="card kpi"><span>Draft documents</span><b>${kit.S.outbox.filter(o => o.channel === 'Xero').length}</b><small>quotes, invoices, POs and bills in the outbox</small></div><div class="card kpi"><span>Sites without a region</span><b>${pend.unmapped.length}</b><small>${pend.unmapped.length ? 'map them before syncing jobs' : 'all mapped'}</small></div></div>
       ${pend.unmapped.length ? `<div class="gate warn mt"><b>Unmapped sites</b><p>${pend.unmapped.map(s => `${esc(s.name)} ${btn('xero-region', 'Map region', 'small', `data-id="${s.id}"`)}`).join('<br>')}</p></div>` : ''}
       <div class="grid g2 mt"><div class="card"><h3>Contacts</h3>${table(['CRM record', 'Xero type', 'Tax ID', 'Xero'], xeroContacts().map(c => `<tr><td>${esc(c.name)}</td><td>${c.type}</td><td class="small">${esc(c.tax)}</td><td>${L[c.key] ? tag(`linked ${L[c.key]}`, 'green') : tag('will create', 'amber')}</td></tr>`))}</div>
-      <div class="card"><h3>Items</h3>${table(['Price book', 'Xero item code', 'Sales account', 'Tax rate', 'Xero'], M().priceBook.map(p => `<tr><td>${esc(p.name)}</td><td><code>${p.code}</code></td><td>200 Sales</td><td class="small">GST on Income 10% (AU) · 15% GST on Income (NZ)</td><td>${L[p.code] ? tag('linked', 'green') : tag('will create', 'amber')}</td></tr>`))}
+      <div class="card"><h3>Items</h3>${table(['Price book', 'Xero item code', 'Sales account', 'Tax rate', 'Xero'], M().priceBook.map(p => `<tr><td>${esc(p.name)}</td><td><code>${p.code}</code></td><td>200 Sales</td><td class="small">${p.tax ? `${p.tax} · ${TAX[p.tax].name}` : 'OUTPUT · GST on Income 10% (AU) / OUTPUT2 · 15% (NZ)'}</td><td>${L[p.code] ? tag('linked', 'green') : tag('will create', 'amber')}</td></tr>`))}
       <h3 class="mt">Tracking category: Region</h3>${table(['Option', 'Sites', 'Xero'], REGION_OPTIONS.filter(r => regionsInUse().includes(r) || L[r]).map(r => `<tr><td><b>${r}</b></td><td class="small">${kit.S.sites.filter(s => regionOf(s.id) === r).map(s => esc(s.name)).join(', ') || '—'}</td><td>${L[r] ? tag('option exists', 'green') : tag('will create', 'amber')}</td></tr>`))}</div></div>
       <div class="card mt"><h3>Chart of accounts used</h3>${table(['Code', 'Account', 'Type', 'Used for'], ACCOUNTS.map(a => `<tr><td><code>${a[0]}</code></td><td>${a[1]}</td><td>${a[2]}</td><td>${a[3]}</td></tr>`))}<p class="small muted">Australian customers and suppliers sync to the RACKVANT Pty Ltd (AU) organisation; New Zealand ones to the NZ organisation, with NZ GST at 15%.</p></div>
       <div class="card mt"><h3>Sync log</h3><ul class="list feed" id="xero-log">${M().xero.log.map(l => `<li>${l.ok ? '✓' : '✗'} ${esc(l.text)}<time>${kit.fmtDateTime(l.at)} · ${esc(l.by || 'Scheduled')}</time></li>`).join('')}</ul></div>`;
@@ -683,12 +774,15 @@ function install(kit) {
   A['xero-sync'] = () => wrap(() => {
     staffOnly(); const L = M().xero.linked, pend = pendingSync();
     let k = Object.keys(L).length;
-    pend.contacts.forEach(c => { L[c.key] = `XC-${9000 + ++k}`; });
-    pend.items.forEach(p => { L[p.code] = `XI-${p.code}`; });
-    pend.regions.forEach(r => { L[r] = `T-${++k}`; });
+    // Each create goes through the integration queue; the link is saved when Xero confirms it.
+    pend.contacts.forEach(c => sync.enqueue({ system: 'xero', op: 'contact', key: `xero:contact:${c.key}`, recKey: `contact:${c.key}`, ref: c.key, label: `Contact ${c.name}`, payload: { Name: c.name, TaxNumber: c.tax, IsCustomer: c.type === 'Customer', IsSupplier: c.type !== 'Customer', remoteId: `XC-${9000 + ++k}` } }));
+    pend.items.forEach(p => sync.enqueue({ system: 'xero', op: 'item', key: `xero:item:${p.code}`, recKey: `item:${p.code}`, ref: p.code, label: `Item ${p.code}`, payload: { Code: p.code, Name: p.name, SalesDetails: { UnitPrice: dollars(p.cents), AccountCode: '200', TaxType: p.tax || 'OUTPUT' }, remoteId: `XI-${p.code}` } }));
+    pend.regions.forEach(r => sync.enqueue({ system: 'xero', op: 'tracking', key: `xero:tracking:${r}`, recKey: `tracking:${r}`, ref: r, label: `Region option ${r}`, payload: { TrackingCategory: 'Region', Option: r, remoteId: `T-${++k}` } }));
+    const waiting = [...pend.contacts.map(c => c.key), ...pend.items.map(p => p.code), ...pend.regions].filter(x => !L[x]).length;
     const drafts = kit.S.outbox.filter(o => o.channel === 'Xero' && /Draft/.test(o.status)).length;
-    const text = `Sync (simulated): created ${pend.contacts.length} contact(s)${pend.contacts.length ? ` (${pend.contacts.map(c => c.name).join(', ')})` : ''}, ${pend.items.length} item(s), ${pend.regions.length} Region option(s); ${drafts} draft document(s) queued; ${pend.unmapped.length} site(s) still unmapped`;
-    M().xero.log.unshift({ at: new Date().toISOString(), text, ok: !pend.unmapped.length, by: kit.who().label });
+    const made = pend.contacts.filter(c => L[c.key]);
+    const text = `Sync (simulated): created ${made.length} contact(s)${made.length ? ` (${made.map(c => c.name).join(', ')})` : ''}, ${pend.items.filter(p => L[p.code]).length} item(s), ${pend.regions.filter(r => L[r]).length} Region option(s); ${drafts} draft document(s) queued; ${pend.unmapped.length} site(s) still unmapped${waiting ? `; ${waiting} waiting in the integration queue (Xero not answering)` : ''}`;
+    M().xero.log.unshift({ at: new Date().toISOString(), text, ok: !pend.unmapped.length && !waiting, by: kit.who().label });
     kit.send('Xero', 'Sync (simulated)', 'Xero organisation', 'CRM ⇄ Xero sync', text, 'xero', 'Simulated');
     kit.log(text); toast('Sync complete (simulated). See the sync log.');
   });
@@ -835,6 +929,277 @@ function install(kit) {
   V['sub-scorecard'] = () => head('Subcontractor scorecard', 'On-time completion against the work-order due date, callbacks (rework) and our rating of each job.', '<a class="btn" href="#/sub-work">Work orders</a>', '<a href="#/subcontractors">Subcontractors</a> /') +
     table(['Subcontractor', 'Status', 'Work orders', 'Completed', 'On time', 'Callbacks', 'Declined', 'Rating'], kit.S.subcontractors.map(s => { const c = scorecard(s.id), st = subStatus(s); return `<tr data-sub="${s.id}"><td><b>${esc(s.name)}</b><br><span class="small muted">${esc(s.regions)}</span></td><td>${statusTag(st === 'ready' ? 'pending' : st)}</td><td class="num">${c.total}</td><td class="num">${c.done}</td><td class="num" data-k="ontime">${c.onTimePct == null ? '—' : `${c.onTimePct}%`} ${c.onTimePct != null ? tag(c.onTimePct >= 90 ? 'good' : c.onTimePct >= 70 ? 'watch' : 'poor', c.onTimePct >= 90 ? 'green' : c.onTimePct >= 70 ? 'amber' : 'red') : ''}</td><td class="num" data-k="callbacks">${c.callbacks}</td><td class="num">${c.declined}</td><td class="num" data-k="rating">${c.rating == null ? '—' : `${c.rating} / 5`}</td></tr>`; }));
 
+  // ===== Line-level tax on invoices (CMP-02) =====
+  // Invoice lines come from the job: an accepted price-book quote keeps code, qty, unit price and tax code;
+  // older jobs have plain {text, cents} lines and take the customer's default code. Codes can be changed on
+  // a draft invoice (Xero allows edits to drafts); each change is pushed as a new revision.
+  function invRows(j) {
+    const src = j.type === 'repair' ? j.lines || [] : j.quote?.lines || [];
+    const codes = M().invMeta[j.invoice?.id]?.taxCodes || {};
+    return src.map((l, i) => ({ text: l.text, code: l.code, qty: l.qty || 1, unit: l.qty ? l.unitCents : l.cents, ex: l.cents, taxCode: codes[i] || l.taxCode }));
+  }
+  function invTax(j) { const c = kit.customer(j.customerId); return { ...taxBreakdown(invRows(j), c?.country), ccy: ccy(c) }; }
+  const fromLine = () => 'From: RACKVANT (sample)';
+  function invoiceText(j) {
+    const c = kit.customer(j.customerId), t = invTax(j);
+    const ids = c?.country === 'NZ' ? `NZBN 9429000000000 · GST No. 000-000-000 (sample)` : 'ABN 00 000 000 000 (sample)';
+    return `TAX INVOICE ${j.invoice.id}\n${fromLine()} · ${ids}\nTo: ${c?.name} · ${c?.country === 'NZ' ? `NZBN ${c?.nzbn || 'not recorded'}` : `ABN ${c?.abn || 'not recorded'}`}\nReference: ${j.id} · ${kit.site(j.siteId)?.name || ''}\n${taxText(t, t.ccy)}`;
+  }
+  function xeroDoc(head, contact, t, ccyStr, region) {
+    return { ...head, Contact: contact, CurrencyCode: ccyStr, LineAmountTypes: 'Exclusive', LineItems: t.rows.map(r => ({ ...(r.code ? { ItemCode: r.code } : {}), Description: r.text, Quantity: r.qty || 1, UnitAmount: dollars(r.unit ?? r.ex), AccountCode: '200', TaxType: r.taxCode, LineAmount: dollars(r.ex), TaxAmount: dollars(r.gst), ...(region ? { Tracking: [{ Name: 'Region', Option: region }] } : {}) })), SubTotal: dollars(t.sub), TotalTax: dollars(t.gst), Total: dollars(t.total) };
+  }
+  // Does a Xero body add up on its own, line by line, and match the CRM totals to the cent?
+  function checkDoc(p, t) {
+    const lines = sum(p.LineItems || [], l => toCents(l.LineAmount)), tax = sum(p.LineItems || [], l => toCents(l.TaxAmount));
+    const perLine = (p.LineItems || []).every(l => toCents(l.TaxAmount) === lineGst(toCents(l.LineAmount), l.TaxType));
+    const self = lines === toCents(p.SubTotal) && tax === toCents(p.TotalTax) && lines + tax === toCents(p.Total);
+    const crm = !t || (toCents(p.SubTotal) === t.sub && toCents(p.TotalTax) === t.gst && toCents(p.Total) === t.total);
+    return { ok: self && perLine && crm, self, perLine, crm, lines, tax };
+  }
+  function invoicePayload(j) {
+    const c = kit.customer(j.customerId), t = invTax(j);
+    return xeroDoc({ Type: 'ACCREC', InvoiceNumber: j.invoice.id, Reference: j.id, Status: j.invoice.state === 'PAID' ? 'PAID' : 'DRAFT', DueDate: M().invMeta[j.invoice.id]?.due || null }, { Name: c?.name, ContactID: M().xero.linked[c?.id] || null }, t, t.ccy, regionOf(j.siteId));
+  }
+  function pushInvoice(j, outboxId = null) {
+    const id = j.invoice.id, meta = (M().invMeta[id] ??= {});
+    const rev = meta.rev || 1;
+    return sync.enqueue({ system: 'xero', op: rev > 1 ? 'invoice-update' : 'invoice', key: rev > 1 ? `xero:invoice:${id}:rev${rev}` : `xero:invoice:${id}`, recKey: `invoice:${id}`, ref: j.id, label: `Invoice ${id} (${kit.customer(j.customerId)?.name})${rev > 1 ? `, revision ${rev}` : ''}`, outboxId, payload: invoicePayload(j) });
+  }
+  const invJob = id => kit.S.jobs.find(j => j.invoice?.id === id);
+
+  V.invoice = id => {
+    const j = invJob(id), seeded = M().invoices.find(i => i.id === id);
+    if (!j && !seeded) return kit.notFound();
+    const c = kit.customer(j ? j.customerId : seeded.customerId);
+    const t = j ? invTax(j) : { ...taxBreakdown([{ text: seeded.text, ex: seeded.cents }], c?.country), ccy: ccy(c) };
+    const state = j ? j.invoice.state : seeded.state;
+    const draft = j && state === 'DRAFT' && staff();
+    const rec = SY().records[`invoice:${id}`];
+    const pushes = SY().items.filter(i => i.recKey === `invoice:${id}`);
+    const lastDone = pushes.find(i => i.status === 'done');
+    const doc = lastDone?.payload || rec?.payload;
+    const chk = doc ? checkDoc(doc, t) : null;
+    return head(`Invoice ${id}`, `${esc(c?.name)} · ${tag(state, state === 'PAID' ? 'green' : 'blue')} · ${t.ccy}${j ? ` · job <a href="#/job/${j.id}">${j.id}</a>` : ' · imported from Xero'}`, '', crumb('ar', 'Receivables')) +
+      `<div class="card">${table(['Item', 'Qty', 'Unit ex GST', 'Amount ex GST', 'Tax code', 'GST'], t.rows.map((r, i) => `<tr data-line="${i}"><td>${r.code ? `<code>${esc(r.code)}</code> ` : ''}${esc(r.text)}</td><td class="num">${r.qty || 1}</td><td class="num">${money(r.unit ?? r.ex)}</td><td class="num">${money(r.ex)}</td>${taxCells(r, draft ? ` ${btn('inv-tax', 'Change', 'small', `data-id="${id}" data-i="${i}"`)}` : '')}</tr>`))}
+      ${gstDl(t, c, 'inv-totals')}<p class="small muted">Line amounts are tax exclusive. GST is rounded on each line, then added, which is how Xero totals an exclusive invoice.</p></div>
+      <div class="card mt"><h3>Xero draft <small>${rec ? `in Xero as ${esc(rec.status)}` : 'not in Xero yet'}</small></h3>
+        ${chk ? `<div class="gate ${chk.ok ? '' : 'err'}" id="inv-recon"><b>${chk.ok ? '✓ Reconciles with the Xero draft' : '✗ Does not reconcile with the Xero draft'}</b><p>Lines ${money(chk.lines)} ${chk.lines === t.sub ? '=' : '≠'} subtotal ${money(t.sub)} · line GST ${money(chk.tax)} ${chk.tax === t.gst ? '=' : '≠'} GST ${money(t.gst)} · every line's GST ${chk.perLine ? 'matches its tax code' : 'does NOT match its tax code'}${chk.crm ? '' : '. The CRM has changed since the last push: push the new revision.'}</p></div>` : `<p class="small muted">${pushes.length ? `Push is ${esc(pushes[0].status)} in the <a href="#/sync">integration queue</a>.` : 'Imported from Xero; no draft body held in the CRM.'}${rec ? ` Xero holds ${money(rec.total)} inc GST (${esc(rec.status)})${rec.total !== t.total || (rec.status === 'PAID') !== (state === 'PAID') ? `, which differs from the CRM: fix it on <a href="#/sync">Sync &amp; webhooks</a>` : ', the same as the CRM'}.` : ''}</p>`}
+        ${pushes.length ? `<ul class="list small">${pushes.map(p => `<li><span><code>${esc(p.key)}</code></span>${syncTag(p.status)}</li>`).join('')}</ul>` : ''}
+        ${doc ? `<details class="mt"><summary class="small">Xero API body (LineAmountTypes: Exclusive)</summary><pre id="inv-xero" class="small">${esc(JSON.stringify(doc, null, 2))}</pre></details>` : ''}</div>`;
+  };
+  A['inv-tax'] = el => {
+    const j = invJob(el.dataset.id), i = Number(el.dataset.i), c = kit.customer(j.customerId), r = invTax(j).rows[i];
+    modal(`Tax code for ${r.text}`, field('tax', 'Tax code (Xero)', { options: taxOptions(c?.country), value: r.taxCode, hint: 'The draft in Xero is updated with a new revision through the integration queue.' }), 'Save and push to Xero', v => {
+      staffOnly(); rule(j.invoice.state === 'DRAFT', 'Only a draft invoice can change. Raise a credit note in Xero instead.');
+      rule(TAX[v.tax]?.where.includes(c?.country), `${v.tax} can't be used for a ${countryName(c)} customer.`);
+      if (v.tax === r.taxCode) return;
+      const meta = (M().invMeta[j.invoice.id] ??= {});
+      (meta.taxCodes ??= {})[i] = v.tax; meta.rev = (meta.rev || 1) + 1;
+      const ob = kit.send('Xero', 'Invoice draft (revised)', c.name, `Invoice ${j.invoice.id} revision ${meta.rev}`, invoiceText(j), j.id, 'Draft (not sent)');
+      pushInvoice(j, ob.id);
+      kit.jobAct(j, `Invoice ${j.invoice.id}: line ${i + 1} tax code changed to ${v.tax} (revision ${meta.rev})`);
+    });
+  };
+
+  // ===== Integration queue, webhooks and reconciliation (INT-01, INT-02) =====
+  // Every push to Xero or Microsoft 365 is a queue item with an idempotency key such as xero:invoice:XI-0381.
+  // The same key is never queued twice, and the simulated Xero/Graph side remembers keys it has already applied
+  // (as the real Xero API does with the Idempotency-Key header), so a retry after a timeout cannot create a
+  // second invoice. Failures back off exponentially (30 s, 1, 2, 4 min) and go to dead letters after 5 attempts.
+  const SY = () => (M().sync ??= syncSeed(kit.S, Date.now(), false));
+  const SYS = { xero: 'Xero', m365: 'Microsoft 365' };
+  const nowIso = () => new Date().toISOString();
+  const syncTag = st => tag(st, { queued: 'blue', retrying: 'amber', dead: 'red', done: 'green' }[st] || 'grey');
+  function ylog(text, ok = true, ref = '') { const Y = SY(); Y.log.unshift({ at: nowIso(), text, ok, ref, by: kit.who()?.label }); Y.log.length = Math.min(Y.log.length, 150); }
+  function summarise(p = {}) {
+    if (Array.isArray(p.LineItems) && p.SubTotal != null) return { number: p.InvoiceNumber || p.QuoteNumber || p.PurchaseOrderNumber || '', contact: p.Contact?.Name, currency: p.CurrencyCode, subtotal: toCents(p.SubTotal), tax: toCents(p.TotalTax), total: toCents(p.Total), status: p.Status };
+    return { name: p.Name || p.subject || p.Option || '' };
+  }
+  // The simulated far side. Applies a write once per idempotency key; a replay returns the stored result.
+  function remoteApply(it) {
+    const Y = SY();
+    if (Y.idem[it.key]) { const r = Y.records[Y.idem[it.key]]; if (r) r.calls = (r.calls || 0) + 1; return { replay: true, rec: r }; }
+    let r = Y.records[it.recKey];
+    if (!r) { const type = it.recKey.split(':')[0]; r = Y.records[it.recKey] = { key: it.recKey, type, system: it.system, creates: 1, writes: 0, calls: 0, remoteId: it.payload?.remoteId || `${type.toUpperCase()}-${Object.keys(Y.records).length + 1}`, createdAt: nowIso() }; }
+    r.calls = (r.calls || 0) + 1; r.writes = (r.writes || 0) + 1; r.updatedAt = nowIso(); r.lastKey = it.key;
+    if (it.op === 'payment') r.status = 'PAID';
+    else { const s2 = summarise(it.payload); if (r.status === 'PAID' && s2.status) delete s2.status; Object.assign(r, s2); r.payload = it.payload; }
+    Y.idem[it.key] = it.recKey;
+    return { replay: false, rec: r };
+  }
+  function onDone(it, rec) {
+    if (['contact', 'item', 'tracking'].includes(it.op) && rec) M().xero.linked[it.ref] = rec.remoteId;
+  }
+  function attempt(it) {
+    const Y = SY(), mode = Y.outage[it.system] || '', sys = SYS[it.system];
+    let ok = false, error = '', res = null;
+    if (mode === 'down') error = `503 Service Unavailable: ${sys} did not answer (simulated outage). Nothing reached ${sys}.`;
+    else {
+      res = remoteApply(it);
+      if (mode === 'timeout') error = `Timed out after 30 s waiting for ${sys}. It may have saved the change; the retry re-uses key ${it.key}, so it can't be saved twice.`;
+      else ok = true;
+    }
+    const failures = it.attempts.filter(a => !a.ok).length + (ok ? 0 : 1);
+    const a = { n: it.attempts.length + 1, at: nowIso(), ok, error, replay: !!res?.replay };
+    it.attempts.push(a); it.lastError = ok ? '' : error;
+    if (ok) {
+      it.status = 'done'; it.doneAt = a.at; it.nextAt = null; onDone(it, res.rec);
+      ylog(`${sys}: ${it.label} pushed${res.replay ? ' (Xero already had it from an earlier attempt: no duplicate)' : ''} on attempt ${a.n}`, true, it.id);
+    } else if (failures >= SYNC_MAX) {
+      it.status = 'dead'; it.nextAt = null;
+      ylog(`${sys}: ${it.label} moved to dead letters after ${failures} failed attempts. ${error}`, false, it.id);
+      try { kit.api.notify?.('office', `${sys} push failed ${failures} times: ${it.label}. Open Sync & webhooks and press Retry now.`, it.id); } catch (e) { console.error(e); }
+    } else {
+      a.delayMs = SYNC_BACKOFF * 2 ** (failures - 1);
+      it.status = 'retrying'; it.nextAt = new Date(Date.now() + a.delayMs).toISOString();
+      ylog(`${sys}: ${it.label} failed (attempt ${a.n} of ${SYNC_MAX}). Next try in ${a.delayMs / 60000 >= 1 ? `${a.delayMs / 60000} min` : `${a.delayMs / 1000} s`}.`, false, it.id);
+    }
+    return it;
+  }
+  function enqueue({ system, op, key, payload = {}, ref = '', recKey, label = '', outboxId = null } = {}) {
+    rule(SYS[system], `Unknown system "${system}".`); rule(key, 'An idempotency key is required.');
+    const Y = SY(), existing = Y.items.find(i => i.key === key);
+    if (existing) { ylog(`Duplicate ignored: ${key} is already in the queue (${existing.status}). Nothing new was sent.`, true, existing.id); return { item: existing, duplicate: true }; }
+    const it = { id: kit.next('syncq', 'SQ-'), key, system, op, ref, recKey: recKey || key.replace(/^(xero|m365):/, ''), label: label || key, payload, status: 'queued', attempts: [], nextAt: null, createdAt: nowIso(), doneAt: null, outboxId };
+    Y.items.unshift(it);
+    attempt(it); // the worker picks it up straight away
+    return { item: it, duplicate: false };
+  }
+  function processQueue() {
+    const due = SY().items.filter(i => ['queued', 'retrying'].includes(i.status)).reverse();
+    due.forEach(attempt);
+    return { tried: due.length, done: due.filter(i => i.status === 'done').length, dead: due.filter(i => i.status === 'dead').length, waiting: due.filter(i => i.status === 'retrying').length };
+  }
+  function retryItem(id) { const it = SY().items.find(i => i.id === id); rule(it, 'Queue item not found.'); rule(it.status !== 'done', 'Already pushed.'); return attempt(it); }
+  const sync = { enqueue, process: processQueue, queue: () => SY().items.map(i => ({ ...i })), retry: retryItem, records: () => ({ ...SY().records }) };
+  kit.api.sync = sync;
+
+  // ----- CRM view of every invoice, for webhooks and reconciliation -----
+  function crmInvoices() {
+    const seeded = M().invoices.map(i => { const c = kit.customer(i.customerId), gst = lineGst(i.cents, defaultTax(c?.country)); return { id: i.id, c, cents: i.cents, gst, total: i.cents + gst, status: i.state, seeded: i }; });
+    const jobs = kit.S.jobs.filter(j => j.invoice).map(j => { const t = invTax(j); return { id: j.invoice.id, c: kit.customer(j.customerId), cents: t.sub, gst: t.gst, total: t.total, status: j.invoice.state, job: j }; });
+    return [...jobs, ...seeded];
+  }
+  function markPaidInCrm(id, how) {
+    const j = invJob(id);
+    if (j) {
+      if (j.invoice.state === 'PAID') return false;
+      j.invoice.state = 'PAID'; j.invoice.paidAt = nowIso();
+      kit.emit('invoice:paid', { job: j, invoice: j.invoice });
+      kit.jobAct(j, `Xero: invoice ${id} paid (${how})`);
+      return true;
+    }
+    const i = M().invoices.find(x => x.id === id); if (!i || i.state === 'PAID') return false;
+    i.state = 'PAID'; i.paidAt = today();
+    kit.emit('invoice:paid', { invoice: { id: i.id, cents: i.cents }, ref: i.id });
+    kit.log(`Xero: ${i.id} paid (${how})`, i.id);
+    return true;
+  }
+  // Inbound events. Each carries an event id; one we have already processed is recorded and ignored.
+  function deliver(evt) {
+    const Y = SY();
+    const entry = { id: kit.next('whk', 'WH-'), at: nowIso(), system: evt.system, eventId: evt.eventId, kind: evt.kind, ref: evt.ref, payload: evt.payload, replayOf: evt.replayOf || null };
+    Y.inbound.unshift(entry);
+    if (Y.seen.includes(evt.eventId)) { entry.result = 'Duplicate event id: already processed, ignored'; entry.duplicate = true; ylog(`${SYS[evt.system]} webhook ${evt.eventId} replayed: ignored (already processed)`, true, entry.id); return entry; }
+    Y.seen.push(evt.eventId);
+    entry.result = evt.apply();
+    ylog(`${SYS[evt.system]} webhook ${evt.eventId}: ${entry.result}`, true, entry.id);
+    return entry;
+  }
+  function xeroPaidEvent(invId, eventId, replayOf) {
+    return { system: 'xero', eventId, kind: 'Invoice paid', ref: invId, replayOf, payload: { events: [{ resourceUrl: `https://api.xero.com/api.xro/2.0/Invoices/${invId}`, resourceId: invId, eventId, eventCategory: 'INVOICE', eventType: 'UPDATE', tenantId: 'sample-tenant' }], signature: 'x-xero-signature checked (simulated HMAC-SHA256)' },
+      apply: () => { const r = SY().records[`invoice:${invId}`]; if (r) r.status = 'PAID'; return markPaidInCrm(invId, 'payment webhook') ? `Fetched ${invId} from Xero: PAID. Marked paid in the CRM; receivables updated.` : `${invId} was already paid in the CRM: no change.`; } };
+  }
+  function m365ReplyEvent(v, eventId, replayOf) {
+    const [type, id, idx] = v.who.split(':');
+    const l = type === 'lead' ? kit.lead(id) : null, c = type === 'customer' ? kit.customer(id) : null, p = c?.contacts[Number(idx) || 0];
+    const from = l ? l.email : p?.email, fromName = l ? l.name : p?.name;
+    return { system: 'm365', eventId, kind: 'Reply received', ref: l ? l.id : c?.id, replayOf, payload: { value: [{ subscriptionId: 'sub-shared-inbox', changeType: 'created', clientState: 'verified', resource: `users/enquiries@rackvant.example/messages/${eventId}`, resourceData: { id: eventId, from, subject: v.subject } }] },
+      apply: () => {
+        rule(kit.api.growth?.receiveEmail, 'The shared inbox is not available.');
+        const em = kit.api.growth.receiveEmail({ from, fromName, subject: v.subject, body: v.body, messageId: eventId, via: 'Microsoft 365 webhook', match: l ? { type: 'lead', id: l.id, by: 'webhook' } : { type: 'customer', id: c.id, by: 'webhook' } });
+        if (l) { l.repliedAt = em.at; if (l.stage === 'new') l.stage = 'contacted'; kit.log(`${l.company} replied by email: nurture stopped`, l.id); }
+        else kit.log(`Email from ${fromName} (${c?.name}) received in the shared inbox`, c?.id);
+        kit.emit('email:received', { email: em, lead: l, customer: c });
+        return l ? `Reply from ${fromName} (${l.company}) added to the shared inbox; lead marked replied and follow-ups stopped.` : `Email from ${fromName} (${c?.name}) added to the shared inbox.`;
+      } };
+  }
+  // Reconciliation: CRM invoices against what Xero holds.
+  function reconRows() {
+    const Y = SY();
+    return crmInvoices().map(i => {
+      const rec = Y.records[`invoice:${i.id}`], pending = Y.items.find(x => x.recKey === `invoice:${i.id}` && x.status !== 'done');
+      const issues = [];
+      if (!rec) issues.push({ kind: 'missing', text: pending ? `Not in Xero: push is ${pending.status}` : 'Not in Xero', fix: pending ? 'retry' : i.job ? 'push' : '' });
+      else {
+        const paidX = rec.status === 'PAID', paidC = i.status === 'PAID';
+        if (paidX !== paidC) issues.push({ kind: 'status', text: `Status: CRM ${i.status}, Xero ${rec.status}`, fix: paidX ? 'pull-paid' : 'push-paid' });
+        if (rec.total !== i.total) issues.push({ kind: 'amount', text: `Amount: CRM ${money(i.total)}, Xero ${money(rec.total)}`, fix: i.job ? 'push' : 'pull-amount' });
+      }
+      return { ...i, rec, pending, issues };
+    });
+  }
+  const FIX_LABEL = { retry: 'Retry push', push: 'Push CRM version to Xero', 'pull-paid': 'Mark paid in CRM (from Xero)', 'push-paid': 'Record payment in Xero', 'pull-amount': 'Use the Xero amount' };
+
+  V.sync = () => {
+    const Y = SY(), items = Y.items, cnt = st => items.filter(i => i.status === st).length;
+    const dead = items.filter(i => i.status === 'dead'), recon = reconRows(), bad = recon.filter(r => r.issues.length);
+    const out = (sys, mode, label) => btn('sync-outage', label, (Y.outage[sys] || '') === mode ? 'small primary' : 'small', `data-system="${sys}" data-mode="${mode}"`);
+    const xr = Object.values(Y.records).filter(r => r.system !== 'm365' && !/^mail/.test(r.key));
+    return head('Sync & webhooks', 'Every push to Xero and Microsoft 365 goes through this queue with an idempotency key, so a retry can never create a second invoice. Failed pushes retry with growing waits (30 s, 1, 2, 4 min) and land in dead letters after 5 attempts. Inbound webhooks and reconciliation are below. All simulated: nothing leaves this browser.', staff() ? btn('sync-process', 'Process queue', 'primary') : '') +
+      `<div class="grid g4"><div class="card kpi" data-k="queued"><span>Waiting</span><b>${cnt('queued') + cnt('retrying')}</b><small>${cnt('retrying')} retrying with backoff</small></div><div class="card kpi" data-k="dead"><span>Dead letters</span><b class="${dead.length ? 'mm-neg' : ''}">${dead.length}</b><small>need a person</small></div><div class="card kpi"><span>Pushed</span><b>${cnt('done')}</b><small>each key applied once</small></div><div class="card kpi"><span>Reconciliation</span><b>${bad.length}</b><small>${bad.length ? 'mismatches with Xero' : 'CRM and Xero agree'}</small></div></div>
+      <div class="card mt"><h3>Simulate problems <small>for testing; the sandbox runs the backoff wait when you press Process queue</small></h3>
+        <div class="between"><span><b>Xero</b> ${out('xero', '', 'Working')} ${out('xero', 'down', 'Outage (503)')} ${out('xero', 'timeout', 'Lost responses (timeouts)')}</span><span><b>Microsoft 365</b> ${out('m365', '', 'Working')} ${out('m365', 'down', 'Outage (503)')}</span></div>
+        ${Y.outage.xero || Y.outage.m365 ? `<div class="gate warn mt" id="sync-outage-on"><b>Simulated outage on</b><p>${[Y.outage.xero && `Xero: ${Y.outage.xero === 'down' ? 'every push fails with 503' : 'Xero saves the push but the reply times out'}`, Y.outage.m365 && 'Microsoft 365: every push fails with 503'].filter(Boolean).join('<br>')}</p></div>` : ''}</div>
+      ${dead.length ? `<div class="gate err mt" id="sync-dead"><b>Dead letters: ${dead.length}</b><p>${dead.map(i => `${esc(i.label)} · ${i.attempts.length} attempts · ${esc(i.lastError)} ${staff() ? btn('sync-retry', 'Retry now', 'small primary', `data-id="${i.id}"`) : ''}`).join('<br>')}</p></div>` : ''}
+      <div class="card mt"><h3>Outbound queue</h3>${table(['Idempotency key', 'What', 'Status', 'Attempts', 'Last error', 'Next try', ''], items.map(i => `<tr data-key="${esc(i.key)}"><td><code>${esc(i.key)}</code></td><td>${SYS[i.system]} · ${esc(i.op)}<br><span class="small muted">${esc(i.label)}${i.outboxId ? ` · outbox ${esc(i.outboxId)}` : ''}</span></td><td>${syncTag(i.status)}</td><td class="num"><span title="${esc(i.attempts.map(a => `#${a.n} ${a.ok ? 'ok' : 'failed'}${a.delayMs ? `, wait ${a.delayMs / 1000} s` : ''}`).join('; '))}">${i.attempts.length} / ${SYNC_MAX}</span></td><td class="small">${esc(i.lastError || '—')}</td><td class="small">${i.nextAt ? kit.fmtDateTime(i.nextAt) : '—'}</td><td>${staff() ? (i.status === 'dead' ? btn('sync-retry', 'Retry now', 'small primary', `data-id="${i.id}"`) : i.status === 'done' ? btn('sync-again', 'Push again', 'small', `data-key="${esc(i.key)}"`) : '') : ''}</td></tr>`), 'Nothing queued yet. Send a quote, draft an invoice or approve a bill.')}</div>
+      <div class="card mt"><h3>Inbound webhooks <small>Xero and Microsoft Graph</small></h3><p class="small muted">Xero signs each webhook (x-xero-signature) and Graph sends a client state; both are checked before anything changes. Every event id is remembered, so a replay changes nothing.</p>
+        <div class="actions">${staff() ? btn('wh-xero-paid', 'Xero: invoice paid', 'primary') + btn('wh-m365-reply', 'M365: reply received') : ''}</div>
+        ${table(['Event', 'What', 'Result', ''], Y.inbound.slice(0, 30).map(e => `<tr data-event="${esc(e.eventId)}"><td class="small"><code>${esc(e.eventId)}</code><br>${kit.fmtDateTime(e.at)}</td><td>${SYS[e.system]} · ${esc(e.kind)}<br><span class="small muted">${esc(e.ref || '')}</span></td><td class="small">${e.duplicate ? tag('duplicate ignored', 'grey') + ' ' : ''}${esc(e.result)}</td><td>${staff() && !e.duplicate ? btn('wh-replay', 'Replay', 'small', `data-id="${e.id}"`) : ''}</td></tr>`), 'No webhooks received yet.')}</div>
+      <div class="card mt" id="recon"><h3>Reconciliation <small>CRM invoices against Xero</small></h3>${bad.length ? table(['Invoice', 'Customer', 'Mismatch', ''], bad.map(r => `<tr data-recon="${esc(r.id)}"><td><a href="#/invoice/${esc(r.id)}">${esc(r.id)}</a></td><td>${esc(r.c?.name)}</td><td class="small">${r.issues.map(x => esc(x.text)).join('<br>')}${r.rec?.note ? `<br><span class="muted">${esc(r.rec.note)}</span>` : ''}</td><td>${staff() ? r.issues.filter(x => x.fix).map(x => btn('sync-fix', esc(FIX_LABEL[x.fix]), 'small primary', `data-id="${esc(r.id)}" data-fix="${x.fix}"`)).join(' ') : ''}</td></tr>`)) : '<div class="gate" id="recon-ok"><b>✓ CRM and Xero agree</b><p>Every invoice has the same amount and status on both sides.</p></div>'}
+        <p class="small muted mt">${recon.length} invoices compared · Xero holds ${xr.filter(r => r.type === 'invoice').length} invoices, ${xr.filter(r => r.type === 'quote').length} quotes, ${xr.filter(r => ['po', 'bill'].includes(r.type)).length} POs and bills. Records created twice: <b id="sync-dupes">${xr.filter(r => r.creates > 1).length}</b>.</p></div>
+      <div class="card mt"><h3>Sync log</h3><ul class="list feed" id="sync-log">${Y.log.slice(0, 40).map(l => `<li>${l.ok ? '✓' : '✗'} ${esc(l.text)}<time>${kit.fmtDateTime(l.at)}${l.by ? ` · ${esc(l.by)}` : ''}</time></li>`).join('') || '<li class="muted">Nothing yet.</li>'}</ul></div>`;
+  };
+  A['sync-outage'] = el => wrap(() => { staffOnly(); const sys = el.dataset.system, mode = el.dataset.mode || ''; rule(SYS[sys], 'Unknown system.'); SY().outage[sys] = mode; ylog(`${SYS[sys]} simulation: ${mode === 'down' ? 'outage (503) ON' : mode === 'timeout' ? 'lost responses (timeouts) ON' : 'working normally'}`, !mode); toast(mode ? `${SYS[sys]} pushes will fail until you switch it back to Working.` : `${SYS[sys]} is working again. Press Process queue to catch up.`); });
+  A['sync-process'] = () => wrap(() => { staffOnly(); const r = processQueue(); toast(r.tried ? `${r.tried} item(s) tried: ${r.done} pushed, ${r.waiting} still retrying, ${r.dead} in dead letters.` : 'Nothing waiting in the queue.'); });
+  A['sync-retry'] = el => wrap(() => { staffOnly(); const it = retryItem(el.dataset.id); toast(it.status === 'done' ? `${it.label} pushed.` : `Still failing: ${it.lastError}`); });
+  A['sync-again'] = el => wrap(() => { staffOnly(); const it = SY().items.find(i => i.key === el.dataset.key); const r = enqueue({ system: it.system, op: it.op, key: it.key, payload: it.payload, ref: it.ref, recKey: it.recKey, label: it.label }); toast(r.duplicate ? `Already pushed with key ${it.key}: no duplicate created.` : 'Queued.'); });
+  A['sync-fix'] = el => wrap(() => {
+    staffOnly(); const id = el.dataset.id, fix = el.dataset.fix, row = reconRows().find(r => r.id === id);
+    rule(row && row.issues.some(x => x.fix === fix), 'That mismatch is already fixed.');
+    if (fix === 'pull-paid') markPaidInCrm(id, 'reconciliation with Xero');
+    else if (fix === 'pull-amount') { const i = row.seeded; const before = i.cents; i.cents = row.rec.subtotal; kit.log(`${id}: amount updated from Xero (${money(before)} → ${money(i.cents)} ex GST)`, id); }
+    else if (fix === 'push-paid') enqueue({ system: 'xero', op: 'payment', key: `xero:payment:${id}`, recKey: `invoice:${id}`, ref: row.job?.id || id, label: `Payment on ${id}`, payload: { Invoice: { InvoiceNumber: id }, Amount: dollars(row.total), Date: today() } });
+    else if (fix === 'retry') retryItem(row.pending.id);
+    else if (fix === 'push') { const meta = (M().invMeta[id] ??= {}); if (row.rec) meta.rev = (meta.rev || 1) + 1; pushInvoice(row.job); }
+    ylog(`Reconciliation: ${id} ${FIX_LABEL[fix].toLowerCase()}`, true, id);
+    toast(`${id}: ${FIX_LABEL[fix]}.`);
+  });
+  A['wh-xero-paid'] = () => {
+    const open = crmInvoices().filter(i => i.status !== 'PAID');
+    modal('Simulate Xero webhook: invoice paid', field('invoice', 'Invoice paid in Xero', { options: open.map(i => { const r = SY().records[`invoice:${i.id}`]; return [i.id, `${i.id} · ${i.c?.name} · ${money(i.total)}${r ? '' : ' · not in Xero yet'}`]; }) }) + field('eventId', 'Webhook event id', { value: `evt-${Date.now().toString(36)}-${kit.S.counters.whk || 1}` }), 'Deliver webhook', v => {
+      staffOnly();
+      const r = SY().records[`invoice:${v.invoice}`], pending = SY().items.find(x => x.recKey === `invoice:${v.invoice}` && x.status !== 'done');
+      rule(r, `${v.invoice} has not reached Xero yet${pending ? ` (integration queue: ${pending.status})` : ''}, so Xero can't send a payment for it. Process the queue first.`);
+      rule(v.eventId.trim(), 'Enter the event id.');
+      const e = deliver(xeroPaidEvent(v.invoice, v.eventId.trim()));
+      toast(e.result);
+    }, '<p class="small muted">Pretend the customer paid in Xero. Xero then calls the CRM webhook with an event id.</p>');
+  };
+  A['wh-m365-reply'] = () => {
+    const opts = [...kit.S.leads.filter(l => l.email).map(l => [`lead:${l.id}`, `${l.name} <${l.email}> · ${l.company} (lead, ${l.stage})`]), ...kit.S.customers.flatMap(c => c.contacts.map((p, i) => [`customer:${c.id}:${i}`, `${p.name} <${p.email}> · ${c.name}`]))];
+    modal('Simulate Microsoft 365: reply received', field('who', 'From', { options: opts }) + field('subject', 'Subject', { value: 'Re: Your racking inspection enquiry' }) + field('body', 'Message', { type: 'textarea', value: 'Thanks, yes please. Can you come next Tuesday morning?' }), 'Deliver notification', v => {
+      staffOnly(); rule(v.subject.trim(), 'Enter a subject.');
+      const e = deliver(m365ReplyEvent(v, `AAMk-${kit.next('m365msg', '')}-${Date.now().toString(36)}`));
+      toast(e.result);
+    }, '<p class="small muted">Microsoft Graph sends a change notification when a new message lands in the shared mailbox.</p>');
+  };
+  A['wh-replay'] = el => wrap(() => {
+    staffOnly(); const e = SY().inbound.find(x => x.id === el.dataset.id); rule(e, 'Event not found.');
+    const evt = e.system === 'xero' ? xeroPaidEvent(e.ref, e.eventId, e.id) : { system: 'm365', eventId: e.eventId, kind: e.kind, ref: e.ref, payload: e.payload, replayOf: e.id, apply: () => 'Replayed' };
+    const r = deliver(evt); toast(r.duplicate ? `Event ${e.eventId} was already processed: nothing changed.` : r.result);
+  });
+
   // ---------- dashboard card ----------
   kit.DASH.push(() => {
     if (!staff() || !kit.S.money) return '';
@@ -848,6 +1213,7 @@ function install(kit) {
       <li><a href="#/pos">Draft POs to approve</a><b>${poWait}</b></li>
       <li><a href="#/bills">Bills on hold (3-way match)</a>${tag(String(hold), hold ? 'amber' : 'green')}</li>
       <li><a href="#/quotebook">Expired quotes</a>${tag(String(expired), expired ? 'red' : 'green')}</li>
+      <li><a href="#/sync">Sync problems (Xero / M365)</a>${(() => { const n = SY().items.filter(i => i.status === 'dead').length + reconRows().filter(r => r.issues.length).length; return tag(String(n), n ? 'red' : 'green'); })()}</li>
       <li><a href="#/cashflow">Lowest cash week</a><b class="${lowWeek.close < 0 ? 'mm-neg' : ''}">${money(lowWeek.close)}</b></li></ul></div>`;
   });
 
@@ -862,6 +1228,7 @@ function install(kit) {
       ...m.bills.filter(x => hit(x.id, x.ref)).map(x => ({ type: 'Bill', label: `${x.id} (${x.ref})`, sub: billState(x), href: '#/bills' })),
       ...m.workOrders.filter(x => hit(x.id, x.jobId, kit.sub(x.subId)?.name)).map(x => ({ type: 'Work order', label: x.id, sub: `${kit.sub(x.subId)?.name} · ${x.status}`, href: '#/sub-work' })),
       ...m.parts.filter(x => hit(x.sku, x.name)).map(x => ({ type: 'Stock item', label: x.name, sub: x.sku, href: '#/stock' })),
+      ...(m.sync?.items || []).filter(x => hit(x.key, x.label)).map(x => ({ type: 'Sync', label: x.key, sub: `${x.label} · ${x.status}`, href: '#/sync' })),
     ].slice(0, 20);
   });
 }
@@ -869,7 +1236,7 @@ function install(kit) {
 export default {
   id: 'money',
   nav: [
-    { group: 'Money', items: [['quotebook', 'Quotes'], ['pricebook', 'Price book'], ['jobcost', 'Job costing'], ['ar', 'Receivables'], ['cashflow', 'Cash flow (13 weeks)'], ['profit', 'Profit report'], ['xero', 'Xero sync map']], who: 'staff' },
+    { group: 'Money', items: [['quotebook', 'Quotes'], ['pricebook', 'Price book'], ['jobcost', 'Job costing'], ['ar', 'Receivables'], ['cashflow', 'Cash flow (13 weeks)'], ['profit', 'Profit report'], ['xero', 'Xero sync map'], ['sync', 'Sync & webhooks']], who: 'staff' },
     { group: 'Supply chain', items: [['suppliers', 'Suppliers'], ['pos', 'Purchase orders'], ['stock', 'Stock by location'], ['bills', 'Bills (3-way match)']], who: 'staff' },
     { group: 'Team & tools', items: [['sub-onboarding', 'Subcontractor onboarding'], ['sub-work', 'Work orders'], ['sub-scorecard', 'Subcontractor scorecard']], who: 'staff' },
   ],

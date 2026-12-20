@@ -17,6 +17,7 @@
   <div class="shell">
     <aside class="side">
       <a class="logo" href="/playground/"><span class="logo-mark">R</span><span>RACKVANT<small>CRM playground</small></span></a>
+      <button type="button" id="cmdk-open" class="cmdk-btn" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"><span>Jump to or create…</span><kbd>Ctrl K</kbd></button>
       <nav id="nav" aria-label="CRM sections"></nav>
       <div class="side-foot">
         <label for="role">Playing as</label>
@@ -30,6 +31,14 @@
     </main>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="cmdk" aria-label="Jump to a page or create something">
+    <div class="cmdk-box">
+      <label class="sr-only" for="cmdk-q">Jump to a page or create something</label>
+      <input id="cmdk-q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="cmdk-list" autocomplete="off" spellcheck="false" placeholder="Jump to a page, or type &quot;new&quot; to create">
+      <ul id="cmdk-list" role="listbox" aria-label="Pages and actions"></ul>
+      <p class="cmdk-foot"><kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>Enter</kbd> open · <kbd>Esc</kbd> close</p>
+    </div>
+  </dialog>
   <dialog id="modal"><form method="dialog" id="modal-form"><div id="modal-body"></div></form></dialog>
 </body>
 </html>

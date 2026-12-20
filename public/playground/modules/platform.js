@@ -82,7 +82,11 @@ function notify(roleKey, text, ref = '', source = 'system') {
   kit.emit('notify', { note: n });
   return n;
 }
-const unread = r => P().notes.filter(n => n.role === r && !n.read).length;
+// A role's inbox only holds notes about records that role may open (trust module's ownership check),
+// so an automation that notifies "customer" about another customer's job never reaches the wrong portal.
+const noteVisible = (n, r) => !n.ref || kit.api.trust?.canSee?.(null, n.ref, r) !== false;
+const inbox = r => P().notes.filter(n => n.role === r && noteVisible(n, r));
+const unread = r => inbox(r).filter(n => !n.read).length;
 
 // ---------- audit (PLT-03) ----------
 function audit(entry = {}) {
@@ -235,7 +239,8 @@ function searchAll(q) {
   for (const s of S.subcontractors) if (hit(s.name, s.trade, s.regions, s.id)) out.push({ type: 'Subcontractor', label: s.name, sub: `${s.trade} · ${s.regions}`, href: '#/subcontractors' });
   for (const f of kit.searchProviders) { try { for (const r of f(q) || []) if (r && r.label) out.push(r); } catch (e) { console.error('search provider', e); } }
   const rank = r => (String(r.label).toLowerCase().startsWith(q) ? 0 : 1);
-  return out.sort((a, b) => rank(a) - rank(b));
+  const canOpen = kit.api.trust?.canOpen;
+  return (canOpen ? out.filter(r => !r.href || canOpen(r.href)) : out).sort((a, b) => rank(a) - rank(b));
 }
 
 // ---------- CSV import (PLT-05) ----------
@@ -297,7 +302,8 @@ function findPerson(email) {
   const leads = S.leads.filter(l => String(l.email).toLowerCase() === e);
   const contacts = S.customers.flatMap(c => c.contacts.filter(p => String(p.email).toLowerCase() === e).map(p => ({ customerId: c.id, customer: c.name, country: c.country, ...p })));
   const names = [...new Set([...leads.map(l => l.name), ...contacts.map(p => p.name)].filter(n => n && n.length > 2))];
-  const has = s => { const t = String(s ?? '').toLowerCase(); return t.includes(e) || names.some(n => t.includes(n.toLowerCase())); };
+  const phones = [...new Set([...leads.map(l => l.phone), ...contacts.map(p => p.phone)].filter(p => digitsOf(p).length >= 8))];
+  const has = s => { const t = String(s ?? '').toLowerCase(); return t.includes(e) || names.some(n => t.includes(n.toLowerCase())) || phones.some(p => phoneRe(p, false).test(t)); };
   const refs = new Set(leads.map(l => l.id));
   const emails = S.outbox.filter(o => String(o.to).toLowerCase() === e || has(o.body) || has(o.to));
   const cases = P().cases.filter(c => String(c.contact?.email).toLowerCase() === e);
@@ -314,7 +320,32 @@ function findPerson(email) {
   for (const [k, v] of Object.entries(S)) if (!known.has(k)) walk(v, k, 6);
   const customerIds = [...new Set([...contacts.map(c => c.customerId), ...leads.map(l => l.customerId).filter(Boolean)])];
   const invoices = S.jobs.filter(j => j.invoice && customerIds.includes(j.customerId)).map(j => { const c = kit.customer(j.customerId); const from = j.invoice.paidAt || j.approval?.at || S.createdAt; const yrs = RETAIN_YEARS[c?.country] || 5; const until = new Date(from); until.setFullYear(until.getFullYear() + yrs); return { invoice: j.invoice.id, job: j.id, customer: c?.name, country: c?.country, keepUntil: until.toISOString().slice(0, 10), years: yrs }; });
-  return { email: e, names, leads, contacts, emails, cases, surveys, events, other, invoices, total: leads.length + contacts.length + emails.length + cases.length + surveys.length + events.length + other.length };
+  return { email: e, names, phones, leads, contacts, emails, cases, surveys, events, other, invoices, total: leads.length + contacts.length + emails.length + cases.length + surveys.length + events.length + other.length };
+}
+const digitsOf = x => String(x ?? '').replace(/\D/g, '');
+const reEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Matches a phone number however it was typed: spaces, dashes, brackets, or +61 / +64 instead of the leading 0.
+function phoneRe(p, global = true) {
+  const local = digitsOf(p).replace(/^0/, ''), sep = '[\\s\\-().]*';
+  return new RegExp(`(?<!\\d)(?:\\+?\\s*6[14]${sep}|0${sep})?${local.split('').join(sep)}(?!\\d)`, global ? 'gi' : 'i');
+}
+// Replace every copy of the person's email, full name and phone anywhere in the state (audit log, outbox,
+// shared inbox, other modules). Returns how many records were touched per area.
+function sweepPii(S, pats) {
+  const touched = {};
+  const area = path => path.startsWith('outbox') ? 'Outbox' : path.startsWith('plt.audit') ? 'Audit log' : path.startsWith('growth.emails') ? 'Shared inbox' : path.startsWith('events') ? 'Activity log' : path.split('.').slice(0, 2).join('.');
+  const walk = (o, path, rec) => {
+    for (const [k, v] of Object.entries(o)) {
+      const here = path ? `${path}.${k}` : k;
+      const r = rec ?? (path && /^(outbox|events|plt\.audit|growth\.emails|plt\.\w+|\w+)\.\d+$/.test(here) ? here : null);
+      if (typeof v === 'string') {
+        let s = v; for (const [re, rep] of pats) s = s.replace(re, rep);
+        if (s !== v) { o[k] = s; const a = area(here); (touched[a] ??= new Set()).add(rec || here); }
+      } else if (v && typeof v === 'object') walk(v, here, r);
+    }
+  };
+  walk(S, '', null);
+  return Object.fromEntries(Object.entries(touched).map(([k, s]) => [k, s.size]));
 }
 const maskEmail = e => String(e).replace(/^(.)[^@]*(@.*)$/, '$1***$2');
 function exportJson(f) {
@@ -325,7 +356,9 @@ function erasePerson(email, reason, jurisdiction) {
   kit.rule(f.total, 'Nothing is held for that email address.');
   const pr = { id: kit.next('pltPriv', 'PR-'), type: 'Erasure', subject: maskEmail(f.email), jurisdiction, reason, at: now(), by: kit.who().label, anonymised: [], kept: [] };
   const tag = `[erased under ${pr.id}]`, anonEmail = `erased-${pr.id.toLowerCase()}@privacy.invalid`;
-  const scrub = s => { let t = String(s ?? ''); t = t.split(f.email).join(tag); for (const n of f.names) t = t.split(n).join('[erased person]'); return t; };
+  const pats = [[new RegExp(reEsc(f.email), 'gi'), tag], ...f.names.map(n => [new RegExp(reEsc(n), 'gi'), '[erased person]']), ...f.phones.map(p => [phoneRe(p), '[phone erased]'])];
+  const scrub = s => { let t = String(s ?? ''); for (const [re, rep] of pats) t = t.replace(re, rep); return t; };
+  pr.reason = scrub(reason);
   for (const l of f.leads) { Object.assign(l, { name: 'Erased person', email: anonEmail, phone: '', message: tag, erasedAt: pr.at }); pr.anonymised.push(`Lead ${l.id} (${l.company}): name, email, phone and notes removed`); }
   for (const p of f.contacts) { const c = kit.customer(p.customerId); const ct = c.contacts.find(x => String(x.email).toLowerCase() === f.email); if (ct) Object.assign(ct, { name: 'Erased person', email: anonEmail, phone: '', erasedAt: pr.at }); pr.anonymised.push(`Contact at ${c.name}: name, email and phone removed`); }
   for (const o of f.emails) {
@@ -342,10 +375,15 @@ function erasePerson(email, reason, jurisdiction) {
     for (const [k, v] of Object.entries(o.record)) if (typeof v === 'string') o.record[k] = v.toLowerCase() === f.email ? anonEmail : f.names.includes(v) ? 'Erased person' : scrub(v.replace(new RegExp(f.email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), tag));
     pr.anonymised.push(`${o.path}: email and name anonymised`);
   }
+  // Then sweep the whole state so no copy survives (audit log, outbox, shared inbox, other modules).
+  const swept = sweepPii(S, pats);
+  const AREA_TEXT = { 'Audit log': n => `Audit log: ${n} entr${n === 1 ? 'y' : 'ies'} redacted; entries kept so who-did-what stays intact`, Outbox: n => `Outbox: ${n} message${n === 1 ? '' : 's'} redacted; kept as the record that a message was drafted or sent`, 'Shared inbox': n => `Shared inbox: ${n} email${n === 1 ? '' : 's'} redacted; kept and still linked to the business`, 'Activity log': n => `Activity log: ${n} entr${n === 1 ? 'y' : 'ies'} redacted` };
+  for (const [a, n] of Object.entries(swept)) pr.anonymised.push(AREA_TEXT[a] ? AREA_TEXT[a](n) : `${a}: ${n} record${n === 1 ? '' : 's'} redacted`);
+  for (const [a, fn] of Object.entries(AREA_TEXT)) if (!swept[a] && !pr.anonymised.some(x => x.startsWith(a))) pr.anonymised.push(`${a}: checked, nothing left to redact`);
   for (const inv of f.invoices) pr.kept.push(`Tax invoice ${inv.invoice} (${inv.customer}, ${inv.job}) kept until ${kit.fmtDate(inv.keepUntil)}: ${inv.country === 'NZ' ? 'NZ Tax Administration Act requires 7 years' : 'AU tax law requires 5 years'}. It is addressed to the business, and the person's details have been removed.`);
   if (!pr.kept.length) pr.kept.push('No records had to be kept.');
   P().privacy.unshift(pr);
-  kit.log(`Privacy erasure ${pr.id} completed for ${pr.subject}: ${pr.anonymised.length} records anonymised, ${f.invoices.length} tax records kept. Reason: ${reason}`, pr.id);
+  kit.log(`Privacy erasure ${pr.id} completed for ${pr.subject}: ${pr.anonymised.length} records anonymised, ${f.invoices.length} tax records kept. Reason: ${pr.reason}`, pr.id);
   kit.emit('privacy:erased', { request: pr, ref: pr.id });
   P().audit.filter(x => x.ref === pr.id).forEach(x => { x.kind = 'privacy'; });
   return pr;
@@ -443,7 +481,7 @@ tr.plt-bad td{background:rgba(220,60,60,.06)}tr.plt-unread td{font-weight:600}.p
   // ===== Notifications =====
   V.notifications = () => {
     const r = isOffice() && ui.noteRole ? ui.noteRole : kit.role;
-    const list = P().notes.filter(n => n.role === r);
+    const list = inbox(r);
     const roles = [...new Set([...Object.keys(kit.ROLES), ...P().notes.map(n => n.role)])];
     const tasks = P().tasks.filter(t => t.role === r);
     return head('Notifications', `Inbox for <b>${esc(roleLabel(r))}</b> · ${unread(r)} unread. Notifications come from automation rules and from every part of the CRM.`, btn('plt-note-all', 'Mark all read', '', `data-role="${esc(r)}"`)) +
@@ -453,7 +491,7 @@ tr.plt-bad td{background:rgba(220,60,60,.06)}tr.plt-unread td{font-weight:600}.p
   };
   A['plt-note-role'] = el => { ui.noteRole = el.dataset.role; kit.render(); };
   A['plt-note-read'] = el => wrap(() => { const n = P().notes.find(x => x.id === el.dataset.id); rule(n && (n.role === kit.role || isOffice()), 'That notification is not yours.'); n.read = true; n.readAt = now(); });
-  A['plt-note-all'] = el => wrap(() => { const r = el.dataset.role; rule(r === kit.role || isOffice(), 'Not your inbox.'); let c = 0; for (const n of P().notes) if (n.role === r && !n.read) { n.read = true; n.readAt = now(); c++; } toast(`${c} marked read.`); });
+  A['plt-note-all'] = el => wrap(() => { const r = el.dataset.role; rule(r === kit.role || isOffice(), 'Not your inbox.'); let c = 0; for (const n of inbox(r)) if (!n.read) { n.read = true; n.readAt = now(); c++; } toast(`${c} marked read.`); });
   A['plt-task-done'] = el => wrap(() => { const t = P().tasks.find(x => x.id === el.dataset.id); t.done = true; t.doneAt = now(); kit.log(`Task done: ${t.text}`, t.ref); });
 
   // ===== Automations =====
