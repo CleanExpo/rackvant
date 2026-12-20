@@ -1923,7 +1923,10 @@
   "sandbox/factory/jev/run2-r1/R12-07759.md": "2fe5450a2d1fe4efaf10501a9a3aea53ce24e9e041f4bb55ef76e038661dd5fa",
   "sandbox/factory/jev/run2-r1/R12-07707.md": "7d1e5bb79d59ff18099a83fc100f7d4d4680977fb0abf070388984389e001e77",
   "sandbox/factory/jev/run2-r1/R12-07835.md": "ab311f58245319e10a9dd908003aef342d5ea1a7cf7d6b5b2ccbb3edf12ad168",
-  "sandbox/factory/jev/run2-r1/R12-07837.md": "f3caf9e27a71080522186ec0dd1070979e0f7ffe0103c1e1b7cfaafd008a3ea0"
+  "sandbox/factory/jev/run2-r1/R12-07837.md": "f3caf9e27a71080522186ec0dd1070979e0f7ffe0103c1e1b7cfaafd008a3ea0",
+  "sandbox/factory/jev/run2-r2/R13-06792.md": "bbc7c63765663968a91a68cfc257a6550beaf2605f5f84007ddb6776a12808b6",
+  "sandbox/factory/jev/run2-r2/R13-06846.md": "49dee80ccd02708320bf0c75f9f3dee0346e68d6d140ae9cf5272e9c923aca1f",
+  "sandbox/factory/jev/run2-r2/R13-08217.md": "8cfbb7ee3224aab12ae52a3c77cf9fa1817b35774c46f9394437d29fded26d0d"
  },
  "questions": {
   "rv-fix-urgency-a": {
