@@ -1,0 +1,43 @@
+{
+ "_note": "Reviewed Jev boundary for CleanExpo/rackvant. Cards are code-built from fictional sandbox jobs (Phill, 20 Dec 2026: Jev ranks a sample).",
+ "files": {
+  "sandbox/factory/jev/r0/R0-00234.md": "1cc1d10b55e0f520d3d92316b53ab7fdc895a6e3313dacc592df83e9189651d3",
+  "sandbox/factory/jev/r0/R0-00051.md": "cbde7c8cfebea4bf5f646581e78ed198754efecbfbda0bac7640b173112f7e7a",
+  "sandbox/factory/jev/r0/R0-00029.md": "89b76ef1c5ff00a1fdbd3b49b79427169cf9786c4544adef5de9d3a0acc6c020",
+  "sandbox/factory/jev/r0/R0-00125.md": "3dabc7a2433b74b3af0ef45c0903552d24232ebf9d35e729ee7c5b6c749ee272",
+  "sandbox/factory/jev/r0/R0-00189.md": "eb9dc9db125788b6118e05f575853b68c39c700b3065d051de6ded30a543200b",
+  "sandbox/factory/jev/r0/R0-00037.md": "2bd5374b1c3bff1c1ee9880827952ea6ab9fe54c04b0a864a13644e68ad109b6",
+  "sandbox/factory/jev/r0/R0-00038.md": "cc4474ec4464939b13bde7a13432352f097459049afa902fd7663936f1526fbe",
+  "sandbox/factory/jev/r0/R0-00214.md": "852ee7cae343bb06ce7d8a7b6f35569765e4b4561271b7d9ec06bfcdf9150f99",
+  "sandbox/factory/jev/r0/R0-00060.md": "4b21e0dcef0084c4e5351e400b6ed11c68bb07ccf2c96793ebe41683e9c815d4",
+  "sandbox/factory/jev/r0/R0-00265.md": "2eada488dc80fdb7ae482fe11bf840d53a7b4b41841a7b6d4d1bd5b916c51386"
+ },
+ "questions": {
+  "rv-fix-urgency-a": {
+   "type": "choice",
+   "state": [
+    "content"
+   ],
+   "question": "The card in `content` describes a fictional test job run through a sandbox CRM for a racking inspection business, and the faults code found. How urgently should the fault be fixed before a real customer uses the CRM?",
+   "options": {
+    "critical": "Could expose the business to safety, legal or money harm, or lose customer data",
+    "high": "Breaks a normal day-to-day workflow or produces a wrong document",
+    "medium": "Confusing or wrong in an edge case, with an easy workaround",
+    "low": "Cosmetic, or only a test-harness quirk"
+   }
+  },
+  "rv-fix-urgency-b": {
+   "type": "choice",
+   "state": [
+    "content"
+   ],
+   "question": "The card in `content` describes a fictional test job run through a sandbox CRM for a racking inspection business, and the faults code found. How urgently should the fault be fixed before a real customer uses the CRM?",
+   "options": {
+    "low": "Cosmetic, or only a test-harness quirk",
+    "medium": "Confusing or wrong in an edge case, with an easy workaround",
+    "high": "Breaks a normal day-to-day workflow or produces a wrong document",
+    "critical": "Could expose the business to safety, legal or money harm, or lose customer data"
+   }
+  }
+ }
+}
