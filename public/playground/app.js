@@ -1060,6 +1060,7 @@ A['repair-assign'] = el => {
   const j = job(el.dataset.id);
   modal('Assign subcontractor & book', field('sub', 'Subcontractor', { options: S.subcontractors.map(s => [s.id, `${s.name} (${s.regions})${insuranceOk(s) ? '' : ' INSURANCE EXPIRED'}`]) }) + field('at', 'Date and time', { type: 'datetime-local', value: addDays(today(), 5) + 'T07:00' }), 'Assign', v => {
     staffOnly(); const s = sub(v.sub);
+    rule(j.stage === 'customer approved', 'The customer must approve the repair quote before a subcontractor is booked.');
     rule(insuranceOk(s), `${s.name}'s insurance has expired. Record a new certificate first.`);
     j.subcontractorId = s.id; j.booking = { at: v.at }; j.stage = 'scheduled';
     send('Outlook', 'Calendar event', 'Shared inspections calendar', `Repair: ${site(j.siteId).name}`, `${s.name}\n${fmtDateTime(v.at)}`, j.id);
