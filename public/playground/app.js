@@ -113,7 +113,8 @@ function modal(title, fields, submitLabel, onSubmit, intro = '') {
   form.onsubmit = e => {
     if (e.submitter?.value !== 'ok') return;
     const values = Object.fromEntries(new FormData(form).entries());
-    try { onSubmit(values, form); save(); render(); }
+    const blank = [...form.elements].find(f => f.required && f.type !== 'checkbox' && !f.value.trim()); // the browser lets spaces through
+    try { rule(!blank, `Fill in "${blank?.labels?.[0]?.textContent || blank?.name}". Spaces are not an answer.`); onSubmit(values, form); save(); render(); }
     catch (err) { e.preventDefault(); if (err instanceof RuleError) toast(err.message); else { console.error(err); toast('Something went wrong in the playground.'); } }
   };
   dlg.showModal();
