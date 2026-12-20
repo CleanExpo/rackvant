@@ -8,7 +8,9 @@ const env = { PUBLIC_SITE_URL: 'https://rackvant.example', TURNSTILE_SECRET_KEY:
 const NOW = new Date('2026-12-21T01:00:00Z'); // Monday
 const enquiry = { name: 'Site Manager', email: 'manager@customer.example', company: 'Test Warehouse', phone: '', location: 'Ipswich QLD 4305', service: 'Racking inspection', size: '80 bays', timing: 'Within a month', message: 'Forklift hit an upright, insurer wants a report.', website: '', consent: true, turnstileToken: 'tok', utm_source: 'google', utm_medium: 'cpc', utm_campaign: 'qld-inspections', landing: '/australia/' };
 const booking = { ...enquiry, message: 'Book me in', date: '2026-12-23', start: '09:00', staffId: 'ST-02' };
-const req = (path, body, headers = {}) => new Request(`https://rackvant.example${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://rackvant.example', 'CF-Connecting-IP': '203.0.113.9', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+// Each request comes from its own address so the per-IP rate limiter (edge-hardening.test.mjs) does not interfere.
+let ipN = 0;
+const req = (path, body, headers = {}) => new Request(`https://rackvant.example${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://rackvant.example', 'CF-Connecting-IP': `198.51.100.${(ipN++ % 250) + 1}`, ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
 function fixture({ verify = { success: true, action: 'inspection_enquiry', hostname: 'rackvant.example' }, hook = 200, verifyStatus = 200 } = {}) {
   const calls = [];
   return { calls, fetcher: async (url, opts) => { calls.push({ url, opts }); if (String(url).includes('siteverify')) return new Response(JSON.stringify(verify), { status: verifyStatus }); return new Response('{}', { status: hook }); } };
@@ -56,7 +58,7 @@ test('method, origin, content type and size are enforced', async () => {
   assert.equal((await handleEnquiry(new Request('https://rackvant.example/api/enquiry'), env, { fetcher: f.fetcher })).status, 405);
   assert.equal((await handleEnquiry(req('/api/enquiry', enquiry, { Origin: 'https://evil.example' }), env, { fetcher: f.fetcher })).status, 403);
   assert.equal((await handleEnquiry(req('/api/enquiry', enquiry, { 'Content-Type': 'text/plain' }), env, { fetcher: f.fetcher })).status, 415);
-  assert.equal((await handleEnquiry(req('/api/enquiry', 'x'.repeat(9000)), env, { fetcher: f.fetcher })).status, 413);
+  assert.equal((await handleEnquiry(req('/api/enquiry', 'x'.repeat(17000)), env, { fetcher: f.fetcher })).status, 413);
   assert.equal((await handleEnquiry(req('/api/enquiry', '{broken'), env, { fetcher: f.fetcher })).status, 400);
   assert.equal(f.calls.length, 0);
 });
@@ -102,7 +104,7 @@ test('rate-limit binding returns 429 per IP', async () => {
   const keys = [];
   const limited = { ...env, FORM_LIMITER: { limit: async ({ key }) => { keys.push(key); return { success: false }; } } };
   const f = fixture();
-  const r = await handleEnquiry(req('/api/enquiry', enquiry), limited, { fetcher: f.fetcher, now: NOW });
+  const r = await handleEnquiry(req('/api/enquiry', enquiry, { 'CF-Connecting-IP': '203.0.113.9' }), limited, { fetcher: f.fetcher, now: NOW });
   assert.equal(r.status, 429); assert.equal(r.headers.get('Retry-After'), '60'); assert.deepEqual(keys, ['enquiry:203.0.113.9']); assert.equal(f.calls.length, 0);
 });
 

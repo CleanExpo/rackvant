@@ -114,3 +114,19 @@ Object.assign(ui, { viewIcon, wsIcon, iconNames: Object.keys(P) });
 // list = [{ key, label, count }], act = data-act name (el.dataset.tab gets key).
 export const pills = (list, active, act) => `<div class="ds-pills" role="tablist">${list.map(t => `<button type="button" role="tab" class="ds-pill${t.key === active ? ' on' : ''}" aria-selected="${t.key === active}" data-act="${esc(act)}" data-tab="${esc(t.key)}">${esc(t.label)}${t.count != null ? ` <span class="ds-pill-n">${esc(t.count)}</span>` : ''}</button>`).join('')}</div>`;
 Object.assign(ui, { pills });
+
+// ---------- safe CSV (SEC-03) ----------
+// Spreadsheets run a cell that starts with = + - @ (or tab / carriage return) as a formula, so a customer named
+// =HYPERLINK(...) could phone home when the office opens an export. Such cells get a leading apostrophe (OWASP
+// "CSV injection" guidance, https://owasp.org/www-community/attacks/CSV_Injection); plain numbers stay numbers.
+export const csvCell = v => {
+  let t = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(t) && !/^[+-]?\d+(\.\d+)?$/.test(t)) t = `'${t}`;
+  return /[",\r\n']/.test(t) || /^\s|\s$/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+};
+export const csv = rows => rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+export const downloadCsv = (name, rows) => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv(rows)], { type: 'text/csv;charset=utf-8' }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+Object.assign(ui, { csvCell, csv, downloadCsv });

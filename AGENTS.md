@@ -15,7 +15,7 @@ Two agents test independently. Neither may be the only evidence for its own work
 npm ci
 npm test && npm run test:lucas
 npm run build
-node scripts/capabilities.mjs          # CRM playground: 88 pinned capabilities
+node scripts/capabilities.mjs          # CRM playground: pinned capability catalogue (108 since PR 6)
 npm run audit:journeys                 # CRM playground: every role, page, button, device + golden journey
 ```
 Chromium: these scripts use `/opt/pw-browsers/chromium` when it exists, else Playwright's own (`RV_CHROMIUM` overrides).

@@ -1,0 +1,17 @@
+# Cloudflare Pages response headers for the RACKVANT website (copied to dist/ by the Astro build).
+# Mirrors the "headers" block in vercel.json; cloudflare/test/headers.test.mjs keeps the two in step.
+# Format: https://developers.cloudflare.com/pages/configuration/headers/
+# CSP: no 'unsafe-eval'; Turnstile (challenges.cloudflare.com) is the only third-party script, frame and connect source.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=31536000
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; upgrade-insecure-requests
+
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/images/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

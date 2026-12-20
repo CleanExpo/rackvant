@@ -12,11 +12,20 @@ PUBLIC_SITE_URL = "https://rackvant.example"
 TURNSTILE_ACTION_ENQUIRY = "inspection_enquiry"
 TURNSTILE_ACTION_BOOKING = "inspection_booking"
 BOOKING_HORIZON_DAYS = "60"
+# Per-IP, per-form limit enforced in the function itself ("requests/seconds"; default 5/60 when unset).
+FORM_RATE_LIMIT = "5/60"
+# Extra exact origins allowed to post the forms (comma separated), e.g. the Pages preview domain.
+ALLOWED_ORIGINS = ""
 
 # Secrets (set outside this file):
 #   TURNSTILE_SECRET_KEY   Cloudflare Turnstile secret for the site key used by the form
 #   CRM_WEBHOOK_URL        HTTPS endpoint of the CRM that receives leads and provisional bookings
 #   CRM_WEBHOOK_SECRET     shared secret used to sign the webhook body (HMAC-SHA256)
+
+# Optional: share the limiter's counters across isolates with a KV namespace (soft limit; KV is eventually consistent).
+# [[kv_namespaces]]
+# binding = "RATE_LIMIT_KV"
+# id = "<kv-namespace-id>"
 
 # Optional per-IP rate limit using the Workers Rate Limiting binding.
 # Also add a WAF rate-limiting rule on /api/* (e.g. 5 requests per minute per IP) as the first line of defence.
