@@ -1,0 +1,536 @@
+{
+  "label": "round3",
+  "at": "2026-12-20T11:29:21.366Z",
+  "passed": 88,
+  "total": 88,
+  "results": [
+    {
+      "id": "WEB-01",
+      "pass": true,
+      "ms": 470,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "WEB-02",
+      "pass": true,
+      "ms": 2888,
+      "file": "30-growth.mjs"
+    },
+    {
+      "id": "WEB-03",
+      "pass": true,
+      "ms": 979,
+      "file": "30-growth.mjs"
+    },
+    {
+      "id": "WEB-04",
+      "pass": true,
+      "ms": 1010,
+      "file": "30-growth.mjs"
+    },
+    {
+      "id": "WEB-05",
+      "pass": true,
+      "ms": 1089,
+      "file": "30-growth.mjs"
+    },
+    {
+      "id": "WEB-06",
+      "pass": true,
+      "ms": 1440,
+      "file": "30-growth.mjs"
+    },
+    {
+      "id": "WEB-07",
+      "pass": true,
+      "ms": 1048,
+      "file": "30-growth.mjs"
+    },
+    {
+      "id": "WEB-08",
+      "pass": true,
+      "ms": 163,
+      "file": "30-growth.mjs"
+    },
+    {
+      "id": "SAL-01",
+      "pass": true,
+      "ms": 799,
+      "file": "30-growth.mjs"
+    },
+    {
+      "id": "SAL-02",
+      "pass": true,
+      "ms": 2011,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "SAL-03",
+      "pass": true,
+      "ms": 1233,
+      "file": "30-growth.mjs"
+    },
+    {
+      "id": "SAL-04",
+      "pass": true,
+      "ms": 1047,
+      "file": "30-growth.mjs"
+    },
+    {
+      "id": "SAL-05",
+      "pass": true,
+      "ms": 781,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "OPS-01",
+      "pass": true,
+      "ms": 6572,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "OPS-02",
+      "pass": true,
+      "ms": 160,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "OPS-03",
+      "pass": true,
+      "ms": 1190,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "OPS-04",
+      "pass": true,
+      "ms": 1013,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "OPS-05",
+      "pass": true,
+      "ms": 772,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "OPS-06",
+      "pass": true,
+      "ms": 1160,
+      "file": "10-people.mjs"
+    },
+    {
+      "id": "SCH-01",
+      "pass": true,
+      "ms": 131,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "SCH-02",
+      "pass": true,
+      "ms": 1017,
+      "file": "10-people.mjs"
+    },
+    {
+      "id": "SCH-03",
+      "pass": true,
+      "ms": 1875,
+      "file": "10-people.mjs"
+    },
+    {
+      "id": "SCH-04",
+      "pass": true,
+      "ms": 1991,
+      "file": "10-people.mjs"
+    },
+    {
+      "id": "SCH-05",
+      "pass": true,
+      "ms": 1023,
+      "file": "10-people.mjs"
+    },
+    {
+      "id": "SCH-06",
+      "pass": true,
+      "ms": 341,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "PPL-01",
+      "pass": true,
+      "ms": 694,
+      "file": "10-people.mjs"
+    },
+    {
+      "id": "PPL-02",
+      "pass": true,
+      "ms": 1731,
+      "file": "10-people.mjs"
+    },
+    {
+      "id": "PPL-03",
+      "pass": true,
+      "ms": 706,
+      "file": "10-people.mjs"
+    },
+    {
+      "id": "PPL-04",
+      "pass": true,
+      "ms": 1044,
+      "file": "10-people.mjs"
+    },
+    {
+      "id": "PPL-05",
+      "pass": true,
+      "ms": 1501,
+      "file": "10-people.mjs"
+    },
+    {
+      "id": "PPL-06",
+      "pass": true,
+      "ms": 1278,
+      "file": "10-people.mjs"
+    },
+    {
+      "id": "PPL-07",
+      "pass": true,
+      "ms": 956,
+      "file": "10-people.mjs"
+    },
+    {
+      "id": "PPL-08",
+      "pass": true,
+      "ms": 1359,
+      "file": "10-people.mjs"
+    },
+    {
+      "id": "PPL-09",
+      "pass": true,
+      "ms": 837,
+      "file": "10-people.mjs"
+    },
+    {
+      "id": "SUB-01",
+      "pass": true,
+      "ms": 760,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "SUB-02",
+      "pass": true,
+      "ms": 2313,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "SUB-03",
+      "pass": true,
+      "ms": 2213,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "SUB-04",
+      "pass": true,
+      "ms": 1981,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "SUB-05",
+      "pass": true,
+      "ms": 2000,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "SUP-01",
+      "pass": true,
+      "ms": 737,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "SUP-02",
+      "pass": true,
+      "ms": 1457,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "SUP-03",
+      "pass": true,
+      "ms": 902,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "SUP-04",
+      "pass": true,
+      "ms": 424,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "SUP-05",
+      "pass": true,
+      "ms": 867,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "SUP-06",
+      "pass": true,
+      "ms": 1763,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "FIN-01",
+      "pass": true,
+      "ms": 466,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "FIN-02",
+      "pass": true,
+      "ms": 675,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "FIN-03",
+      "pass": true,
+      "ms": 795,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "FIN-04",
+      "pass": true,
+      "ms": 1043,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "FIN-05",
+      "pass": true,
+      "ms": 693,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "FIN-06",
+      "pass": true,
+      "ms": 768,
+      "file": "20-money.mjs"
+    },
+    {
+      "id": "EML-01",
+      "pass": true,
+      "ms": 1539,
+      "file": "30-growth.mjs"
+    },
+    {
+      "id": "EML-02",
+      "pass": true,
+      "ms": 1265,
+      "file": "30-growth.mjs"
+    },
+    {
+      "id": "EML-03",
+      "pass": true,
+      "ms": 1404,
+      "file": "30-growth.mjs"
+    },
+    {
+      "id": "SVC-01",
+      "pass": true,
+      "ms": 170,
+      "file": "00-core.mjs"
+    },
+    {
+      "id": "SVC-02",
+      "pass": true,
+      "ms": 1840,
+      "file": "40-platform.mjs"
+    },
+    {
+      "id": "SVC-03",
+      "pass": true,
+      "ms": 956,
+      "file": "40-platform.mjs"
+    },
+    {
+      "id": "SVC-04",
+      "pass": true,
+      "ms": 1527,
+      "file": "40-platform.mjs"
+    },
+    {
+      "id": "PLT-01",
+      "pass": true,
+      "ms": 2880,
+      "file": "40-platform.mjs"
+    },
+    {
+      "id": "PLT-02",
+      "pass": true,
+      "ms": 1049,
+      "file": "40-platform.mjs"
+    },
+    {
+      "id": "PLT-03",
+      "pass": true,
+      "ms": 1120,
+      "file": "40-platform.mjs"
+    },
+    {
+      "id": "PLT-04",
+      "pass": true,
+      "ms": 1188,
+      "file": "40-platform.mjs"
+    },
+    {
+      "id": "PLT-05",
+      "pass": true,
+      "ms": 679,
+      "file": "40-platform.mjs"
+    },
+    {
+      "id": "PLT-06",
+      "pass": true,
+      "ms": 1226,
+      "file": "40-platform.mjs"
+    },
+    {
+      "id": "PLT-07",
+      "pass": true,
+      "ms": 1257,
+      "file": "10-people.mjs"
+    },
+    {
+      "id": "SEC-01",
+      "pass": true,
+      "ms": 3845,
+      "file": "50-trust.mjs"
+    },
+    {
+      "id": "SEC-02",
+      "pass": true,
+      "ms": 10291,
+      "file": "50-trust.mjs"
+    },
+    {
+      "id": "OPS-07",
+      "pass": true,
+      "ms": 1766,
+      "file": "50-trust.mjs"
+    },
+    {
+      "id": "SCH-07",
+      "pass": true,
+      "ms": 1809,
+      "file": "60-field.mjs"
+    },
+    {
+      "id": "SCH-08",
+      "pass": true,
+      "ms": 2822,
+      "file": "60-field.mjs"
+    },
+    {
+      "id": "SCH-09",
+      "pass": true,
+      "ms": 2107,
+      "file": "60-field.mjs"
+    },
+    {
+      "id": "INT-01",
+      "pass": true,
+      "ms": 3355,
+      "file": "70-sync.mjs"
+    },
+    {
+      "id": "INT-02",
+      "pass": true,
+      "ms": 3122,
+      "file": "70-sync.mjs"
+    },
+    {
+      "id": "CMP-01",
+      "pass": true,
+      "ms": 2938,
+      "file": "60-field.mjs"
+    },
+    {
+      "id": "CMP-02",
+      "pass": true,
+      "ms": 3469,
+      "file": "70-sync.mjs"
+    },
+    {
+      "id": "CMP-03",
+      "pass": true,
+      "ms": 4164,
+      "file": "60-field.mjs"
+    },
+    {
+      "id": "CMP-04",
+      "pass": true,
+      "ms": 2276,
+      "file": "50-trust.mjs"
+    },
+    {
+      "id": "UX-01",
+      "pass": true,
+      "ms": 5634,
+      "file": "80-ux.mjs"
+    },
+    {
+      "id": "UX-02",
+      "pass": true,
+      "ms": 3145,
+      "file": "80-ux.mjs"
+    },
+    {
+      "id": "DS-01",
+      "pass": true,
+      "ms": 3017,
+      "file": "90-design-shell.mjs"
+    },
+    {
+      "id": "DS-02",
+      "pass": true,
+      "ms": 1411,
+      "file": "90-design-shell.mjs"
+    },
+    {
+      "id": "DS-03",
+      "pass": true,
+      "ms": 2201,
+      "file": "90-design-shell.mjs"
+    },
+    {
+      "id": "DS-04",
+      "pass": true,
+      "ms": 1562,
+      "file": "91-design-field.mjs"
+    },
+    {
+      "id": "DS-05",
+      "pass": true,
+      "ms": 2004,
+      "file": "90-design-shell.mjs"
+    },
+    {
+      "id": "DS-06",
+      "pass": true,
+      "ms": 1506,
+      "file": "91-design-field.mjs"
+    },
+    {
+      "id": "DS-07",
+      "pass": true,
+      "ms": 1970,
+      "file": "92-design-money.mjs"
+    },
+    {
+      "id": "DS-08",
+      "pass": true,
+      "ms": 2684,
+      "file": "92-design-money.mjs"
+    },
+    {
+      "id": "DS-09",
+      "pass": true,
+      "ms": 864,
+      "file": "92-design-money.mjs"
+    }
+  ]
+}

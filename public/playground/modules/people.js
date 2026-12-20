@@ -79,6 +79,14 @@ const ROADMAP = [
   [36, 50, 'General manager operations, finance manager, training coordinator', 'Owner moves to strategy. Each state runs its own dispatch board; the CRM roles matrix keeps access tight.'],
 ];
 
+// Vans (DS-04 / DS-06): the fleet each field crew drives. crew[0] is the crew lead. Sample regos.
+const VANS = [
+  { id: 'VAN-01', name: 'Van 01', model: 'Ford Transit', rego: 'RVN-101 (NSW)', base: 'Sydney NSW', crew: ['P-01'] },
+  { id: 'VAN-02', name: 'Van 02', model: 'Toyota HiAce', rego: 'RVN-102 (NSW)', base: 'Sydney NSW', crew: ['P-03', 'P-06'] },
+  { id: 'VAN-03', name: 'Van 03', model: 'Mercedes Sprinter', rego: 'RVN-103 (QLD)', base: 'Brisbane QLD', crew: ['P-05'] },
+  { id: 'VAN-04', name: 'Van 04', model: 'Ford Transit', rego: 'RVN104 (NZ)', base: 'Christchurch', crew: ['P-04'] },
+];
+
 let kit;
 const P = () => kit.S[NS];
 const esc = v => kit.esc(v);
@@ -387,7 +395,7 @@ function seed(S, now) {
     { id: 'WHS-2', kind: 'Near miss', date: d(-40), siteId: 'S-003', jobId: null, staffId: 'P-04', severity: 'High', notifiable: false, description: 'Freezer door closed behind inspector during a 40-minute entry; door release worked.', status: 'closed',
       actions: [{ id: 'CA-2', text: 'Buddy system and radio check-in every 15 minutes for freezer entries', control: 'Administrative', ownerId: 'P-04', due: d(-30), done: true }] },
   ];
-  S[NS] = { staff, leave, timesheets, training, incidents, roles: [], payruns: [], payRules: DEFAULT_PAY_RULES.map(r => ({ ...r })), extraDemand: 0, hireTriggered: null };
+  S[NS] = { staff, leave, timesheets, training, incidents, roles: [], payruns: [], payRules: DEFAULT_PAY_RULES.map(r => ({ ...r })), extraDemand: 0, hireTriggered: null, vans: VANS.map(v => ({ ...v, crew: [...v.crew] })) };
   const j3 = S.jobs.find(j => j.id === 'J-2003'); if (j3) { j3.inspectorId = 'P-04'; j3.prestart = { by: 'P-04', name: 'Ana Silva', at: new Date(now - 2 * 86400000).toISOString(), items: PRESTART.map(() => true), hazards: 'Freezer: buddy system and 15-minute radio check-ins in place.' }; }
   for (const id of ['J-2001', 'J-2002', 'J-2004']) { const j = S.jobs.find(x => x.id === id); if (j && !j.inspectorId) j.inspectorId = staff.find(p => p.label === j.inspector)?.id; }
 }
@@ -508,14 +516,186 @@ function vDispatch() {
     return `<td class="dcell ${lv || hol ? 'off' : ''}" data-staff="${p.id}" data-date="${d}">${mark}${bits}${mgr ? `<button class="btn small dplus" data-act="dispatch-assign" data-staff="${p.id}" data-date="${d}" title="Book ${esc(p.name)} on ${kit.fmtDate(d)}">+</button>` : ''}</td>`;
   };
   const q = p => qualified(p.id, 'inspection');
-  return kit.head('Dispatch board', 'Field staff by day for the next 10 working days, 07:00 to 17:00. Press + to book, Move to reschedule. Each job takes its on-site hours (0.1 h a bay, at least 2 h) plus travel between sites; the board refuses overlaps, too little travel time, leave, public holidays, unfinished onboarding and expired tickets.', kit.btn('dispatch-move', '‹ Week', '', 'data-d="-7"') + kit.btn('dispatch-move', 'Today', '', 'data-d="0"') + kit.btn('dispatch-move', 'Week ›', '', 'data-d="7"')) +
-  `<div class="table-wrap"><table class="dispatch"><thead><tr><th>Person</th>${days.map(d => `<th class="small">${new Date(d + 'T12:00').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' })}</th>`).join('')}</tr></thead><tbody>${st.map(p => `<tr><td><b>${personLink(p)}</b><br><span class="small muted">${esc(p.base)}</span><br>${q(p).ok ? pill('inspection', 'green') : `<span class="tag amber" title="${esc(q(p).why)}">${p.skills.includes('inspection') ? 'blocked' : 'not an inspector'}</span>`}</td>${days.map(d => cell(p, d)).join('')}</tr>`).join('')}</tbody></table></div>
+  return U().pageHead('Dispatch & routes', 'Field staff by day for the next 10 working days, 07:00 to 17:00. Press + to book, Move to reschedule. Each job takes its on-site hours (0.1 h a bay, at least 2 h) plus travel between sites; the board refuses overlaps, too little travel time, leave, public holidays, unfinished onboarding and expired tickets.', '', kit.btn('dispatch-move', '‹ Week', '', 'data-d="-7"') + kit.btn('dispatch-move', 'Today', '', 'data-d="0"') + kit.btn('dispatch-move', 'Week ›', '', 'data-d="7"')) +
+  `<div class="between" style="margin-bottom:12px">${U().tabs([{ key: 'day', label: 'Day' }, { key: 'week', label: 'Week' }], 'week', 'dispatch-view')}<span class="small muted">10 working days from ${esc(kit.fmtDate(days[0]))}</span></div><div class="table-wrap"><table class="dispatch"><thead><tr><th>Person</th>${days.map(d => `<th class="small">${new Date(d + 'T12:00').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' })}</th>`).join('')}</tr></thead><tbody>${st.map(p => `<tr><td><b>${personLink(p)}</b><br><span class="small muted">${esc(p.base)}</span><br>${q(p).ok ? pill('inspection', 'green') : `<span class="tag amber" title="${esc(q(p).why)}">${p.skills.includes('inspection') ? 'blocked' : 'not an inspector'}</span>`}</td>${days.map(d => cell(p, d)).join('')}</tr>`).join('')}</tbody></table></div>
   <div class="grid g2 mt"><div class="card"><h3>Waiting to be booked <small>inspection jobs</small></h3><ul class="list">${unbooked.map(j => `<li><span><a href="#/job/${j.id}">${esc(j.id)}</a> · ${esc(kit.site(j.siteId)?.name)}<br><span class="small muted">${esc(kit.customer(j.customerId)?.name)} · ${jobHours(j)} h on site (${esc(hoursWhy(j))})</span></span>${j.stage === 'quoted' ? pill('ready to book', 'blue') : pill('needs a quote first', 'grey')}</li>`).join('') || '<li class="muted">Every inspection job is booked.</li>'}</ul></div>
   <div class="card"><h3>Who cannot be booked right now</h3><ul class="list">${st.filter(p => p.skills.includes('inspection') && !q(p).ok).map(p => `<li><span>${personLink(p)}<br><span class="small muted">${esc(q(p).why)}</span></span></li>`).join('') || '<li class="muted">Everyone is clear.</li>'}</ul>
   <p class="small muted">Travel between sites: 45 min in the same metro region, 1.5 to 4.5 h for regional drives (e.g. Sydney to Canberra 3 h), 4 h interstate or between islands by air, 8 h trans-Tasman.</p></div></div>`;
 }
 let dispatchOffset = 0;
 function V_dispatchStart() { return kit.addDays(kit.today(), dispatchOffset); }
+
+// ---------- DS-04: Dispatch & routes day timeline (template 2) ----------
+// One row per field person (with their van), hour axis 07:00-17:00, job blocks placed by the real booking start and
+// on-site hours (jobHours), travel blocks from travelMins, a current-time line, crew status from the booking times
+// against the clock, and a right-hand panel: a schematic route per region and the unassigned jobs to book.
+const U = () => kit.ui;
+const SPAN = DAY_END - DAY_START;
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const pctOf = m => Math.max(0, Math.min(100, ((m - DAY_START) / SPAN) * 100));
+const ampm = m => { const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+const FIELD_SKILLS = ['inspection', 'repair', 'install', 'install-assist'];
+const isFieldPerson = p => p.skills.some(s => FIELD_SKILLS.includes(s));
+function vans() { const p = P(); if (!Array.isArray(p.vans)) p.vans = VANS.map(v => ({ ...v, crew: [...v.crew] })); return p.vans; }
+const vanOf = id => vans().find(v => v.crew.includes(id));
+const vanText = v => v ? `${v.name} · ${v.model} (${v.rego})` : '';
+function defaultDay() { const t = kit.today(); return isWorkDay(t) ? t : workDays(t, 1)[0]; }
+const DONE = ['review', 'approved', 'invoiced', 'paid', 'closed', 'completed'];
+// Everything on one person's day, with minutes from midnight: job blocks, the travel before each, other busy time.
+function dayPlan(p, date) {
+  const jobs = kit.S.jobs.filter(j => j.booking?.at && bookingDate(j) === date && jobStaffId(j) === p.id).sort((a, b) => a.booking.at.localeCompare(b.booking.at));
+  const blocks = [];
+  for (const j of jobs) {
+    const from = toMin(j.booking.at.slice(11, 16)), to = from + Math.round(estHours(j) * 60);
+    const region = siteRegion(kit.site(j.siteId));
+    const trip = j.booking.travelMins != null && j.booking.travelFrom ? { mins: j.booking.travelMins, from: j.booking.travelFrom, how: travelHow(j.booking.travelMins) } : travelPlan(p, date, from, region, j.id);
+    if (trip.mins) blocks.push({ kind: 'travel', from: from - trip.mins, to: from, mins: trip.mins, label: `Travel ${fmtMins(trip.mins)}`, why: `from ${trip.from} (${trip.how})`, job: j });
+    blocks.push({ kind: 'job', from, to, job: j, region, early: trip.mins && from - trip.mins < DAY_START ? trip.mins : 0 });
+  }
+  for (const c of commitments(p.id, date)) if (!kit.job(c.ref)) blocks.push({ kind: 'busy', from: c.from, to: c.to, label: c.label });
+  return blocks.sort((a, b) => a.from - b.from || (a.kind === 'travel' ? -1 : 1));
+}
+// Crew status right now (or the plan for another day). tone feeds the pill, dot the avatar presence dot.
+function crewStatus(p, date = kit.today(), m = nowMin()) {
+  if (p.status === 'inactive') return { text: 'Inactive', tone: 'grey', dot: '' };
+  if (onboardLeft(p).length) return { text: 'Onboarding', tone: 'amber', dot: '' };
+  const lv = onLeave(p.id, date);
+  if (lv) return { text: 'Leave', tone: 'grey', dot: 'red', why: `${lv.kind} to ${kit.fmtDate(lv.to)}` };
+  const blocked = dayBlock(p, date);
+  if (blocked) return { text: 'Off', tone: 'grey', dot: '', why: blocked };
+  const plan = dayPlan(p, date);
+  const v = vanOf(p.id), lead = v && v.crew[0] !== p.id ? person(v.crew[0]) : null;
+  if (lead && !plan.some(b => b.kind === 'job')) { const ls = crewStatus(lead, date, m); if (!['Leave', 'Off', 'Inactive', 'Onboarding'].includes(ls.text)) return { ...ls, why: `With ${lead.name} in ${v.name}` }; }
+  if (date !== kit.today()) { const n = plan.filter(b => b.kind === 'job').length; return n ? { text: `${n} job${n === 1 ? '' : 's'} booked`, tone: 'blue', dot: 'blue' } : { text: 'Free', tone: 'grey', dot: 'blue' }; }
+  const at = plan.find(b => b.from <= m && m < b.to && b.kind !== 'busy');
+  if (at?.kind === 'job') return { text: 'On site', tone: 'green', dot: 'green', job: at.job };
+  if (at?.kind === 'travel') return { text: 'Travel', tone: 'amber', dot: 'amber', job: at.job };
+  return { text: 'Idle', tone: 'grey', dot: 'blue' };
+}
+function jobBlock(b, date) {
+  const j = b.job, s = kit.site(j.siteId), m = nowMin(), isToday = date === kit.today();
+  const live = isToday && b.from <= m && m < b.to;
+  const st = DONE.includes(j.stage) || (isToday && m >= b.to) ? ['Completed', 'green'] : live ? ['On site', 'green'] : ['Scheduled', 'blue'];
+  const prog = live ? Math.round(((m - b.from) / (b.to - b.from)) * 100) : 0;
+  return `<a class="dsp-job${live ? ' live' : ''}${st[0] === 'Completed' ? ' done' : ''}" href="#/job/${esc(j.id)}" data-job="${esc(j.id)}" data-from="${b.from}" data-to="${b.to}" style="left:${pctOf(b.from)}%;width:${pctOf(b.to) - pctOf(b.from)}%" title="${esc(`${j.id} · ${s?.name} · ${toTime(b.from)}–${toTime(b.to)} (${hoursWhy(j)})`)}"><b>#${esc(j.id)} · ${esc(s?.name || 'site')}</b><span>${esc(j.type[0].toUpperCase() + j.type.slice(1))} · ${toTime(b.from)}–${toTime(b.to)}${b.early ? ` · left ${toTime(b.from - b.early)}` : ''}</span>${live ? `<i class="dsp-prog"><i style="width:${prog}%"></i></i>` : ''}${U().status(st[0], st[1])}</a>`;
+}
+function vDay(date) {
+  const ui = U(), mgr = isManager(), today = kit.today(), isToday = date === today, m = nowMin();
+  const regions = [...new Set(P().staff.filter(p => p.status !== 'inactive' && isFieldPerson(p)).map(baseRegion))];
+  const st = P().staff.filter(p => p.status !== 'inactive' && isFieldPerson(p) && (!dayRegion || baseRegion(p) === dayRegion))
+    .sort((a, b) => (vanOf(a.id)?.name || 'Z').localeCompare(vanOf(b.id)?.name || 'Z') || (vanOf(a.id)?.crew.indexOf(a.id) ?? 0) - (vanOf(b.id)?.crew.indexOf(b.id) ?? 0));
+  const hours = Array.from({ length: SPAN / 60 + 1 }, (_, i) => DAY_START + i * 60);
+  const dlabel = new Date(date + 'T12:00').toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+  // A crew member who rides with their van's lead and has no bookings of their own shares the lead's row.
+  const rowFor = p => { const v = vanOf(p.id); return !v || v.crew[0] === p.id || dayPlan(p, date).some(b => b.kind === 'job') || !person(v.crew[0]) || person(v.crew[0]).status === 'inactive'; };
+  const row = p => {
+    const v = vanOf(p.id), cs = crewStatus(p, date), plan = dayPlan(p, date);
+    const riders = v && v.crew[0] === p.id ? v.crew.slice(1).map(person).filter(x => x && !rowFor(x)) : [];
+    const lead = v && v.crew[0] === p.id, role = v ? (lead ? `Crew lead · ${v.crew.length} member${v.crew.length === 1 ? '' : 's'}${riders.length ? ` (with ${riders.map(x => x.name).join(', ')})` : ''}` : `Crew member, ${v.name} (lead ${person(v.crew[0])?.name || '—'})`) : 'No van assigned';
+    const blocks = plan.map(b => b.kind === 'job' ? jobBlock(b, date) : b.kind === 'travel' ? `<div class="dsp-travel${b.to - DAY_START < 30 ? ' stub' : ''}" data-travel-for="${esc(b.job.id)}" data-mins="${b.mins}" data-from="${b.from}" style="left:${pctOf(b.from)}%;width:${pctOf(b.to) - pctOf(b.from)}%" title="${esc(`${b.label} ${b.why}`)}">${b.to - DAY_START < 30 ? `<span class="sr-only">${esc(b.label)} ${esc(b.why)}</span>` : esc(b.label)}</div>` : `<div class="dsp-busy" style="left:${pctOf(b.from)}%;width:${pctOf(b.to) - pctOf(b.from)}%" title="${esc(b.label)}">${esc(b.label)}</div>`).join('');
+    const off = cs.text === 'Leave' || cs.text === 'Off';
+    return `<div class="dsp-row" data-staff="${p.id}" data-status="${esc(cs.text)}"><div class="dsp-who">${ui.avatar(p.name, cs.dot, 34)}<div><b>${v ? `${esc(v.name)} · ` : ''}${personLink(p)}</b><small>${esc(role)}</small></div><span class="dsp-pill" title="${esc(cs.why || '')}">${ui.status(cs.text, cs.tone)}</span></div><div class="dsp-track${off ? ' off' : ''}">${off ? `<div class="dsp-offnote">${esc(cs.why || cs.text)}</div>` : ''}${blocks}${mgr && !off ? `<button class="dsp-add" data-act="dispatch-assign" data-staff="${p.id}" data-date="${date}" title="Book ${esc(p.name)} on ${esc(kit.fmtDate(date))}" aria-label="Book ${esc(p.name)} on ${esc(kit.fmtDate(date))}">${ui.icon('plus', 14)}</button>` : ''}</div></div>`;
+  };
+  const nowLine = isToday && m >= DAY_START && m <= DAY_END ? `<div class="dsp-now" data-now="${m}" style="left:${pctOf(m)}%"><span>Now ${ampm(m)}</span></div>` : '';
+  // right panel: schematic route per region (base -> sites in time order), not a street map
+  const legs = {};
+  for (const p of P().staff.filter(x => x.status !== 'inactive')) {
+    const jobs = dayPlan(p, date).filter(b => b.kind === 'job');
+    if (!jobs.length) continue;
+    const r = jobs[0].region || baseRegion(p);
+    (legs[r] ||= []).push({ p, jobs, travel: dayPlan(p, date).filter(b => b.kind === 'travel') });
+  }
+  const route = Object.keys(legs).length ? Object.entries(legs).map(([r, list]) => `<div class="dsp-region" data-region="${esc(r)}"><div class="between"><b>${esc(r)}</b>${ui.chip(countryOfRegion(r) === 'NZ' ? 'New Zealand' : 'Australia')}</div>${list.map(({ p, jobs, travel }) => `<ol class="dsp-route" data-route-staff="${p.id}"><li class="base"><i></i><span>${esc(vanOf(p.id)?.name || p.name)} leaves ${esc(p.base)} base</span></li>${jobs.map(b => { const t = travel.find(x => x.job === b.job); return `${t ? `<li class="leg"><span>${esc(fmtMins(t.mins))} · ${esc(travelHow(t.mins))}</span></li>` : ''}<li class="stop"><i></i><span><a href="#/job/${esc(b.job.id)}">${esc(kit.site(b.job.siteId)?.name)}</a> · ${toTime(b.from)}–${toTime(b.to)}<small>${esc(kit.site(b.job.siteId)?.address || '')}</small></span></li>`; }).join('')}</ol>`).join('')}</div>`).join('') : `<p class="muted small">No site visits on ${esc(kit.fmtDate(date))}.</p>`;
+  const un = unassigned();
+  const unCards = un.map(j => { const h = jobHours(j), val = kit.jobTotal(j); return `<div class="dsp-un" data-unassigned="${esc(j.id)}"><div class="between"><b>#${esc(j.id)} · ${esc(kit.site(j.siteId)?.name)}</b>${ui.icon('grip', 16)}</div><small>${esc(kit.customer(j.customerId)?.name || '')} · ${esc(siteRegion(kit.site(j.siteId)) || '')}</small><div class="small">${h} h on site | ${val ? `Quote ${money(val)} ex GST` : 'No quote yet'}</div>${j.stage === 'quoted' ? (mgr ? `<button class="btn small primary" data-act="dispatch-book-job" data-id="${esc(j.id)}">Book a slot</button>` : '') : `<a class="btn small" href="#/job/${esc(j.id)}">Needs a quote first</a>`}</div>`; }).join('') || '<p class="muted small">Every inspection job is booked.</p>';
+  const nav = `<div class="dsp-daynav">${kit.btn('dispatch-day', ui.icon('chevron', 16, 'flip'), 'small', 'data-d="-1" aria-label="Previous working day"')}<button class="btn small" data-act="dispatch-day" data-d="0">${ui.icon('calendar', 16)} ${isToday ? 'Today, ' : ''}${esc(new Date(date + 'T12:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }))}</button>${kit.btn('dispatch-day', ui.icon('chevron', 16), 'small', 'data-d="1" aria-label="Next working day"')}</div>`;
+  return ui.pageHead('Dispatch & routes', 'Schedule field crews and vans, plan travel between sites, and see who is on site right now.', mgr && un.some(j => j.stage === 'quoted') ? ui.primaryBtn('dispatch-book-job', 'Book next job', `data-id="${esc(un.find(j => j.stage === 'quoted').id)}"`) : '', nav) +
+  `<div class="dsp-grid"><section class="card dsp-tl" id="dsp-day" data-date="${date}"><div class="between dsp-tlhead"><div><h3>Crew & van timeline</h3><p class="small muted">${esc(dlabel)} · on-site hours from the bays at each site, travel from the last job or base</p></div><div class="flex">${ui.tabs([{ key: 'day', label: 'Day' }, { key: 'week', label: 'Week' }], 'day', 'dispatch-view')}<select id="dsp-region" aria-label="Filter crews by region"><option value="">All crews (${P().staff.filter(p => p.status !== 'inactive' && isFieldPerson(p)).length})</option>${regions.map(r => `<option value="${esc(r)}" ${r === dayRegion ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></div></div>
+  <div class="dsp-scroll"><div class="dsp-inner"><div class="dsp-axis">${hours.map(h => `<span style="left:${pctOf(h)}%">${ampm(h).replace(':00', '')}</span>`).join('')}</div>${nowLine}${st.filter(rowFor).map(row).join('') || '<p class="muted">No field crews in this region.</p>'}</div></div></section>
+  <aside class="dsp-side"><section class="card" id="dsp-routes"><h3>Route plan by region</h3><p class="small muted">Schematic of each van's stops in order with travel time. Open the address in your maps app from the job.</p>${route}</section>
+  <section class="card" id="dsp-unassigned"><h3>Unassigned jobs (${un.length})</h3>${unCards}</section></aside></div>`;
+}
+let dayRegion = '';
+const unassigned = () => kit.S.jobs.filter(j => j.type === 'inspection' && ['enquiry', 'quoted'].includes(j.stage) && !j.booking?.at);
+
+// ---------- DS-06: Technicians & crews (template 4) ----------
+const LIC_SHORT = { 'White card (general construction induction)': 'White card', 'Site Safe passport (NZ)': 'Site Safe', 'Forklift licence (LF)': 'Forklift LF', 'Forklift OSH certificate + F endorsement (NZ)': 'Forklift F (NZ)', 'EWP high risk licence (WP, boom 11 m+)': 'EWP boom WP', 'EWP yellow card (under 11 m)': 'EWP yellow card', 'First aid (HLTAID011)': 'First aid', 'Driver licence': 'Driver licence' };
+const LIC_FILTER = [['induction', 'White card / Site Safe', /white card|induction|site safe/i], ['forklift', 'Forklift', /forklift/i], ['ewp', 'EWP', /ewp/i], ['firstaid', 'First aid', /first aid/i], ['driver', 'Driver licence', /driver/i]];
+const TECH_TABS = [['all', 'All'], ['inspector', 'Inspectors'], ['apprentice', 'Apprentices'], ['sub', 'Subcontractors'], ['office', 'Office']];
+let techTab = 'all', techLic = '';
+// Worst certificate first: expired (red), renewing within 60 days (amber), otherwise all active (green).
+function certLine(list) {
+  const dated = list.filter(x => x.expires).map(x => ({ ...x, d: kit.daysUntil(x.expires) })).sort((a, b) => a.d - b.d);
+  const w = dated[0];
+  if (w && w.d < 0) return { tone: 'red', text: `${w.name} expired ${-w.d} d ago` };
+  if (w && w.d <= 60) return { tone: 'amber', text: `${w.name} renews in ${w.d} d` };
+  return { tone: 'green', text: 'All active' };
+}
+function techList() {
+  const staff = P().staff.filter(p => p.status !== 'inactive').map(p => ({ kind: 'staff', id: p.id, p, group: p.type === 'Apprentice' ? 'apprentice' : p.skills.some(s => ['inspection', 'repair', 'install'].includes(s)) ? 'inspector' : 'office' }));
+  const subs = (kit.S.subcontractors || []).map(s => ({ kind: 'sub', id: s.id, s, group: 'sub' }));
+  return [...staff, ...subs];
+}
+function techMatchesLic(t, cat) {
+  if (!cat) return true;
+  const re = LIC_FILTER.find(f => f[0] === cat)?.[2];
+  if (t.kind === 'staff') return t.p.licences.some(l => l.cat === cat && (!l.expires || kit.daysUntil(l.expires) >= 0));
+  return re ? re.test(`${t.s.competence} ${t.s.trade}`) : false;
+}
+function nextJob(p) {
+  const today = kit.today();
+  return kit.S.jobs.filter(j => jobStaffId(j) === p.id && j.booking?.at && j.stage === 'booked' && bookingDate(j) >= today).sort((a, b) => a.booking.at.localeCompare(b.booking.at))[0];
+}
+function utilisation(from, days) {
+  const field = P().staff.filter(p => p.status !== 'inactive' && isFieldPerson(p) && !onboardLeft(p).length);
+  let cap = 0, booked = 0;
+  const range = days > 0 ? workDays(from, days) : (() => { const out = []; let d = kit.addDays(from, -1); for (let i = 0; out.length < -days && i < 60; i++) { if (isWorkDay(d)) out.push(d); d = kit.addDays(d, -1); } return out; })();
+  for (const p of field) for (const d of range) { if (dayBlock(p, d)) continue; cap += p.hoursPerWeek / 5; booked += kit.sum(dayPlan(p, d).filter(b => b.kind === 'job'), b => (b.to - b.from) / 60); }
+  return { cap, booked, pct: cap ? Math.round((booked / cap) * 100) : 0 };
+}
+function techCard(t) {
+  const ui = U();
+  if (t.kind === 'sub') {
+    const s = t.s, ins = kit.daysUntil(s.insuranceExpiry);
+    const stt = !s.active ? ['Onboarding', 'amber', ''] : ins < 0 ? ['Blocked: insurance', 'red', 'red'] : ['Available', 'blue', 'blue'];
+    const cert = certLine([{ name: 'Public liability insurance', expires: s.insuranceExpiry }]);
+    const wo = (kit.S.money?.workOrders || []).filter(w => w.subId === s.id && ['offered', 'accepted'].includes(w.status));
+    return `<article class="ds-tech" data-tech="${esc(s.id)}" data-group="sub" data-search="${esc(`${s.name} ${s.trade} ${s.regions} ${s.competence}`.toLowerCase())}"><div class="ds-tech-top">${ui.avatar(s.name, stt[2], 48)}<div><h3>${esc(s.name)}</h3><p>Subcontractor · ${esc(s.trade)}</p></div>${ui.status(stt[0], stt[1])}</div>
+    ${ui.chip(`Own vehicle · ${s.regions}`)}<p class="ds-tech-job">Current job: ${wo.length ? `<b>${wo.map(w => esc(`${w.id} (${w.jobId})`)).join(', ')}</b>` : '<span class="muted">No open work orders</span>'}</p><div>${ui.chip(s.competence)}${s.rating ? ui.chip(`Rating ${s.rating} / 5`) : ''}</div>
+    <p class="ds-cert" data-cert="${cert.tone}">Certification expiry: <b class="${cert.tone}">${esc(cert.text)}</b></p><a class="ds-tech-link" href="#/subcontractors">View profile & schedule ${ui.icon('chevron', 14)}</a></article>`;
+  }
+  const p = t.p, v = vanOf(p.id), cs = crewStatus(p), nj = nextJob(p), cur = cs.job;
+  const q = t.group === 'inspector' && p.skills.includes('inspection') ? qualified(p.id, 'inspection') : { ok: true };
+  const label = cs.text === 'Idle' ? (q.ok ? 'Available' : 'Not bookable') : cs.text === 'Travel' ? 'En route' : cs.text === 'On site' ? 'On-site' : cs.text;
+  const tone = cs.text === 'Idle' ? (q.ok ? 'blue' : 'red') : cs.tone;
+  const cert = certLine(p.licences.map(l => ({ name: LIC_SHORT[l.kind] || l.kind, expires: l.expires })));
+  const jobText = cur ? `<b>#${esc(cur.id)} ${esc(kit.site(cur.siteId)?.name || '')}</b>` : nj ? `Next: <b>#${esc(nj.id)} ${esc(kit.site(nj.siteId)?.name || '')}</b> <span class="muted">${esc(kit.fmtDateTime(nj.booking.at))}</span>` : t.group === 'office' ? '<span class="muted">Office based</span>' : v && v.crew[0] !== p.id ? `Assigned with ${esc(v.name)}` : '<span class="muted">No booked work</span>';
+  return `<article class="ds-tech" data-tech="${esc(p.id)}" data-group="${t.group}" data-status="${esc(label)}" title="${esc(q.ok ? cs.why || '' : q.why)}" data-search="${esc(`${p.name} ${p.role} ${p.base} ${v ? vanText(v) : ''} ${p.licences.map(l => l.kind).join(' ')}`.toLowerCase())}"><div class="ds-tech-top">${ui.avatar(p.name, cs.dot, 48)}<div><h3>${esc(p.name)}</h3><p>${esc(p.role)}</p></div>${ui.status(label, tone)}</div>
+  ${v ? ui.chip(vanText(v), 'van') : ui.chip(t.group === 'office' ? `Office · ${p.base}` : `No van · ${p.base}`)}<p class="ds-tech-job">Current job: ${jobText}</p><div>${p.licences.map(l => { const d = l.expires ? kit.daysUntil(l.expires) : 999; return ui.chip(LIC_SHORT[l.kind] || l.kind, d < 0 ? 'bad' : ''); }).join('') || '<span class="small muted">No licences on file</span>'}</div>
+  <p class="ds-cert" data-cert="${cert.tone}">Certification expiry: <b class="${cert.tone}">${esc(cert.text)}</b></p><a class="ds-tech-link" href="#/person/${esc(p.id)}">View profile & schedule ${ui.icon('chevron', 14)}</a></article>`;
+}
+function vTechnicians() {
+  const ui = U(), all = techList(), today = kit.today();
+  const fieldStaff = all.filter(t => t.kind === 'staff' && t.group !== 'office');
+  const subsActive = all.filter(t => t.kind === 'sub' && t.s.active);
+  const statuses = fieldStaff.map(t => crewStatus(t.p));
+  const onSite = statuses.filter(s => s.text === 'On site').length, travel = statuses.filter(s => s.text === 'Travel').length;
+  const lic = P().staff.filter(p => p.status !== 'inactive').flatMap(p => p.licences.filter(l => l.expires).map(l => kit.daysUntil(l.expires)));
+  const soon = lic.filter(d => d >= 0 && d <= 30).length, expired = lic.filter(d => d < 0).length;
+  const ahead = utilisation(today, 10), before = utilisation(today, -10), delta = ahead.pct - before.pct;
+  const kpis = ui.kpis([
+    { label: 'Total technicians', value: String(fieldStaff.length + subsActive.length), sub: `${fieldStaff.length} field employees, ${subsActive.length} active subcontractors`, icon: 'users', tone: 'blue' },
+    { label: 'Active on site', value: String(onSite), sub: `On a booked job right now${travel ? ` · ${travel} travelling` : ''}`, icon: 'pin', tone: 'green' },
+    { label: 'Licences expiring soon', value: String(soon), sub: `Action required within 30 days${expired ? ` · ${expired} expired` : ''}`, icon: 'alert', tone: soon || expired ? 'amber' : 'green', href: '#/licences' },
+    { label: 'Avg. utilisation', value: `${ahead.pct}%`, sub: `${hrs(Math.round(ahead.booked * 10) / 10)} booked of ${hrs(Math.round(ahead.cap))} next 10 working days`, icon: 'chart', tone: 'blue', delta: `${delta >= 0 ? '+' : ''}${delta} pts`, deltaTone: delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat' },
+  ]);
+  const inTab = t => techTab === 'all' || t.group === techTab;
+  const list = all.filter(t => inTab(t) && techMatchesLic(t, techLic));
+  const tabs = ui.tabs(TECH_TABS.map(([key, label]) => ({ key, label, count: all.filter(t => (key === 'all' || t.group === key) && techMatchesLic(t, techLic)).length })), techTab, 'tech-tab');
+  return ui.pageHead('Technicians & field crews', 'Crew availability, high risk work licences and the vans each crew drives. Status comes from today\'s bookings, leave and the clock.', isManager() ? ui.primaryBtn('ppl-new', 'Add technician') : '') + kpis +
+  `<div class="ds-tech-bar">${tabs}<div class="flex"><label class="ds-search">${ui.icon('search', 16)}<input id="tech-q" type="search" placeholder="Search name, licence, van…" aria-label="Search technicians"></label><label class="ds-select">${ui.icon('filter', 16)}<select id="tech-lic" aria-label="Filter by licence"><option value="">Filter by licence</option>${LIC_FILTER.map(([k, l]) => `<option value="${k}" ${k === techLic ? 'selected' : ''}>${esc(l)} (in date)</option>`).join('')}</select></label></div></div>
+  <div class="ds-tech-grid" id="tech-grid">${list.map(techCard).join('') || '<div class="empty">Nobody matches this tab and licence filter.</div>'}</div>`;
+}
 
 // ---------- SCH-09: the inspector's Today view (built for a phone) ----------
 const mapsLink = address => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address || '')}`;
@@ -592,7 +772,7 @@ function moduleCatalogue() {
     ['customers', 'Customers, sites and assets', ['customers', 'customer', 'site', 'assets', 'asset', 'reminders']],
     ['jobs', 'Jobs, calendar and corrective actions', ['jobs', 'job', 'actions', 'calendar', 'field']],
     ['dispatch', 'Dispatch board', ['dispatch']],
-    ['team', 'Team, org chart, licences, training', ['team', 'person', 'orgchart', 'licences', 'training']],
+    ['team', 'Team, technicians, org chart, licences, training', ['team', 'technicians', 'person', 'orgchart', 'licences', 'training']],
     ['timesheets', 'Timesheets and payroll', ['timesheets', 'me', 'today', 'payrules']],
     ['leave', 'Leave', ['leave']],
     ['whs', 'WHS register', ['whs']],
@@ -627,7 +807,7 @@ function registerRole(r) {
   if (sel && !sel.querySelector(`option[value="${r.key}"]`)) sel.insertAdjacentHTML('beforeend', `<option value="${esc(r.key)}">${esc(r.label)}</option>`);
   else if (sel) sel.querySelector(`option[value="${r.key}"]`).textContent = r.label;
 }
-const NAV_LABEL = { dashboard: 'Dashboard', leads: 'Leads', customers: 'Customers & sites', assets: 'Asset register', reminders: 'Re-inspections', jobs: 'Jobs', actions: 'Corrective actions', calendar: 'Calendar', dispatch: 'Dispatch board', team: 'Team', orgchart: 'Org chart', licences: 'Licences & tickets', training: 'Training', timesheets: 'Timesheets', leave: 'Leave', whs: 'WHS register', subcontractors: 'Subcontractors', outbox: 'Outbox', integrations: 'Connections', assistant: 'AI assistant', growthplan: 'Growth plan', permissions: 'Roles & permissions' };
+const NAV_LABEL = { dashboard: 'Dashboard', leads: 'Leads', customers: 'Customers & sites', assets: 'Asset register', reminders: 'Re-inspections', jobs: 'Jobs', actions: 'Corrective actions', calendar: 'Calendar', dispatch: 'Dispatch board', technicians: 'Technicians & crews', team: 'Team', orgchart: 'Org chart', licences: 'Licences & tickets', training: 'Training', timesheets: 'Timesheets', leave: 'Leave', whs: 'WHS register', subcontractors: 'Subcontractors', outbox: 'Outbox', integrations: 'Connections', assistant: 'AI assistant', growthplan: 'Growth plan', permissions: 'Roles & permissions' };
 function navLabel(v) { for (const m of kit.MODULES) for (const n of m.nav || []) for (const [k, l] of n.items) if (k === v) return l; return null; }
 function syncRoles() {
   const S = kit.S; if (!S?.[NS]) return;
@@ -759,7 +939,7 @@ function install(k) {
   </style>`);
 
   V.team = vTeam; V.person = vPerson; V.orgchart = vOrg; V.timesheets = vTimesheets; V.leave = vLeave; V.licences = vLicences;
-  V.training = vTraining; V.whs = vWhs; V.dispatch = vDispatch; V.permissions = vPermissions; V.growthplan = vGrowth; V.me = vMe;
+  V.training = vTraining; V.whs = vWhs; V.dispatch = id => /^\d{4}-\d{2}-\d{2}$/.test(id || '') ? vDay(id) : id === 'day' ? vDay(defaultDay()) : vDispatch(); V.technicians = vTechnicians; V.permissions = vPermissions; V.growthplan = vGrowth; V.me = vMe;
   V.today = vToday; V.payrules = vPayRules;
 
   // job page: pre-start card + who is booked
@@ -861,6 +1041,40 @@ function install(k) {
       kit.toast(`${j.id} booked with ${p.name}, ${j.booking.at.slice(11, 16)}–${j.booking.end}. Calendar event, confirmation email draft and day-before SMS queued.`);
     }, `<p class="small muted">${esc(p.role)} · ${esc(p.base)}. ${cs.length ? `Already that day: ${cs.map(c => `${toTime(c.from)}–${toTime(c.to)} ${esc(c.label)}`).join('; ')}.` : 'Nothing else booked that day.'} Checks: onboarding, qualified, tickets in date, not on leave, inside 07:00–17:00, no overlap and enough travel time between sites.</p>`);
   };
+
+  // DS-04 day view: Day / Week tabs, day navigation, region filter, book an unassigned job
+  A['dispatch-view'] = el => { const d = document.getElementById('dsp-day')?.dataset.date; location.hash = el.dataset.tab === 'day' ? `#/dispatch/${d || defaultDay()}` : '#/dispatch'; };
+  A['dispatch-day'] = el => {
+    const cur = document.getElementById('dsp-day')?.dataset.date || defaultDay(), n = Number(el.dataset.d);
+    let d = n ? kit.addDays(cur, n) : defaultDay();
+    for (let i = 0; n && !isWorkDay(d) && i < 10; i++) d = kit.addDays(d, n);
+    location.hash = `#/dispatch/${d}`;
+  };
+  A['dispatch-book-job'] = el => {
+    const j = kit.job(el.dataset.id); if (!j) return kit.toast('Pick a job.');
+    const h = jobHours(j), from = document.getElementById('dsp-day')?.dataset.date || defaultDay();
+    const start = from < kit.today() ? kit.today() : from, m = nowMin();
+    const slots = freeSlots(start, 10, 'inspection', { hours: h, siteId: j.siteId }).filter(x => x.date > kit.today() || toMin(x.start) > m);
+    const first = slots[0];
+    const opts = P().staff.filter(p => p.skills.includes('inspection') && p.status !== 'inactive').map(p => [p.id, `${p.name}${qualified(p.id, 'inspection').ok ? '' : ' (blocked)'}`]);
+    kit.modal(`Book ${j.id} · ${kit.site(j.siteId)?.name}`, `<div class="row">${kit.field('staffId', 'Inspector', { options: opts, value: first?.staffId })}${kit.field('date', 'Date', { type: 'date', value: first?.date || start })}</div><div class="row">${kit.field('start', 'Arrive', { type: 'time', value: first?.start || '08:00' })}${kit.field('hours', 'Hours on site', { type: 'number', value: h, attrs: 'min="0.5" max="10" step="0.25"', hint: hoursWhy(j) })}</div>`, 'Book and notify', v => {
+      mustManage();
+      const done = assign(j.id, v.staffId, v.date, v.start, v.hours);
+      kit.toast(`${done.id} booked with ${person(v.staffId).name}, ${kit.fmtDate(v.date)} ${done.booking.at.slice(11, 16)}–${done.booking.end}. Calendar event, confirmation draft and day-before SMS queued.`);
+      setTimeout(() => { location.hash = `#/dispatch/${v.date}`; }, 0);
+    }, `<p class="small muted">${esc(kit.customer(j.customerId)?.name || '')} · ${h} h on site · ${kit.jobTotal(j) ? `quote ${money(kit.jobTotal(j))} ex GST` : 'no quote yet'}. ${slots.length ? `Next free slots: ${slots.slice(0, 4).map(x => `${kit.fmtDate(x.date)} ${x.start} ${esc(x.name.split(' ')[0])}`).join(', ')}.` : 'No free slot in the next 10 working days.'} The same rules as the board apply: qualified, tickets in date, not on leave, 07:00–17:00, no overlap, enough travel time.</p>`);
+  };
+  // DS-06 technicians: tabs, licence filter, search (filters cards in place so typing keeps focus)
+  A['tech-tab'] = el => { techTab = el.dataset.tab; kit.render(); };
+  document.addEventListener('change', e => {
+    if (e.target.id === 'tech-lic') { techLic = e.target.value; kit.render(); }
+    if (e.target.id === 'dsp-region') { dayRegion = e.target.value; kit.render(); }
+  });
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'tech-q') return;
+    const q = e.target.value.trim().toLowerCase();
+    for (const c of document.querySelectorAll('#tech-grid .ds-tech')) c.hidden = !!q && !c.dataset.search.includes(q);
+  });
 
   // team
   const editFields = p => kit.field('name', 'Full name', { value: p?.name || '' }) + `<div class="row">${kit.field('role', 'Job title', { value: p?.role || 'Racking inspector' })}${kit.field('type', 'Employment type', { options: ['Full-time', 'Part-time', 'Casual', 'Apprentice'], value: p?.type || 'Full-time' })}</div><div class="row">${kit.field('country', 'Country', { options: [['AU', 'Australia'], ['NZ', 'New Zealand']], value: p?.country || 'AU' })}${kit.field('base', 'Based in', { value: p?.base || 'Sydney NSW' })}</div><div class="row">${kit.field('email', 'Work email', { type: 'email', value: p?.email || '' })}${kit.field('phone', 'Mobile', { value: p?.phone || '' })}</div><div class="row">${kit.field('managerId', 'Reports to', { options: [['', '— nobody —'], ...P().staff.filter(x => x.id !== p?.id).map(x => [x.id, x.name])], value: p?.managerId || 'P-01', required: false })}${kit.field('skills', 'Can do (comma separated)', { value: (p?.skills || ['inspection']).join(', '), required: false, hint: 'inspection, repair, install, install-assist' })}</div><div class="row">${kit.field('pay', 'Base pay rate $/h', { type: 'number', value: p ? p.payCents / 100 : 40, attrs: 'min="0" step="0.01"' })}${kit.field('hoursPerWeek', 'Hours a week', { type: 'number', value: p?.hoursPerWeek || 38, attrs: 'min="1" max="60"' })}</div>`;
@@ -1080,7 +1294,7 @@ export default {
   id: 'people',
   nav: [
     { group: 'Run the business', items: [['dispatch', 'Dispatch board']] },
-    { group: 'People & safety', items: [['team', 'Team'], ['orgchart', 'Org chart'], ['timesheets', 'Timesheets'], ['leave', 'Leave'], ['licences', 'Licences & tickets'], ['training', 'Training'], ['whs', 'WHS register'], ['payrules', 'Payroll rules'], ['permissions', 'Roles & permissions'], ['growthplan', 'Growth plan']], who: 'staff' },
+    { group: 'People & safety', items: [['technicians', 'Technicians & crews'], ['team', 'Team'], ['orgchart', 'Org chart'], ['timesheets', 'Timesheets'], ['leave', 'Leave'], ['licences', 'Licences & tickets'], ['training', 'Training'], ['whs', 'WHS register'], ['payrules', 'Payroll rules'], ['permissions', 'Roles & permissions'], ['growthplan', 'Growth plan']], who: 'staff' },
   ],
   roleNav: { inspector: [['today', 'Today'], ['me', 'My time, leave & tickets']] }, // "Report a hazard" is a button on Today and My time (keeps the field menu at 14 links)
   access: { inspector: ['today', 'me', 'whs'] },

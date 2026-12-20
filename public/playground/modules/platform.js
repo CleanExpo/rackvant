@@ -24,7 +24,19 @@ const DEFAULT_TRIGGERS = [
   ['case:breach', 'Support case breached its SLA'],
   ['feedback:received', 'Customer feedback received'],
   ['feedback:low', 'Low feedback score (0 to 6)'],
+  ['stock:low', 'Stock item drops to its reorder point'],
+  ['schedule:booking-today', 'Daily check: crew booked on site today'],
+  ['schedule:quote-stale', 'Daily check: quote waiting for approval over 48 hours'],
+  ['schedule:inspection-due', 'Daily check: AS 4084 annual inspection due within 30 days'],
+  ['schedule:licence-expiring', 'Daily check: high-risk licence expires within 30 days'],
 ];
+// Automation categories (template 6 tabs). A rule can set its own; otherwise its trigger decides.
+const AUTO_CATS = { client: 'Client & dispatch', inventory: 'Inventory & purchasing', compliance: 'Compliance & HR', invoicing: 'Invoicing & admin' };
+const catForTrigger = t => /^(stock|po)[:]/.test(t) ? 'inventory' : /^(invoice|job:repair:completed|job:repair:invoiced)/.test(t) ? 'invoicing' : /^(job:inspection|schedule:inspection|schedule:licence|privacy|timesheet|people)/.test(t) ? 'compliance' : 'client';
+// Minutes of office work one run replaces, used for "admin hours saved". Conservative estimates.
+const MINUTES_SAVED = { notify: 2, email: 6, slack: 2, case: 8, task: 3, survey: 5, sms: 4, po: 15, invoice: 12 };
+const ACTION_ICON = { notify: 'bell', email: 'mail', slack: 'chat', case: 'inbox', task: 'clipboard', survey: 'star', sms: 'phone', po: 'box', invoice: 'receipt' };
+const ACTION_TAG = { notify: 'Notification', email: 'Email', slack: 'Slack', case: 'Support', task: 'Task', survey: 'Feedback', sms: 'SMS', po: 'Procurement', invoice: 'Xero' };
 const CONDS = {
   none: { label: 'Always run' },
   hasRed: { label: 'Report has red findings', test: c => c.red > 0 },
@@ -41,6 +53,9 @@ const ACTIONS = {
   case: { label: 'Open a support case', target: 'Priority: urgent, high or normal' },
   task: { label: 'Create a task', target: 'Role who owns the task (e.g. office)' },
   survey: { label: 'Draft the feedback (NPS) survey', target: 'Not needed' },
+  sms: { label: 'Draft an SMS to the site contact', target: '"customer" for the site contact, or a mobile number' },
+  po: { label: 'Draft a supplier purchase order', target: 'Not needed (uses the low stock item)' },
+  invoice: { label: 'Draft the Xero invoice for a completed job', target: 'Not needed' },
 };
 
 let kit;
@@ -104,10 +119,10 @@ function ctxOf(name, d = {}) {
   const customerId = cs?.customerId || fb?.customerId || j?.customerId || l?.customerId || d.customerId;
   const c = customerId ? kit.customer(customerId) : null;
   const s = j ? kit.site(j.siteId) : null;
-  const ref = cs?.id || fb?.id || j?.id || l?.id || d.ref || '';
+  const ref = d.ref || cs?.id || fb?.id || j?.id || l?.id || '';
   const label = cs ? `${cs.id} (${cs.subject})` : fb ? `${fb.jobId || fb.id}: score ${fb.score} from ${c?.name || 'customer'}` : j ? `${j.id}${s ? ` at ${s.name}` : ''}${inv && /invoice/.test(name) ? ` (invoice ${inv.id}, ${kit.money(inv.cents)})` : ''}` : l ? `${l.company} (${l.location || l.service || ''})` : ref;
   return {
-    event: name, ref, customerId, customer: c?.name || l?.company || '', label,
+    event: name, ref, customerId, customer: c?.name || l?.company || '', label: d.label || label, phone: c ? mainContact(c).phone : l?.phone, sku: d.sku, loc: d.loc, jobId: j?.id,
     country: c?.country || (l && /New Zealand|\bNZ\b/.test(l.location || '') ? 'NZ' : 'AU'),
     cents: inv?.cents ?? (j ? kit.jobTotal(j) : l?.quoteCents), red: (j?.findings || []).filter(f => f.risk === 'red').length,
     priority: cs?.priority, score: fb?.score, email: c ? mainContact(c).email : l?.email,
@@ -123,6 +138,9 @@ function describeAction(r, c) {
     case 'case': return `open a ${r.target || 'normal'} support case: "${msg}"`;
     case 'task': return `create a task for ${roleLabel(r.target)}: "${msg}"`;
     case 'survey': return 'draft the feedback (NPS) survey to the customer';
+    case 'sms': return `draft an SMS to ${r.target === 'customer' || !r.target ? (c.phone || 'the site contact') : r.target}: "${msg}"`;
+    case 'po': return `draft a supplier purchase order for ${c.sku || 'the low stock item'}`;
+    case 'invoice': return `draft the Xero invoice for ${c.jobId || 'the completed job'}`;
     default: return r.action;
   }
 }
@@ -140,6 +158,29 @@ function doAction(r, c) {
     case 'case': { const cs = createCase({ customerId: c.customerId, subject: msg, detail: `Opened automatically by rule "${r.name}" after ${c.event} on ${c.ref}.`, priority: r.target || 'normal', channel: 'Automation', ref: c.ref }); return `Opened case ${cs.id}`; }
     case 'task': { const t = { id: kit.next('pltTask', 'T-'), role: r.target, text: msg, ref: c.ref, at: now(), due: addBusinessDays(new Date(), 2).toISOString(), done: false, rule: r.id }; P().tasks.unshift(t); notify(r.target, `New task: ${msg}`, c.ref, `rule ${r.id}`); return `Task ${t.id} for ${roleLabel(r.target)}`; }
     case 'survey': { const sv = draftSurvey(c); return sv ? `Survey ${sv.id} drafted to ${sv.contact.email}` : 'Survey already sent for this job'; }
+    case 'sms': {
+      const to = r.target && r.target !== 'customer' ? r.target : c.phone;
+      kit.rule(to, 'No mobile number for the site contact.');
+      const o = kit.send('SMS', 'SMS draft', to, fill(r.name, c), `${msg}\n(Automated message from RACKVANT. Reply STOP to opt out.)`, c.ref, 'Draft (not sent)');
+      return `SMS draft ${o.id} to ${to}`;
+    }
+    case 'po': {
+      kit.rule(c.sku && kit.api.money?.reorderPart, 'No stock item on this event.');
+      const res = kit.api.money.reorderPart(c.sku, c.loc || 'WH');
+      if (!res.existing) notify('office', `Low stock: draft ${res.po.id} raised for ${c.label}. Approve it in Purchase orders.`, res.po.id, `rule ${r.id}`);
+      return res.existing ? `Already on open ${res.po.id}: no new PO` : `Draft ${res.po.id} raised and office notified`;
+    }
+    case 'invoice': {
+      const j = c.jobId && kit.job(c.jobId);
+      kit.rule(j && j.stage === 'completed' && !j.invoice, 'Only a completed job without an invoice can be invoiced.');
+      const cust = kit.customer(j.customerId), cents = j.type === 'repair' ? kit.sum(j.lines || [], l => l.cents) : kit.jobTotal(j);
+      j.invoice = { id: kit.next('invoice', 'XI-0'), cents, state: 'DRAFT' }; j.stage = 'invoiced';
+      kit.send('Xero', 'Invoice draft', cust?.name, `Invoice ${j.invoice.id}`, `${(j.lines || []).map(l => `${l.text}: ${kit.money(l.cents)}`).join('\n')}\n\n${kit.taxInvoice(cust, cents)}\n\n(Drafted by automation "${r.name}". Approve in Xero before it is sent.)`, j.id, 'Draft (not sent)');
+      kit.emit('invoice:drafted', { job: j, invoice: j.invoice });
+      kit.jobAct(j, `Invoice ${j.invoice.id} drafted in Xero by automation "${r.name}"`);
+      notify('office', `Xero draft invoice ${j.invoice.id} (${kit.money(cents)} ex GST) ready for ${j.id}. Check and approve it.`, j.id, `rule ${r.id}`);
+      return `Xero draft ${j.invoice.id} for ${kit.money(cents)} ex GST`;
+    }
     default: return 'Unknown action';
   }
 }
@@ -160,7 +201,54 @@ function runRules(name, data) {
     }
   } finally { depth--; }
 }
+// ---------- scheduled checks (template 6) ----------
+// The overnight scheduler, simulated: each scan lists what is due today; each item fires its event once
+// (remembered in S.plt.fired), so pressing "Run daily checks" twice never sends anything twice.
+const HIGH_RISK = /forklift|\bLF\b|EWP|\bWP\b|high risk|rigg|scaffold|crane|dogg/i;
+function scans() {
+  const S = kit.S, today = kit.today(), out = [];
+  for (const j of S.jobs.filter(x => x.booking?.at?.startsWith(today) && ['booked', 'scheduled'].includes(x.stage))) {
+    const s = kit.site(j.siteId);
+    out.push(['schedule:booking-today', `${j.id}:${today}`, { job: j, ref: j.id, label: `${s?.name || j.siteId} at ${j.booking.at.slice(11, 16)}` }]);
+  }
+  const m = S.money;
+  if (m) {
+    const latest = {};
+    for (const q of m.quotes) if (!latest[q.number] || latest[q.number].version < q.version) latest[q.number] = q;
+    for (const q of Object.values(latest).filter(q => q.status === 'sent' && q.sentAt && kit.daysUntil(q.expires) >= 0)) {
+      const hrs = (Date.now() - new Date(q.sentAt)) / HOUR, round = Math.floor(hrs / 48);
+      if (round < 1) continue;
+      const total = kit.sum(q.lines, l => l.qty * l.cents);
+      out.push(['schedule:quote-stale', `${q.id}:${Math.min(round, 2)}`, { customerId: q.customerId, ref: q.number, cents: total, label: `quote ${q.number} v${q.version} (${q.title}, ${kit.money(total)} ex GST, sent ${Math.floor(hrs / 24)} days ago)` }]);
+    }
+    for (const x of (kit.api.money?.lowStockNow?.() || []).filter(x => x.loc === 'WH')) out.push(['stock:low', `${x.sku}:${x.loc}:${today}`, x]);
+  }
+  for (const s of S.sites.filter(x => x.nextDue && kit.daysUntil(x.nextDue) >= 0 && kit.daysUntil(x.nextDue) <= 30)) {
+    out.push(['schedule:inspection-due', `${s.id}:${s.nextDue}`, { customerId: s.customerId, ref: s.id, label: `${s.name}, due ${kit.fmtDate(s.nextDue)}` }]);
+  }
+  let staff = []; try { staff = kit.api.people?.staff?.() || []; } catch {}
+  for (const p of staff.filter(x => x.status !== 'inactive')) for (const l of p.licences || []) {
+    if (!l.expires || !HIGH_RISK.test(l.kind)) continue;
+    const d = kit.daysUntil(l.expires);
+    if (d >= 0 && d <= 30) out.push(['schedule:licence-expiring', `${p.id}:${l.kind}:${l.expires}`, { ref: p.id, label: `${p.name}'s ${l.kind} expires ${kit.fmtDate(l.expires)} (${d} days)` }]);
+  }
+  return out;
+}
+function runSchedule() {
+  const fired = (P().fired ??= {});
+  let n = 0;
+  for (const [event, key, data] of scans()) {
+    const k = `${event}|${key}`;
+    if (fired[k]) continue;
+    fired[k] = now(); n++;
+    kit.emit(event, data);
+  }
+  P().lastSchedule = now();
+  return n;
+}
+
 function sampleFor(trigger) {
+  if (trigger.startsWith('schedule:') || trigger === 'stock:low') { const it = scans().find(x => x[0] === trigger); if (it) return it[2]; }
   const S = kit.S;
   if (trigger.startsWith('lead')) return { lead: S.leads[0] };
   if (trigger.startsWith('invoice')) { const j = S.jobs.find(x => x.invoice); return { job: j, invoice: j?.invoice }; }
@@ -495,23 +583,77 @@ tr.plt-bad td{background:rgba(220,60,60,.06)}tr.plt-unread td{font-weight:600}.p
   A['plt-task-done'] = el => wrap(() => { const t = P().tasks.find(x => x.id === el.dataset.id); t.done = true; t.doneAt = now(); kit.log(`Task done: ${t.text}`, t.ref); });
 
   // ===== Automations =====
+  const catOfRule = r => (AUTO_CATS[r.category] ? r.category : catForTrigger(r.trigger));
+  const TARGETS = [[/^lead/, 'New enquiries'], [/^schedule:booking/, 'Clients & site contacts'], [/^schedule:quote/, 'Quotes awaiting approval'], [/^stock/, 'Racking inventory SKUs'], [/^schedule:inspection/, 'Active client sites'], [/^schedule:licence/, 'Field technicians'], [/^job:repair/, 'Repair jobs'], [/^job:inspection/, 'Inspection reports'], [/^invoice/, 'Xero invoices'], [/^case/, 'Support cases'], [/^feedback/, 'Customer feedback']];
+  const targetOf = r => TARGETS.find(([re]) => re.test(r.trigger))?.[1] || r.trigger;
+  const freqOf = r => (r.trigger.startsWith('schedule:') ? 'Daily scheduled check' : r.trigger === 'stock:low' ? 'Instant on stock use + daily check' : 'Instant on event');
+  const realRuns = () => P().runs.filter(x => !x.test && x.outcome === 'done');
+  const since = days => Date.now() - days * DAY;
+  const startToday = () => new Date(kit.today() + 'T00:00').getTime();
+  const ensureTemplateRules = () => { for (const t of TEMPLATE_RULES) if (!P().rules.some(x => x.key === t.key)) P().rules.push({ id: kit.next('pltRule', 'R-'), cond: 'none', condValue: '', count: 0, builtin: true, ...t }); };
   V.automations = () => {
+    ensureTemplateRules();
+    const u = kit.ui;
     const triggers = [...DEFAULT_TRIGGERS, ...P().seen.filter(s => !DEFAULT_TRIGGERS.some(d => d[0] === s) && s !== 'privacy:erased').map(s => [s, s])];
     const tname = t => triggers.find(x => x[0] === t)?.[1] || t;
-    return head('Automations', 'When something happens in the CRM, do something. Rules run in this browser only: emails are saved as Outlook drafts and Slack posts are simulated.', btn('plt-rule-new', '+ Rule', 'primary')) +
-      `<div class="table-wrap"><table><thead><tr><th>On</th><th>Rule</th><th>When</th><th>Only if</th><th>Then</th><th>Runs</th><th></th></tr></thead><tbody>${P().rules.map(r => `<tr data-rule="${r.id}"><td><label class="small"><input type="checkbox" data-act="plt-rule-toggle" data-id="${r.id}" ${r.on ? 'checked' : ''} aria-label="Turn ${esc(r.name)} ${r.on ? 'off' : 'on'}"> ${r.on ? 'on' : 'off'}</label></td><td><b>${esc(r.name)}</b><br><span class="small muted">${r.id}</span></td><td class="small">${esc(tname(r.trigger))}<br><code>${esc(r.trigger)}</code></td><td class="small">${r.cond === 'none' ? '—' : `${esc(CONDS[r.cond]?.label)} <b>${esc(r.condValue)}</b>`}</td><td class="small">${esc(ACTIONS[r.action]?.label)}${r.target && r.action !== 'survey' ? `: <b>${esc(r.action === 'notify' || r.action === 'task' ? roleLabel(r.target) : r.target)}</b>` : ''}<br><span class="muted">${esc(r.message || '')}</span></td><td class="small">${r.count || 0}${r.lastRun ? `<br><span class="muted">last ${kit.ago(r.lastRun)}</span>` : ''}</td><td>${btn('plt-rule-test', 'Test rule', 'small', `data-id="${r.id}"`)} ${btn('plt-rule-edit', 'Edit', 'small', `data-id="${r.id}"`)}</td></tr>`).join('')}</tbody></table></div>
-      <div class="card mt"><h3>Run history <small>latest 60 · real runs come from events as people work</small></h3><div class="table-wrap"><table><thead><tr><th>When</th><th>Rule</th><th>Event</th><th>Record</th><th>Result</th></tr></thead><tbody>${P().runs.slice(0, 60).map(x => `<tr><td class="small">${kit.fmtDateTime(x.at)}<br><span class="muted">${esc(x.by)}</span></td><td>${esc(x.rule)}</td><td><code>${esc(x.event)}</code></td><td>${refLink(x.ref)}</td><td>${tag(x.test ? 'test' : x.outcome, x.test ? 'blue' : x.outcome === 'done' ? 'green' : x.outcome === 'error' ? 'red' : 'grey')} <span class="small">${esc(x.detail)}</span></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No runs yet. Create a lead or approve a report and watch this fill.</td></tr>'}</tbody></table></div></div>`;
+    const rules = P().rules, done = realRuns();
+    const today = done.filter(x => new Date(x.at) >= startToday());
+    const week = done.filter(x => new Date(x.at) >= since(7)), prevWeek = done.filter(x => new Date(x.at) < since(7) && new Date(x.at) >= since(14));
+    const avg = week.length / 7, delta = avg ? Math.round(((today.length - avg) / avg) * 100) : 0;
+    const ruleAction = id => rules.find(r => r.id === id)?.action;
+    const hours = list => kit.sum(list, x => MINUTES_SAVED[ruleAction(x.ruleId)] || 2) / 60;
+    const hw = hours(week), hp = hours(prevWeek);
+    const custom = rules.filter(r => !r.builtin).length;
+    const tab = ui.autoTab || 'all', q = (ui.autoQ || '').trim().toLowerCase();
+    const counts = Object.fromEntries(Object.keys(AUTO_CATS).map(k => [k, rules.filter(r => catOfRule(r) === k).length]));
+    const shown = rules.filter(r => (tab === 'all' || catOfRule(r) === tab) && (!q || [r.name, r.trigger, tname(r.trigger), r.message, r.id].some(x => String(x || '').toLowerCase().includes(q))));
+    const runsWeek = id => week.filter(x => x.ruleId === id).length;
+    const card = r => {
+      const cat = catOfRule(r), cond = r.cond && r.cond !== 'none' ? ` (only if ${CONDS[r.cond]?.label.toLowerCase()}${r.condValue ? ` ${r.condValue}` : ''})` : '';
+      const then = `${ACTIONS[r.action]?.label}${r.target && !['survey', 'po', 'invoice'].includes(r.action) ? `: ${r.action === 'notify' || r.action === 'task' ? roleLabel(r.target) : r.target}` : ''}`;
+      const tags = [ACTION_TAG[r.action], AUTO_CATS[cat].split(' & ')[0], r.trigger.startsWith('schedule:') ? 'Scheduled' : 'Live', r.builtin ? '' : 'Custom'].filter(Boolean);
+      return `<article class="au-card${r.on ? '' : ' off'}" data-rule="${r.id}" data-cat="${cat}"><div class="au-top"><span class="au-ic">${u.icon(ACTION_ICON[r.action] || 'bolt', 16)}</span><h3 class="au-title">${esc(r.name)}</h3><span class="small muted">${r.on ? 'On' : 'Off'}</span>${u.toggle(r.on, 'plt-rule-toggle', r.id, `Turn ${r.name} ${r.on ? 'off' : 'on'}`)}</div>
+        ${u.whenThen(`${tname(r.trigger)}${cond}`, then)}${r.message ? `<p class="small muted" style="margin:0 0 4px">“${esc(r.message.slice(0, 140))}${r.message.length > 140 ? '…' : ''}”</p>` : ''}
+        <div class="au-meta"><div><span>Target</span>${esc(targetOf(r))}</div><div><span>Frequency</span>${esc(freqOf(r))}</div><div><span>Runs</span><b class="au-runs">${runsWeek(r.id)}</b> this week${r.lastRun ? `<br><span class="muted small">last ${kit.ago(r.lastRun)}</span>` : ''}</div></div>
+        <div class="au-foot"><div>${tags.map(t => u.chip(t)).join('')}<code class="small muted">${esc(r.trigger)}</code></div><div>${btn('plt-rule-test', 'Test rule', 'small', `data-id="${r.id}"`)} <button type="button" class="au-link" data-act="plt-rule-edit" data-id="${r.id}">Edit workflow</button></div></div></article>`;
+    };
+    const view = ui.autoView || 'runs';
+    const ruleLog = P().audit.filter(e => /^R-\d+$/.test(e.ref)).slice(0, 60);
+    const history = view === 'logs'
+      ? `<div class="card mt" id="plt-logs"><h3>Workflow change log <small>who switched or edited each rule</small></h3><div class="table-wrap"><table><thead><tr><th>When</th><th>Who</th><th>Rule</th><th>Change</th></tr></thead><tbody>${ruleLog.map(e => `<tr><td class="small">${kit.fmtDateTime(e.at)}</td><td>${esc(e.who)}</td><td>${refLink(e.ref)}</td><td>${esc(e.what)}${e.before !== undefined ? `<br><span class="small muted">${esc(e.before)} → ${esc(e.after)}</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">No rule changes yet.</td></tr>'}</tbody></table></div></div>`
+      : `<div class="card mt" id="plt-runs"><h3>Execution history <small>latest ${Math.min(ui.autoMore ? 100 : 20, P().runs.length)} of ${P().runs.length} · real runs come from events as people work · sample history is marked</small></h3><div class="table-wrap"><table><thead><tr><th>When</th><th>Rule</th><th>Event</th><th>Record</th><th>Result</th></tr></thead><tbody>${P().runs.slice(0, ui.autoMore ? 100 : 20).map(x => `<tr><td class="small">${kit.fmtDateTime(x.at)}<br><span class="muted">${esc(x.by)}</span></td><td>${esc(x.rule)}</td><td><code>${esc(x.event)}</code></td><td>${refLink(x.ref)}</td><td>${tag(x.test ? 'test' : x.outcome, x.test ? 'blue' : x.outcome === 'done' ? 'green' : x.outcome === 'error' ? 'red' : 'grey')}${x.sample ? ' ' + tag('sample', 'grey') : ''} <span class="small">${esc(x.detail)}</span></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No runs yet. Create a lead or approve a report and watch this fill.</td></tr>'}</tbody></table></div>${P().runs.length > 20 ? `<p class="mt">${btn('au-more', ui.autoMore ? 'Show fewer' : 'Show more runs', 'small')}</p>` : ''}</div>`;
+    return u.pageHead('Automation & workflows', 'Customer SMS on job day, quote follow-ups, low-stock purchase orders and compliance renewals. Rules run in this browser only: emails and SMS are saved as drafts, Slack posts are simulated.', u.primaryBtn('plt-rule-new', 'Create workflow'), btn('plt-sched-run', 'Run daily checks now', '', `title="Simulates the overnight scheduler${P().lastSchedule ? `; last run ${kit.fmtDateTime(P().lastSchedule)}` : ''}"`)) +
+      `<div id="au-kpis">${u.kpis([
+        { label: 'Active automations', value: String(rules.filter(r => r.on).length), sub: `${rules.filter(r => r.on && r.builtin).length} built-in, ${rules.filter(r => r.on && !r.builtin).length} custom · ${rules.length - rules.filter(r => r.on).length} off`, icon: 'robot', tone: 'blue' },
+        { label: 'Actions triggered today', value: String(today.length), delta: avg ? `${delta >= 0 ? '+' : ''}${delta}%` : '', deltaTone: delta >= 0 ? 'up' : 'down', sub: `vs ${avg.toFixed(1)} a day over the last 7 days`, icon: 'sparkle', tone: 'green' },
+        { label: 'Est. admin hours saved', value: `${hw.toFixed(1)} hrs/wk`, delta: hp ? `${hw >= hp ? '+' : ''}${(hw - hp).toFixed(1)} h` : '', sub: `${week.length} runs this week × minutes each task takes by hand · ${(hw / 38).toFixed(2)} FTE`, icon: 'clock', tone: 'blue' },
+      ])}</div>` +
+      `<div class="au-bar">${u.tabs([{ key: 'all', label: 'All automations', count: rules.length }, ...Object.entries(AUTO_CATS).map(([k, l]) => ({ key: k, label: l, count: counts[k] }))], tab, 'au-tab')}
+        <div class="ds-tools"><label class="ds-search" for="au-q">${u.icon('search', 16)}<input id="au-q" type="search" placeholder="Search workflows…" value="${esc(ui.autoQ || '')}" aria-label="Search workflows"></label>
+        <button type="button" class="btn ds-btn${view === 'logs' ? ' primary' : ''}" data-act="au-view" data-view="logs">${u.icon('list', 16)}View logs</button><button type="button" class="btn ds-btn${view === 'runs' ? ' primary' : ''}" data-act="au-view" data-view="runs">${u.icon('clock', 16)}Execution history</button></div></div>` +
+      `<div class="au-grid" id="au-cards">${shown.map(card).join('') || '<div class="empty">No workflows match.</div>'}</div>` + history +
+      `<p class="small muted mt">Hours saved use these minutes per run: ${Object.entries(MINUTES_SAVED).map(([k, m]) => `${ACTION_TAG[k].toLowerCase()} ${m}`).join(', ')}. Custom workflows: ${custom}.</p>`;
   };
+  A['au-more'] = () => { ui.autoMore = !ui.autoMore; kit.render(); };
+  A['au-tab'] = el => { ui.autoTab = el.dataset.tab; kit.render(); };
+  A['au-view'] = el => { ui.autoView = el.dataset.view; kit.render(); document.getElementById(el.dataset.view === 'logs' ? 'plt-logs' : 'plt-runs')?.scrollIntoView({ block: 'start' }); };
+  A['plt-sched-run'] = () => wrap(() => { officeOnly(); const before = P().runs.length, n = runSchedule(); const ran = P().runs.length - before; kit.log(`Daily checks run: ${n} new item${n === 1 ? '' : 's'} due, ${ran} rule run${ran === 1 ? '' : 's'}`); toast(n ? `${n} item${n === 1 ? '' : 's'} due today: ${ran} rule run${ran === 1 ? '' : 's'} recorded.` : 'Nothing new is due today. Every item has already been handled.'); });
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'au-q') return;
+    ui.autoQ = e.target.value; const pos = e.target.selectionStart; kit.render();
+    const box = document.getElementById('au-q'); if (box) { box.focus(); try { box.setSelectionRange(pos, pos); } catch {} }
+  });
   const ruleForm = (r = {}) => {
     const triggers = [...DEFAULT_TRIGGERS, ...P().seen.filter(s => !DEFAULT_TRIGGERS.some(d => d[0] === s)).map(s => [s, s])];
     return field('name', 'Rule name', { value: r.name || '' }) + field('trigger', 'When this happens', { options: triggers, value: r.trigger || 'lead:new' }) +
       `<div class="row">${field('cond', 'Only if', { options: Object.entries(CONDS).map(([k, c]) => [k, c.label]), value: r.cond || 'none' })}${field('condValue', 'Value', { required: false, value: r.condValue || '', hint: 'e.g. NZ, 2000, urgent, 7' })}</div>` +
       `<div class="row">${field('action', 'Then', { options: Object.entries(ACTIONS).map(([k, a]) => [k, a.label]), value: r.action || 'notify' })}${field('target', 'Who / where', { required: false, value: r.target ?? 'office', hint: 'Role (owner, office, inspector), #channel, "customer" or an email, or a case priority' })}</div>` +
-      field('message', 'Message', { type: 'textarea', required: false, value: r.message || 'New: {label}', hint: 'Use {label}, {ref}, {customer} or {event}.' });
+      field('message', 'Message', { type: 'textarea', required: false, value: r.message || 'New: {label}', hint: 'Use {label}, {ref}, {customer} or {event}.' }) +
+      field('category', 'Category', { required: false, options: [['', 'Work it out from the trigger'], ...Object.entries(AUTO_CATS)], value: r.category || '' });
   };
   const checkRule = v => {
     rule(v.name.trim(), 'Give the rule a name.');
-    rule(/^[a-z]+(:[a-z]+)*$/i.test(v.trigger), 'Pick an event.');
+    rule(/^[a-z]+(:[a-z-]+)*$/i.test(v.trigger), 'Pick an event.');
     rule(CONDS[v.cond], 'Pick a condition.');
     if (v.cond !== 'none' && v.cond !== 'hasRed') rule(String(v.condValue).trim(), 'This condition needs a value.');
     if (['over', 'scoreBelow'].includes(v.cond)) rule(!isNaN(Number(v.condValue)), 'The value must be a number.');
@@ -521,7 +663,10 @@ tr.plt-bad td{background:rgba(220,60,60,.06)}tr.plt-unread td{font-weight:600}.p
     if (v.action === 'email') rule(t === 'customer' || emailValid(t), 'Use "customer" or a valid email address.');
     if (v.action === 'case') rule(SLA[t], 'Case priority must be urgent, high or normal.');
     if (['notify', 'task', 'slack', 'email', 'case'].includes(v.action)) rule(String(v.message || '').trim(), 'Write the message the rule should send.');
-    return { name: v.name.trim(), trigger: v.trigger, cond: v.cond, condValue: String(v.condValue || '').trim(), action: v.action, target: t, message: String(v.message || '').trim() };
+    if (v.action === 'sms') rule(!t || t === 'customer' || /^\+?[\d\s]{8,15}$/.test(t), 'Use "customer" for the site contact, or a mobile number.');
+    if (v.action === 'po') rule(v.trigger === 'stock:low', 'A purchase order needs the "Stock item drops to its reorder point" trigger.');
+    if (v.action === 'invoice') rule(/^job:[a-z]+:completed$/.test(v.trigger), 'Invoices can only be drafted when a job is completed.');
+    return { name: v.name.trim(), trigger: v.trigger, cond: v.cond, condValue: String(v.condValue || '').trim(), action: v.action, target: t, message: String(v.message || '').trim(), category: AUTO_CATS[v.category] ? v.category : '' };
   };
   A['plt-rule-new'] = () => modal('New automation rule', ruleForm(), 'Save rule', v => {
     officeOnly(); const r = { id: kit.next('pltRule', 'R-'), on: true, count: 0, ...checkRule(v) };
@@ -768,6 +913,16 @@ tr.plt-bad td{background:rgba(220,60,60,.06)}tr.plt-unread td{font-weight:600}.p
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'plt-priv-email') { e.preventDefault(); A['plt-priv-find'](); } });
 }
 
+// Rules from the client's automation template (round 3). Scheduled ones run from "Run daily checks".
+const TEMPLATE_RULES = [
+  { key: 'crew-enroute', name: 'Crew en route SMS alert', trigger: 'schedule:booking-today', action: 'sms', target: 'customer', message: 'Hi from RACKVANT: your racking crew is booked for {label} today and will text again when leaving the last job. Please have aisles clear on arrival.', category: 'client', on: true },
+  { key: 'quote-followup', name: 'Unapproved quote follow-up', trigger: 'schedule:quote-stale', action: 'email', target: 'customer', message: 'Hi, just checking you received {label}. Happy to walk through it or adjust the scope. Approve it online or reply to this email.', category: 'client', on: true },
+  { key: 'low-stock', name: 'Low racking stock alert', trigger: 'stock:low', action: 'po', target: '', message: 'Draft supplier PO for {label}', category: 'inventory', on: true },
+  { key: 'as4084', name: 'AS 4084 annual inspection reminder', trigger: 'schedule:inspection-due', action: 'email', target: 'customer', message: 'Your annual racking inspection under AS 4084.2 is due soon: {label}. Reply with a few dates that suit and we will book it in.', category: 'compliance', on: true },
+  { key: 'licence-expiry', name: 'High-risk licence expiry alert', trigger: 'schedule:licence-expiring', action: 'notify', target: 'office', message: 'Licence expiring: {label}. Book the renewal; the dispatch board blocks high-risk work once it lapses.', category: 'compliance', on: true },
+  { key: 'job-invoice', name: 'Job completion & Xero invoice', trigger: 'job:repair:completed', action: 'invoice', target: '', message: '', category: 'invoicing', on: false },
+];
+
 // ---------- seed ----------
 function seed(S, t) {
   const iso = ms => new Date(ms).toISOString();
@@ -784,7 +939,9 @@ function seed(S, t) {
     ['SLA breach: post to #service', 'case:breach', 'none', '', 'slack', '#service', 'SLA breached: {label} ({customer})'],
     ['Unhappy customer follow-up', 'feedback:low', 'none', '', 'case', 'high', 'Follow up low feedback: {label}'],
     ['Thank NZ customers when they pay', 'invoice:paid', 'country', 'NZ', 'email', 'customer', 'Kia ora, thanks for paying {label}. We will be in touch before your next inspection is due.'],
-  ].map(([name, trigger, cond, condValue, action, target, message], i) => ({ id: `R-${i + 1}`, name, trigger, cond, condValue, action, target, message, on: i !== 10, count: 0 }));
+  ].map(([name, trigger, cond, condValue, action, target, message], i) => ({ id: `R-${i + 1}`, name, trigger, cond, condValue, action, target, message, on: i !== 10, count: 0, builtin: true, category: ['client', 'compliance', 'compliance', 'client', 'invoicing', 'invoicing', 'invoicing', 'client', 'client', 'client', 'invoicing'][i] }));
+  rules.push(...TEMPLATE_RULES.map((r, i) => ({ id: `R-${12 + i}`, cond: 'none', condValue: '', count: 0, builtin: true, ...r })));
+  S.counters.pltRule = 12 + TEMPLATE_RULES.length;
   const cases = [
     { id: 'CS-101', customerId: 'C-001', siteId: 'S-002', subject: 'Copy of last inspection report for our insurer', detail: 'Insurer wants the Eastern Creek report and proof the red bay was fixed.', priority: 'normal', channel: 'Email', status: 'open', createdAt: iso(t - 0.5 * DAY), contact: { name: 'Tom Briggs', email: 'tom@harbourline.example' } },
     { id: 'CS-102', customerId: 'C-002', siteId: 'S-003', subject: 'When can the freezer bay repair start?', detail: 'Bay R02-B04 is isolated and costing us pallet spaces. Need a repair date.', priority: 'high', channel: 'Phone', status: 'open', createdAt: iso(t - 4 * DAY), contact: { name: 'Aroha Wiremu', email: 'aroha@southerncold.example' } },
@@ -812,7 +969,21 @@ function seed(S, t) {
     { id: 'N-0', role: 'owner', text: 'SLA breached on CS-102 (When can the freezer bay repair start?) for Southern Cold Stores Ltd. Call them today.', ref: 'CS-102', at: iso(t - 3 * DAY), read: false, by: 'System', source: 'rule R-8' },
   ];
   const audit = S.events.map((e, i) => ({ id: `AU-H${i}`, at: e.at, who: e.by, what: e.text, ref: e.ref || '', kind: 'history', events: [] }));
-  S.plt = { rules, runs: [], notes, tasks: [], audit, cases, surveys, docs, privacy: [], seen: [] };
+  // SAMPLE run history for the last 14 days (before this browser's own runs), so the automation KPIs have
+  // a week to compare against. Flagged sample: true and shown as such in Execution history.
+  const runs = [];
+  let n = 7, rid = 1;
+  const rnd = () => (n = (n * 9301 + 49297) % 233280) / 233280;
+  const HIST = [['R-1', 'lead:new', ['L-1001', 'L-1002', 'L-1004'], 1.2], ['R-2', 'job:inspection:review', ['J-2003'], 0.4], ['R-6', 'invoice:paid', ['INV-0289'], 0.3], ['R-12', 'schedule:booking-today', ['J-2002', 'J-2003'], 1.6], ['R-13', 'schedule:quote-stale', ['Q-1002', 'Q-1001'], 0.7], ['R-14', 'stock:low', ['UPR-3000', 'BP-STD', 'ANC-M12'], 0.5], ['R-15', 'schedule:inspection-due', ['S-005', 'S-001'], 0.3], ['R-16', 'schedule:licence-expiring', ['P-03'], 0.15]];
+  for (let day = 13; day >= 0; day--) for (const [ruleId, event, refs, rate] of HIST) {
+    const k = Math.floor(rate + rnd() * 1.2);
+    for (let i = 0; i < k; i++) {
+      const r = rules.find(x => x.id === ruleId);
+      runs.unshift({ id: `RUN-S${rid++}`, ruleId, rule: r.name, at: iso(t - day * DAY - (1 + rnd() * 9) * HOUR), event, ref: refs[Math.floor(rnd() * refs.length)], by: 'System', test: false, outcome: 'done', sample: true, detail: `Sample history: ${ACTIONS[r.action].label.toLowerCase()}` });
+    }
+  }
+  runs.sort((a, b) => b.at.localeCompare(a.at));
+  S.plt = { rules, runs, notes, tasks: [], audit, cases, surveys, docs, privacy: [], seen: [], fired: {} };
 }
 
 export default {
