@@ -14,9 +14,9 @@ export async function runBatch(jobs) {
   const keep = o => (o.kind === 'Invoice draft' ? o.body || '' : (o.body || '').slice(0, 600)); // invoices are scored, so never cut them
   for (const spec of jobs) {
     const trace = [];
-    let leadId = null, jobId = null, repairId = null, secondId = null;
+    let leadId = null, jobId = null, repairId = null, secondId = null, damage = null;
     const t0 = performance.now();
-    const fp = () => { const S = kit.S; const j = jobId && S.jobs.find(x => x.id === jobId); return JSON.stringify([j, S.leads.length, S.customers.length, S.outbox.length, leadId && S.leads.find(l => l.id === leadId)?.stage, repairId && [S.jobs.find(x => x.id === repairId), S.money?.workOrders.filter(w => w.jobId === repairId), S.money?.bills.filter(b => b.jobId === repairId)], secondId && S.jobs.find(x => x.id === secondId)]); };
+    const fp = () => { const S = kit.S; const j = jobId && S.jobs.find(x => x.id === jobId); return JSON.stringify([j, S.leads.length, S.customers.length, S.outbox.length, leadId && S.leads.find(l => l.id === leadId)?.stage, repairId && [S.jobs.find(x => x.id === repairId), S.money?.workOrders.filter(w => w.jobId === repairId), S.money?.bills.filter(b => b.jobId === repairId)], secondId && S.jobs.find(x => x.id === secondId), damage && S.leads.find(l => l.id === damage.id)?.stage]); };
     for (const st of spec.steps) {
       const s0 = performance.now();
       errors.length = 0; toastEl.textContent = '';
@@ -41,6 +41,8 @@ export async function runBatch(jobs) {
           if (st.act === 'new-job') Object.assign(el.dataset, { customer: j.customerId, site: j.siteId });
           const had = st.act === 'new-job' && new Set(kit.S.jobs.map(x => x.id));
           if (st.act === 'lead-stage') { el.dataset.id = leadId; el.dataset.stage = st.values.to; }
+          if (st.act === 'portal-damage') { el.dataset.id = j.customerId; damage = { leads: new Set(kit.S.leads.map(x => x.id)), customers: kit.S.customers.length, jobs: new Set(kit.S.jobs.map(x => x.id)) }; }
+          if (st.on === 'damage') el.dataset.id = damage?.id;
           let picks = null;
           if (st.act === 'repair-from-actions') { // tick this job's open actions, as on the Actions page
             picks = document.createElement('div');
@@ -70,7 +72,9 @@ export async function runBatch(jobs) {
             } else form.querySelector('button[value="ok"]').click();
             if (dlg.open) dlg.close();
           }
-          if (st.act === 'convert-lead') { const l = kit.S.leads.find(x => x.id === leadId); const jj = l?.customerId && kit.S.jobs.find(x => x.customerId === l.customerId); jobId = jj?.id || null; }
+          if (st.act === 'portal-damage') damage.id = kit.S.leads.find(x => !damage.leads.has(x.id))?.id;
+          if (st.act === 'convert-lead' && st.on === 'damage') damage.result = { newCustomers: kit.S.customers.length - damage.customers, job: kit.S.jobs.find(x => !damage.jobs.has(x.id) && x.siteId === j.siteId)?.id || null };
+          else if (st.act === 'convert-lead') { const l = kit.S.leads.find(x => x.id === leadId); const jj = l?.customerId && kit.S.jobs.find(x => x.customerId === l.customerId); jobId = jj?.id || null; }
         }
       } catch (e) { thrown = String(e.message || e).slice(0, 200); }
       const after = fp();
@@ -91,6 +95,7 @@ export async function runBatch(jobs) {
       customer: cust ? { country: cust.country, name: cust.name } : null,
       assets: site ? S.assets.filter(a => a.siteId === site.id).map(a => ({ id: a.id, status: a.status })) : [],
       outbox: S.outbox.filter(o => o.ref === jobId || o.ref === leadId).map(o => ({ channel: o.channel, kind: o.kind, to: o.to, status: o.status, body: keep(o) })),
+      damage: damage?.result || null,
       second: secondId ? JSON.parse(JSON.stringify(S.jobs.find(x => x.id === secondId))) : null,
       repair: repairId ? JSON.parse(JSON.stringify(S.jobs.find(x => x.id === repairId))) : null,
       repairOutbox: repairId ? S.outbox.filter(o => o.ref === repairId).map(o => ({ channel: o.channel, kind: o.kind, to: o.to, status: o.status, body: keep(o) })) : [],

@@ -48,6 +48,10 @@ export function scoreJob(r) {
       if (a && a.status !== risk) { fail('register', `register-not-worst:${risk}-shown-${a.status}`, a.id); break; }
     }
   }
+  if (e.damage) {
+    if (!r.damage?.job) fail('stage', 'damage-report-no-job', 'no job opened at the damaged site');
+    if (r.damage?.newCustomers) fail('ids', 'damage-report-duplicate-customer', `${r.damage.newCustomers} extra`);
+  }
   if (e.second) {
     const s = r.second;
     if (!s) fail('stage', 'second-visit-not-created');

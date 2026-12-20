@@ -77,6 +77,7 @@ export const TWISTS = {
   'late-reply':         { since: 8, sev: 2, about: 'Site reply recorded after the report went to review' },
   'reply-blank':        { since: 8, sev: 3, about: 'Site reply recorded with only spaces' },
   'quote-text':         { since: 8, sev: 2, about: 'Words typed into the price' },
+  'damage-report':      { since: 8, sev: 3, about: 'Existing customer reports new damage; the office contacts them and opens a job' },
 };
 
 export function rng(seed) {
@@ -238,6 +239,12 @@ export function generateJob(round, index, weights, seed) {
     on('inspector', 'job-finding', { bay: spare, risk: 'green', description: 'Second visit, nothing new' });
     on('inspector', 'job-submit'); on('office', 'job-approve'); on('office', 'job-invoice'); on('office', 'job-paid');
   }
+  const damage = twists.has('damage-report');
+  if (damage) {
+    step('office', 'portal-damage', { what: 'Forklift struck an upright this morning.' }, 'ok');
+    step('office', 'lead-stage', { to: 'contacted' }, 'ok', undefined, 'damage');
+    step('office', 'convert-lead', {}, 'ok', undefined, 'damage');
+  }
   const kept = findings.slice(0, 50);
   const worst = {};
   for (const f of kept) { const o = { red: 3, amber: 2, green: 1 }; if (!worst[f.bay] || o[f.risk] > o[worst[f.bay]]) worst[f.bay] = f.risk; }
@@ -247,7 +254,7 @@ export function generateJob(round, index, weights, seed) {
     steps: S,
     expect: {
       finalStage: 'invoiced', paid: !twists.has('not-paid'), totalCents: ((twists.has('requote') ? cheaper : amount) + travel) * 100,
-      gstPct: nz ? 15 : 10, findings: kept.length, worstByBay: worst, ...(repair ? { repair: true } : {}), ...(second ? { second: 60000 } : {}),
+      gstPct: nz ? 15 : 10, findings: kept.length, worstByBay: worst, ...(repair ? { repair: true } : {}), ...(second ? { second: 60000 } : {}), ...(damage ? { damage: true } : {}),
     },
   };
 }
