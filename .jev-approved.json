@@ -1653,7 +1653,17 @@
   "sandbox/factory/jev/r9/R9-01389.md": "79ded42976c51c3034f423b0711fad49ffca749b8d82ea009524157df62aac67",
   "sandbox/factory/jev/r9/R9-01511.md": "2c88f9d8f2a6df77a06a8f5f3b25adf4c1d58509a124c693036403b630ca2c15",
   "sandbox/factory/jev/r9/R9-01785.md": "3dd5c19609468d1c353c053af918be4921d436472dd82bad9d919fa756ea7425",
-  "sandbox/factory/jev/r9/R9-01876.md": "c52b9b1f2edf98f3291d7a40606374950c925cde82dd2b23dd16d42e3fd0ee42"
+  "sandbox/factory/jev/r9/R9-01876.md": "c52b9b1f2edf98f3291d7a40606374950c925cde82dd2b23dd16d42e3fd0ee42",
+  "sandbox/factory/jev/r10/R10-06672.md": "fc96773ee3a53632ffb222f742ee56bbcb3ef488d55b0b2be107fbad2f4e4a81",
+  "sandbox/factory/jev/r10/R10-09043.md": "7663cad3f75ea9d051ef1c392f649c1fe148c85a7e68ec6f6f3f000de34b39b1",
+  "sandbox/factory/jev/r10/R10-09094.md": "708bddd748044228f0debed54fa5f737950e892adb6585907ad4b2032fea6fd3",
+  "sandbox/factory/jev/r10/R10-06643.md": "b2b2f20af67e30a17cc271bd327f75eb5f5410f9988272305d16ea8c7520d2cd",
+  "sandbox/factory/jev/r10/R10-05394.md": "b93481b34e7d0dde010c9d44baf20cf81ff05d75424ecc39c988f594565f4862",
+  "sandbox/factory/jev/r10/R10-09114.md": "08f077af7c4dc2bc2b1632e56d71ae18d537fc38623f2da1ce0b15f3803cb2f4",
+  "sandbox/factory/jev/r10/R10-09018.md": "20503127aed31fcbae7ca467b08542a4374b9a1e86e162c1630e0f2dba3d5e83",
+  "sandbox/factory/jev/r10/R10-06623.md": "6dc0b8ae398fb229a446b26bb5d4a7d85bb7ba3020b35c65672d73d351763018",
+  "sandbox/factory/jev/r10/R10-06598.md": "4cb4072779256fc3777096549477709abe23bc08bdea906aa44edfd67f61bbdc",
+  "sandbox/factory/jev/r10/R10-06570.md": "fb804d1aef8dc38e88191e010ecb42bcd431b85322070c640b865c0face18a7e"
  },
  "questions": {
   "rv-fix-urgency-a": {
