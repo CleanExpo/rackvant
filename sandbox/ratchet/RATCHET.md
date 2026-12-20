@@ -29,6 +29,9 @@ Real payments, real logins, real customer data, a production database, sending r
 | 2→3 | Catalogue v3 pinned: client's 7 design templates become the design system (DS-01..09) | 79/88 | bar raised | |
 | 3 | Three design builders on a shared component library (ui.js) | 88/88 | kept | Stable on 2 runs; judge openai/gpt-5.2 43/50 (was 37/50) |
 
+| 3→4 | Catalogue v4 pinned after the person's GO on security, real Xero/M365 test accounts and payroll | 88/108 | bar raised | Built on the factory loop's fixes (PR 5) |
+| 4 | Three builders: red-team security, production Xero and Graph adapters with strict mocks, payroll officer's audit | 108/108 | kept | Live calls to Xero/Graph not possible from this machine; smoke runner reports SKIPPED without test-account credentials |
+
 ## Result and handoff (budget of 3 rounds reached, 20 Dec 2026)
 
 - Metric: 9 capabilities → 88 (9.8x), across a catalogue that was raised twice (65 → 79 → 88).
