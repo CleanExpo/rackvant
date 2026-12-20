@@ -8,7 +8,7 @@
 // A fixed benchmark of --bench jobs (same seed every round) is re-run each round: that is the
 // before/after number that shows whether the CRM itself improved. Round jobs chase new faults.
 import { createServer } from 'node:http';
-import { readFile, writeFile, mkdir, appendFile, stat } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm, cp, stat } from 'node:fs/promises';
 import { existsSync, createWriteStream } from 'node:fs';
 import { resolve, join, extname } from 'node:path';
 import { execFileSync, execSync } from 'node:child_process';
@@ -27,7 +27,8 @@ const STATE = join(repo, 'sandbox/factory/state.json');
 await mkdir(OUT, { recursive: true }); await mkdir(RES, { recursive: true });
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
-const pub = resolve('public');
+// Serve a frozen copy, so the fixer can prepare the next fix while a round is still playing.
+const pub = join(OUT, 'public'); await rm(pub, { recursive: true, force: true }); await cp(resolve('public'), pub, { recursive: true });
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'); let file = resolve(pub, '.' + decodeURIComponent(url.pathname));
   if (!file.startsWith(pub)) { res.writeHead(403); return res.end(); }

@@ -1,0 +1,1779 @@
+{
+ "round": 1,
+ "commit": "1340e9c",
+ "at": "2026-12-20T12:33:56.545Z",
+ "minutes": 26.4,
+ "round_jobs": {
+  "jobs": 10000,
+  "passed": 6712,
+  "passRate": 0.6712,
+  "meanScore": 95.68,
+  "byTwist": {
+   "sub-quotes": {
+    "jobs": 504,
+    "failed": 146,
+    "failRate": 0.2897,
+    "meanScore": 96.09
+   },
+   "invoice-early": {
+    "jobs": 513,
+    "failed": 156,
+    "failRate": 0.3041,
+    "meanScore": 96.09
+   },
+   "rapid-findings": {
+    "jobs": 559,
+    "failed": 191,
+    "failRate": 0.3417,
+    "meanScore": 95.52
+   },
+   "same-bay-mixed": {
+    "jobs": 516,
+    "failed": 516,
+    "failRate": 1,
+    "meanScore": 90.06
+   },
+   "book-bad-date": {
+    "jobs": 537,
+    "failed": 188,
+    "failRate": 0.3501,
+    "meanScore": 95.42
+   },
+   "nz-customer": {
+    "jobs": 565,
+    "failed": 162,
+    "failRate": 0.2867,
+    "meanScore": 96.32
+   },
+   "invoice-twice": {
+    "jobs": 527,
+    "failed": 172,
+    "failRate": 0.3264,
+    "meanScore": 95.72
+   },
+   "inspector-invoices": {
+    "jobs": 546,
+    "failed": 178,
+    "failRate": 0.326,
+    "meanScore": 95.94
+   },
+   "book-before-quote": {
+    "jobs": 524,
+    "failed": 181,
+    "failRate": 0.3454,
+    "meanScore": 95.35
+   },
+   "finding-before-ack": {
+    "jobs": 525,
+    "failed": 165,
+    "failRate": 0.3143,
+    "meanScore": 95.78
+   },
+   "(none)": {
+    "jobs": 2574,
+    "failed": 448,
+    "failRate": 0.174,
+    "meanScore": 98.63
+   },
+   "submit-empty": {
+    "jobs": 538,
+    "failed": 172,
+    "failRate": 0.3197,
+    "meanScore": 96.44
+   },
+   "tiny-site": {
+    "jobs": 521,
+    "failed": 128,
+    "failRate": 0.2457,
+    "meanScore": 96.39
+   },
+   "hostile-text": {
+    "jobs": 541,
+    "failed": 178,
+    "failRate": 0.329,
+    "meanScore": 95.4
+   },
+   "inspector-approves": {
+    "jobs": 500,
+    "failed": 160,
+    "failRate": 0.32,
+    "meanScore": 95.94
+   },
+   "many-findings": {
+    "jobs": 538,
+    "failed": 534,
+    "failRate": 0.9926,
+    "meanScore": 90.14
+   },
+   "prestart-partial": {
+    "jobs": 532,
+    "failed": 165,
+    "failRate": 0.3102,
+    "meanScore": 96.07
+   },
+   "no-travel": {
+    "jobs": 528,
+    "failed": 151,
+    "failRate": 0.286,
+    "meanScore": 96.23
+   },
+   "skip-prestart": {
+    "jobs": 557,
+    "failed": 172,
+    "failRate": 0.3088,
+    "meanScore": 96.18
+   },
+   "big-site": {
+    "jobs": 532,
+    "failed": 532,
+    "failRate": 1,
+    "meanScore": 66.14
+   },
+   "not-paid": {
+    "jobs": 525,
+    "failed": 173,
+    "failRate": 0.3295,
+    "meanScore": 96.45
+   },
+   "return-resubmit": {
+    "jobs": 536,
+    "failed": 171,
+    "failRate": 0.319,
+    "meanScore": 96
+   },
+   "red-no-notice": {
+    "jobs": 566,
+    "failed": 209,
+    "failRate": 0.3693,
+    "meanScore": 95.41
+   },
+   "quote-twice": {
+    "jobs": 567,
+    "failed": 159,
+    "failRate": 0.2804,
+    "meanScore": 96.59
+   },
+   "unicode-text": {
+    "jobs": 553,
+    "failed": 181,
+    "failRate": 0.3273,
+    "meanScore": 95.88
+   },
+   "quote-zero": {
+    "jobs": 551,
+    "failed": 168,
+    "failRate": 0.3049,
+    "meanScore": 96.2
+   },
+   "customer-approves": {
+    "jobs": 515,
+    "failed": 165,
+    "failRate": 0.3204,
+    "meanScore": 96.26
+   },
+   "paid-early": {
+    "jobs": 519,
+    "failed": 519,
+    "failRate": 1,
+    "meanScore": 84.13
+   }
+  }
+ },
+ "benchmark": {
+  "jobs": 1000,
+  "passed": 649,
+  "passRate": 0.649,
+  "meanScore": 95.23,
+  "byTwist": {
+   "(none)": {
+    "jobs": 255,
+    "failed": 53,
+    "failRate": 0.2078,
+    "meanScore": 98.42
+   },
+   "paid-early": {
+    "jobs": 60,
+    "failed": 60,
+    "failRate": 1,
+    "meanScore": 84.03
+   },
+   "red-no-notice": {
+    "jobs": 62,
+    "failed": 21,
+    "failRate": 0.3387,
+    "meanScore": 96.87
+   },
+   "quote-zero": {
+    "jobs": 50,
+    "failed": 22,
+    "failRate": 0.44,
+    "meanScore": 93.46
+   },
+   "hostile-text": {
+    "jobs": 55,
+    "failed": 16,
+    "failRate": 0.2909,
+    "meanScore": 95.45
+   },
+   "sub-quotes": {
+    "jobs": 55,
+    "failed": 10,
+    "failRate": 0.1818,
+    "meanScore": 98.64
+   },
+   "unicode-text": {
+    "jobs": 57,
+    "failed": 20,
+    "failRate": 0.3509,
+    "meanScore": 95.11
+   },
+   "customer-approves": {
+    "jobs": 60,
+    "failed": 23,
+    "failRate": 0.3833,
+    "meanScore": 94.3
+   },
+   "big-site": {
+    "jobs": 64,
+    "failed": 64,
+    "failRate": 1,
+    "meanScore": 65.95
+   },
+   "inspector-approves": {
+    "jobs": 54,
+    "failed": 18,
+    "failRate": 0.3333,
+    "meanScore": 94.33
+   },
+   "submit-empty": {
+    "jobs": 56,
+    "failed": 19,
+    "failRate": 0.3393,
+    "meanScore": 96.5
+   },
+   "invoice-early": {
+    "jobs": 52,
+    "failed": 19,
+    "failRate": 0.3654,
+    "meanScore": 95.33
+   },
+   "invoice-twice": {
+    "jobs": 44,
+    "failed": 19,
+    "failRate": 0.4318,
+    "meanScore": 94.89
+   },
+   "not-paid": {
+    "jobs": 54,
+    "failed": 16,
+    "failRate": 0.2963,
+    "meanScore": 97.24
+   },
+   "quote-twice": {
+    "jobs": 60,
+    "failed": 23,
+    "failRate": 0.3833,
+    "meanScore": 94.48
+   },
+   "no-travel": {
+    "jobs": 53,
+    "failed": 20,
+    "failRate": 0.3774,
+    "meanScore": 94.91
+   },
+   "rapid-findings": {
+    "jobs": 54,
+    "failed": 21,
+    "failRate": 0.3889,
+    "meanScore": 95.57
+   },
+   "book-bad-date": {
+    "jobs": 62,
+    "failed": 29,
+    "failRate": 0.4677,
+    "meanScore": 93.45
+   },
+   "return-resubmit": {
+    "jobs": 52,
+    "failed": 19,
+    "failRate": 0.3654,
+    "meanScore": 94.48
+   },
+   "nz-customer": {
+    "jobs": 45,
+    "failed": 12,
+    "failRate": 0.2667,
+    "meanScore": 96.87
+   },
+   "same-bay-mixed": {
+    "jobs": 53,
+    "failed": 53,
+    "failRate": 1,
+    "meanScore": 90.47
+   },
+   "inspector-invoices": {
+    "jobs": 54,
+    "failed": 21,
+    "failRate": 0.3889,
+    "meanScore": 94.63
+   },
+   "skip-prestart": {
+    "jobs": 45,
+    "failed": 15,
+    "failRate": 0.3333,
+    "meanScore": 96.18
+   },
+   "tiny-site": {
+    "jobs": 53,
+    "failed": 16,
+    "failRate": 0.3019,
+    "meanScore": 94.7
+   },
+   "finding-before-ack": {
+    "jobs": 55,
+    "failed": 18,
+    "failRate": 0.3273,
+    "meanScore": 95.35
+   },
+   "prestart-partial": {
+    "jobs": 54,
+    "failed": 18,
+    "failRate": 0.3333,
+    "meanScore": 97.09
+   },
+   "many-findings": {
+    "jobs": 49,
+    "failed": 49,
+    "failRate": 1,
+    "meanScore": 88.71
+   },
+   "book-before-quote": {
+    "jobs": 55,
+    "failed": 14,
+    "failRate": 0.2545,
+    "meanScore": 95.93
+   }
+  }
+ },
+ "findings": [
+  {
+   "sig": "step:job-finding:inspector:ok-but-unchanged",
+   "check": "step",
+   "jobs": 3088,
+   "weight": 3,
+   "twists": {
+    "big-site": 3088,
+    "quote-twice": 114,
+    "sub-quotes": 139,
+    "paid-early": 150,
+    "not-paid": 58,
+    "finding-before-ack": 196,
+    "book-before-quote": 255,
+    "same-bay-mixed": 233,
+    "inspector-invoices": 104,
+    "unicode-text": 133,
+    "nz-customer": 69,
+    "invoice-twice": 143,
+    "skip-prestart": 90,
+    "quote-zero": 82,
+    "submit-empty": 49,
+    "red-no-notice": 112,
+    "rapid-findings": 156,
+    "tiny-site": 78,
+    "hostile-text": 224,
+    "inspector-approves": 134,
+    "book-bad-date": 202,
+    "return-resubmit": 165,
+    "prestart-partial": 124,
+    "no-travel": 98,
+    "invoice-early": 131,
+    "many-findings": 1300,
+    "customer-approves": 70
+   },
+   "examples": [
+    {
+     "job": "R1-00024",
+     "detail": "The pre-start is signed on the day of a booked inspection."
+    },
+    {
+     "job": "R1-00069",
+     "detail": "The pre-start is signed on the day of a booked inspection."
+    },
+    {
+     "job": "R1-00069",
+     "detail": "The pre-start is signed on the day of a booked inspection."
+    }
+   ],
+   "rank": 29191,
+   "jevUrgency": 2.151
+  },
+  {
+   "sig": "register-not-worst:red-shown-green",
+   "check": "register",
+   "jobs": 1063,
+   "weight": 3,
+   "twists": {
+    "same-bay-mixed": 473,
+    "book-bad-date": 67,
+    "book-before-quote": 62,
+    "nz-customer": 44,
+    "many-findings": 202,
+    "return-resubmit": 51,
+    "finding-before-ack": 59,
+    "inspector-approves": 59,
+    "invoice-early": 49,
+    "quote-zero": 58,
+    "sub-quotes": 42,
+    "customer-approves": 63,
+    "no-travel": 54,
+    "invoice-twice": 55,
+    "red-no-notice": 92,
+    "tiny-site": 59,
+    "paid-early": 49,
+    "quote-twice": 41,
+    "submit-empty": 56,
+    "rapid-findings": 60,
+    "unicode-text": 59,
+    "skip-prestart": 53,
+    "not-paid": 51,
+    "prestart-partial": 56,
+    "hostile-text": 62,
+    "inspector-invoices": 64
+   },
+   "examples": [
+    {
+     "job": "R1-00001",
+     "detail": "RV-WET8-R01-B01"
+    },
+    {
+     "job": "R1-00004",
+     "detail": "RV-GEE1-R01-B01"
+    },
+    {
+     "job": "R1-00006",
+     "detail": "RV-GEE3-R01-B01"
+    }
+   ],
+   "rank": 11142,
+   "jevUrgency": 2.494
+  },
+  {
+   "sig": "crash:job-paid:owner",
+   "check": "crash",
+   "jobs": 519,
+   "weight": 5,
+   "twists": {
+    "paid-early": 519,
+    "big-site": 31,
+    "no-travel": 24,
+    "inspector-invoices": 26,
+    "tiny-site": 24,
+    "prestart-partial": 26,
+    "quote-zero": 29,
+    "same-bay-mixed": 22,
+    "book-bad-date": 24,
+    "quote-twice": 24,
+    "unicode-text": 25,
+    "invoice-twice": 30,
+    "inspector-approves": 18,
+    "rapid-findings": 21,
+    "book-before-quote": 26,
+    "red-no-notice": 27,
+    "skip-prestart": 25,
+    "finding-before-ack": 18,
+    "not-paid": 28,
+    "invoice-early": 17,
+    "nz-customer": 34,
+    "return-resubmit": 24,
+    "many-findings": 23,
+    "submit-empty": 31,
+    "hostile-text": 19,
+    "customer-approves": 17,
+    "sub-quotes": 22
+   },
+   "examples": [
+    {
+     "job": "R1-00028",
+     "detail": "Cannot set properties of null (setting 'state')"
+    },
+    {
+     "job": "R1-00032",
+     "detail": "Cannot set properties of null (setting 'state')"
+    },
+    {
+     "job": "R1-00045",
+     "detail": "Cannot set properties of null (setting 'state')"
+    }
+   ],
+   "rank": 9215,
+   "jevUrgency": 2.551
+  },
+  {
+   "sig": "register-not-worst:amber-shown-green",
+   "check": "register",
+   "jobs": 958,
+   "weight": 3,
+   "twists": {
+    "red-no-notice": 34,
+    "inspector-approves": 48,
+    "return-resubmit": 57,
+    "sub-quotes": 47,
+    "unicode-text": 61,
+    "customer-approves": 46,
+    "quote-zero": 49,
+    "inspector-invoices": 50,
+    "many-findings": 203,
+    "book-bad-date": 50,
+    "book-before-quote": 49,
+    "submit-empty": 54,
+    "no-travel": 40,
+    "quote-twice": 53,
+    "invoice-twice": 47,
+    "paid-early": 41,
+    "same-bay-mixed": 9,
+    "prestart-partial": 48,
+    "invoice-early": 52,
+    "rapid-findings": 57,
+    "not-paid": 67,
+    "finding-before-ack": 40,
+    "tiny-site": 9,
+    "skip-prestart": 55,
+    "hostile-text": 42,
+    "nz-customer": 37
+   },
+   "examples": [
+    {
+     "job": "R1-00055",
+     "detail": "RV-DER2-R02-B11"
+    },
+    {
+     "job": "R1-00067",
+     "detail": "RV-BER4-R01-B02"
+    },
+    {
+     "job": "R1-00074",
+     "detail": "RV-DER1-R01-B07"
+    }
+   ],
+   "rank": 9165,
+   "jevUrgency": 2.189
+  },
+  {
+   "sig": "final-stage:quoted",
+   "check": "stage",
+   "jobs": 532,
+   "weight": 5,
+   "twists": {
+    "big-site": 532,
+    "quote-twice": 20,
+    "sub-quotes": 26,
+    "paid-early": 31,
+    "not-paid": 14,
+    "finding-before-ack": 31,
+    "book-before-quote": 32,
+    "same-bay-mixed": 27,
+    "inspector-invoices": 25,
+    "unicode-text": 26,
+    "nz-customer": 23,
+    "invoice-twice": 28,
+    "skip-prestart": 24,
+    "quote-zero": 22,
+    "submit-empty": 14,
+    "red-no-notice": 29,
+    "rapid-findings": 35,
+    "tiny-site": 29,
+    "hostile-text": 37,
+    "inspector-approves": 24,
+    "book-bad-date": 32,
+    "return-resubmit": 25,
+    "prestart-partial": 24,
+    "no-travel": 25,
+    "invoice-early": 26,
+    "many-findings": 26,
+    "customer-approves": 20
+   },
+   "examples": [
+    {
+     "job": "R1-00024",
+     "detail": "expected invoiced"
+    },
+    {
+     "job": "R1-00069",
+     "detail": "expected invoiced"
+    },
+    {
+     "job": "R1-00028",
+     "detail": "expected invoiced"
+    }
+   ],
+   "rank": 8382,
+   "jevUrgency": 2.151
+  },
+  {
+   "sig": "finding-count-wrong",
+   "check": "stage",
+   "jobs": 532,
+   "weight": 5,
+   "twists": {
+    "big-site": 532,
+    "quote-twice": 20,
+    "sub-quotes": 26,
+    "paid-early": 31,
+    "not-paid": 14,
+    "finding-before-ack": 31,
+    "book-before-quote": 32,
+    "same-bay-mixed": 27,
+    "inspector-invoices": 25,
+    "unicode-text": 26,
+    "nz-customer": 23,
+    "invoice-twice": 28,
+    "skip-prestart": 24,
+    "quote-zero": 22,
+    "submit-empty": 14,
+    "red-no-notice": 29,
+    "rapid-findings": 35,
+    "tiny-site": 29,
+    "hostile-text": 37,
+    "inspector-approves": 24,
+    "book-bad-date": 32,
+    "return-resubmit": 25,
+    "prestart-partial": 24,
+    "no-travel": 25,
+    "invoice-early": 26,
+    "many-findings": 26,
+    "customer-approves": 20
+   },
+   "examples": [
+    {
+     "job": "R1-00024",
+     "detail": "0 vs 1"
+    },
+    {
+     "job": "R1-00069",
+     "detail": "0 vs 2"
+    },
+    {
+     "job": "R1-00028",
+     "detail": "0 vs 4"
+    }
+   ],
+   "rank": 8382,
+   "jevUrgency": 2.151
+  },
+  {
+   "sig": "crash:job-paid:office",
+   "check": "crash",
+   "jobs": 518,
+   "weight": 5,
+   "twists": {
+    "big-site": 518,
+    "quote-twice": 20,
+    "sub-quotes": 25,
+    "paid-early": 31,
+    "book-before-quote": 32,
+    "finding-before-ack": 29,
+    "same-bay-mixed": 27,
+    "inspector-invoices": 23,
+    "unicode-text": 26,
+    "nz-customer": 23,
+    "invoice-twice": 28,
+    "skip-prestart": 24,
+    "quote-zero": 21,
+    "submit-empty": 13,
+    "red-no-notice": 27,
+    "rapid-findings": 33,
+    "tiny-site": 29,
+    "hostile-text": 37,
+    "inspector-approves": 24,
+    "book-bad-date": 32,
+    "return-resubmit": 25,
+    "prestart-partial": 24,
+    "no-travel": 25,
+    "invoice-early": 26,
+    "many-findings": 26,
+    "customer-approves": 20
+   },
+   "examples": [
+    {
+     "job": "R1-00024",
+     "detail": "Cannot set properties of null (setting 'state')"
+    },
+    {
+     "job": "R1-00069",
+     "detail": "Cannot set properties of null (setting 'state')"
+    },
+    {
+     "job": "R1-00028",
+     "detail": "Cannot set properties of null (setting 'state')"
+    }
+   ],
+   "rank": 8161,
+   "jevUrgency": 2.151
+  },
+  {
+   "sig": "not-marked-paid",
+   "check": "stage",
+   "jobs": 518,
+   "weight": 5,
+   "twists": {
+    "big-site": 518,
+    "quote-twice": 20,
+    "sub-quotes": 25,
+    "paid-early": 31,
+    "book-before-quote": 32,
+    "finding-before-ack": 29,
+    "same-bay-mixed": 27,
+    "inspector-invoices": 23,
+    "unicode-text": 26,
+    "nz-customer": 23,
+    "invoice-twice": 28,
+    "skip-prestart": 24,
+    "quote-zero": 21,
+    "submit-empty": 13,
+    "red-no-notice": 27,
+    "rapid-findings": 33,
+    "tiny-site": 29,
+    "hostile-text": 37,
+    "inspector-approves": 24,
+    "book-bad-date": 32,
+    "return-resubmit": 25,
+    "prestart-partial": 24,
+    "no-travel": 25,
+    "invoice-early": 26,
+    "many-findings": 26,
+    "customer-approves": 20
+   },
+   "examples": [
+    {
+     "job": "R1-00024",
+     "detail": "no invoice"
+    },
+    {
+     "job": "R1-00069",
+     "detail": "no invoice"
+    },
+    {
+     "job": "R1-00028",
+     "detail": "no invoice"
+    }
+   ],
+   "rank": 8161,
+   "jevUrgency": 2.151
+  },
+  {
+   "sig": "crash:finding-notice:inspector",
+   "check": "crash",
+   "jobs": 485,
+   "weight": 5,
+   "twists": {
+    "quote-twice": 17,
+    "big-site": 485,
+    "sub-quotes": 35,
+    "same-bay-mixed": 57,
+    "inspector-invoices": 12,
+    "paid-early": 26,
+    "unicode-text": 21,
+    "skip-prestart": 16,
+    "quote-zero": 19,
+    "red-no-notice": 33,
+    "rapid-findings": 27,
+    "tiny-site": 14,
+    "hostile-text": 35,
+    "no-travel": 8,
+    "invoice-early": 16,
+    "nz-customer": 8,
+    "inspector-approves": 22,
+    "many-findings": 208,
+    "book-before-quote": 34,
+    "customer-approves": 18,
+    "finding-before-ack": 19,
+    "return-resubmit": 20,
+    "submit-empty": 7,
+    "not-paid": 11,
+    "prestart-partial": 21,
+    "book-bad-date": 33,
+    "invoice-twice": 20
+   },
+   "examples": [
+    {
+     "job": "R1-00069",
+     "detail": "Cannot read properties of undefined (reading 'assetId')"
+    },
+    {
+     "job": "R1-00191",
+     "detail": "Cannot read properties of undefined (reading 'assetId')"
+    },
+    {
+     "job": "R1-00151",
+     "detail": "Cannot read properties of undefined (reading 'assetId')"
+    }
+   ],
+   "rank": 7641,
+   "jevUrgency": 2.151
+  },
+  {
+   "sig": "step:job-submit:inspector:ok-but-unchanged",
+   "check": "step",
+   "jobs": 557,
+   "weight": 3,
+   "twists": {
+    "big-site": 557,
+    "quote-twice": 21,
+    "sub-quotes": 26,
+    "paid-early": 33,
+    "not-paid": 14,
+    "finding-before-ack": 31,
+    "book-before-quote": 33,
+    "same-bay-mixed": 27,
+    "inspector-invoices": 25,
+    "unicode-text": 27,
+    "nz-customer": 23,
+    "invoice-twice": 29,
+    "skip-prestart": 25,
+    "quote-zero": 23,
+    "submit-empty": 15,
+    "red-no-notice": 29,
+    "rapid-findings": 36,
+    "tiny-site": 30,
+    "hostile-text": 38,
+    "inspector-approves": 24,
+    "book-bad-date": 33,
+    "return-resubmit": 50,
+    "prestart-partial": 24,
+    "no-travel": 27,
+    "invoice-early": 26,
+    "many-findings": 28,
+    "customer-approves": 21
+   },
+   "examples": [
+    {
+     "job": "R1-00024",
+     "detail": "Complete the site-preparation record first."
+    },
+    {
+     "job": "R1-00069",
+     "detail": "Complete the site-preparation record first."
+    },
+    {
+     "job": "R1-00028",
+     "detail": "Complete the site-preparation record first."
+    }
+   ],
+   "rank": 5265,
+   "jevUrgency": 2.151
+  },
+  {
+   "sig": "step:job-book:owner:ok-but-unchanged",
+   "check": "step",
+   "jobs": 532,
+   "weight": 3,
+   "twists": {
+    "big-site": 532,
+    "quote-twice": 20,
+    "sub-quotes": 26,
+    "paid-early": 31,
+    "not-paid": 14,
+    "finding-before-ack": 31,
+    "book-before-quote": 32,
+    "same-bay-mixed": 27,
+    "inspector-invoices": 25,
+    "unicode-text": 26,
+    "nz-customer": 23,
+    "invoice-twice": 28,
+    "skip-prestart": 24,
+    "quote-zero": 22,
+    "submit-empty": 14,
+    "red-no-notice": 29,
+    "rapid-findings": 35,
+    "tiny-site": 29,
+    "hostile-text": 37,
+    "inspector-approves": 24,
+    "book-bad-date": 32,
+    "return-resubmit": 25,
+    "prestart-partial": 24,
+    "no-travel": 25,
+    "invoice-early": 26,
+    "many-findings": 26,
+    "customer-approves": 20
+   },
+   "examples": [
+    {
+     "job": "R1-00024",
+     "detail": ""
+    },
+    {
+     "job": "R1-00069",
+     "detail": ""
+    },
+    {
+     "job": "R1-00028",
+     "detail": ""
+    }
+   ],
+   "rank": 5029,
+   "jevUrgency": 2.151
+  },
+  {
+   "sig": "step:job-ack:inspector:ok-but-unchanged",
+   "check": "step",
+   "jobs": 532,
+   "weight": 3,
+   "twists": {
+    "big-site": 532,
+    "quote-twice": 20,
+    "sub-quotes": 26,
+    "paid-early": 31,
+    "not-paid": 14,
+    "finding-before-ack": 31,
+    "book-before-quote": 32,
+    "same-bay-mixed": 27,
+    "inspector-invoices": 25,
+    "unicode-text": 26,
+    "nz-customer": 23,
+    "invoice-twice": 28,
+    "skip-prestart": 24,
+    "quote-zero": 22,
+    "submit-empty": 14,
+    "red-no-notice": 29,
+    "rapid-findings": 35,
+    "tiny-site": 29,
+    "hostile-text": 37,
+    "inspector-approves": 24,
+    "book-bad-date": 32,
+    "return-resubmit": 25,
+    "prestart-partial": 24,
+    "no-travel": 25,
+    "invoice-early": 26,
+    "many-findings": 26,
+    "customer-approves": 20
+   },
+   "examples": [
+    {
+     "job": "R1-00024",
+     "detail": "Book the inspection before recording the reply."
+    },
+    {
+     "job": "R1-00069",
+     "detail": "Book the inspection before recording the reply."
+    },
+    {
+     "job": "R1-00028",
+     "detail": "Book the inspection before recording the reply."
+    }
+   ],
+   "rank": 5029,
+   "jevUrgency": 2.151
+  },
+  {
+   "sig": "step:prestart-sign:inspector:ok-but-unchanged",
+   "check": "step",
+   "jobs": 532,
+   "weight": 3,
+   "twists": {
+    "big-site": 532,
+    "quote-twice": 20,
+    "sub-quotes": 26,
+    "paid-early": 31,
+    "not-paid": 14,
+    "finding-before-ack": 31,
+    "book-before-quote": 32,
+    "same-bay-mixed": 27,
+    "inspector-invoices": 25,
+    "unicode-text": 26,
+    "nz-customer": 23,
+    "invoice-twice": 28,
+    "skip-prestart": 24,
+    "quote-zero": 22,
+    "submit-empty": 14,
+    "red-no-notice": 29,
+    "rapid-findings": 35,
+    "tiny-site": 29,
+    "hostile-text": 37,
+    "inspector-approves": 24,
+    "book-bad-date": 32,
+    "return-resubmit": 25,
+    "prestart-partial": 24,
+    "no-travel": 25,
+    "invoice-early": 26,
+    "many-findings": 26,
+    "customer-approves": 20
+   },
+   "examples": [
+    {
+     "job": "R1-00024",
+     "detail": "The pre-start is signed on the day of a booked inspection."
+    },
+    {
+     "job": "R1-00069",
+     "detail": "The pre-start is signed on the day of a booked inspection."
+    },
+    {
+     "job": "R1-00028",
+     "detail": "The pre-start is signed on the day of a booked inspection."
+    }
+   ],
+   "rank": 5029,
+   "jevUrgency": 2.151
+  },
+  {
+   "sig": "step:job-invoice:office:ok-but-unchanged",
+   "check": "step",
+   "jobs": 532,
+   "weight": 3,
+   "twists": {
+    "big-site": 532,
+    "quote-twice": 20,
+    "sub-quotes": 26,
+    "paid-early": 31,
+    "not-paid": 14,
+    "finding-before-ack": 31,
+    "book-before-quote": 32,
+    "same-bay-mixed": 27,
+    "inspector-invoices": 25,
+    "unicode-text": 26,
+    "nz-customer": 23,
+    "invoice-twice": 28,
+    "skip-prestart": 24,
+    "quote-zero": 22,
+    "submit-empty": 14,
+    "red-no-notice": 29,
+    "rapid-findings": 35,
+    "tiny-site": 29,
+    "hostile-text": 37,
+    "inspector-approves": 24,
+    "book-bad-date": 32,
+    "return-resubmit": 25,
+    "prestart-partial": 24,
+    "no-travel": 25,
+    "invoice-early": 26,
+    "many-findings": 26,
+    "customer-approves": 20
+   },
+   "examples": [
+    {
+     "job": "R1-00024",
+     "detail": "A human must approve the report before drafting an invoice."
+    },
+    {
+     "job": "R1-00069",
+     "detail": "A human must approve the report before drafting an invoice."
+    },
+    {
+     "job": "R1-00028",
+     "detail": "A human must approve the report before drafting an invoice."
+    }
+   ],
+   "rank": 5029,
+   "jevUrgency": 2.151
+  },
+  {
+   "sig": "register-not-worst:red-shown-amber",
+   "check": "register",
+   "jobs": 282,
+   "weight": 3,
+   "twists": {
+    "sub-quotes": 11,
+    "return-resubmit": 15,
+    "red-no-notice": 30,
+    "prestart-partial": 12,
+    "customer-approves": 15,
+    "skip-prestart": 15,
+    "book-before-quote": 13,
+    "many-findings": 103,
+    "quote-twice": 22,
+    "rapid-findings": 16,
+    "hostile-text": 16,
+    "quote-zero": 12,
+    "inspector-approves": 14,
+    "nz-customer": 19,
+    "inspector-invoices": 15,
+    "invoice-early": 11,
+    "book-bad-date": 12,
+    "not-paid": 18,
+    "submit-empty": 15,
+    "unicode-text": 14,
+    "finding-before-ack": 15,
+    "paid-early": 12,
+    "invoice-twice": 13,
+    "no-travel": 10,
+    "tiny-site": 5,
+    "same-bay-mixed": 7
+   },
+   "examples": [
+    {
+     "job": "R1-00073",
+     "detail": "RV-KEW0-R02-B03"
+    },
+    {
+     "job": "R1-00042",
+     "detail": "RV-FYS4-R03-B01"
+    },
+    {
+     "job": "R1-00101",
+     "detail": "RV-WET8-R02-B05"
+    }
+   ],
+   "rank": 2689,
+   "jevUrgency": 2.178
+  },
+  {
+   "sig": "step:job-approve:owner:ok-but-unchanged",
+   "check": "step",
+   "jobs": 277,
+   "weight": 3,
+   "twists": {
+    "big-site": 277,
+    "quote-twice": 9,
+    "sub-quotes": 12,
+    "same-bay-mixed": 16,
+    "inspector-invoices": 14,
+    "paid-early": 17,
+    "unicode-text": 15,
+    "red-no-notice": 13,
+    "rapid-findings": 19,
+    "hostile-text": 21,
+    "return-resubmit": 13,
+    "book-bad-date": 18,
+    "book-before-quote": 17,
+    "invoice-early": 13,
+    "nz-customer": 8,
+    "inspector-approves": 14,
+    "many-findings": 18,
+    "customer-approves": 14,
+    "finding-before-ack": 16,
+    "skip-prestart": 15,
+    "submit-empty": 8,
+    "tiny-site": 13,
+    "invoice-twice": 14,
+    "prestart-partial": 11,
+    "no-travel": 13,
+    "quote-zero": 6,
+    "not-paid": 5
+   },
+   "examples": [
+    {
+     "job": "R1-00024",
+     "detail": "Submit the report for review before approval."
+    },
+    {
+     "job": "R1-00069",
+     "detail": "Submit the report for review before approval."
+    },
+    {
+     "job": "R1-00191",
+     "detail": "Submit the report for review before approval."
+    }
+   ],
+   "rank": 2604,
+   "jevUrgency": 2.134
+  },
+  {
+   "sig": "step:job-approve:office:ok-but-unchanged",
+   "check": "step",
+   "jobs": 255,
+   "weight": 3,
+   "twists": {
+    "paid-early": 14,
+    "big-site": 255,
+    "not-paid": 9,
+    "finding-before-ack": 15,
+    "book-before-quote": 15,
+    "nz-customer": 15,
+    "invoice-twice": 14,
+    "skip-prestart": 9,
+    "quote-zero": 16,
+    "submit-empty": 6,
+    "rapid-findings": 16,
+    "tiny-site": 16,
+    "hostile-text": 16,
+    "quote-twice": 11,
+    "unicode-text": 11,
+    "inspector-approves": 10,
+    "book-bad-date": 14,
+    "return-resubmit": 12,
+    "sub-quotes": 14,
+    "prestart-partial": 13,
+    "no-travel": 12,
+    "invoice-early": 13,
+    "red-no-notice": 16,
+    "many-findings": 8,
+    "same-bay-mixed": 11,
+    "inspector-invoices": 11,
+    "customer-approves": 6
+   },
+   "examples": [
+    {
+     "job": "R1-00028",
+     "detail": "Submit the report for review before approval."
+    },
+    {
+     "job": "R1-00141",
+     "detail": "Submit the report for review before approval."
+    },
+    {
+     "job": "R1-00175",
+     "detail": "Submit the report for review before approval."
+    }
+   ],
+   "rank": 2438,
+   "jevUrgency": 2.187
+  },
+  {
+   "sig": "step:job-return:office:ok-but-unchanged",
+   "check": "step",
+   "jobs": 25,
+   "weight": 3,
+   "twists": {
+    "book-bad-date": 1,
+    "big-site": 25,
+    "return-resubmit": 25,
+    "paid-early": 2,
+    "no-travel": 2,
+    "book-before-quote": 1,
+    "submit-empty": 1,
+    "rapid-findings": 1,
+    "skip-prestart": 1,
+    "many-findings": 2,
+    "quote-twice": 1,
+    "hostile-text": 1,
+    "tiny-site": 1,
+    "quote-zero": 1,
+    "customer-approves": 1,
+    "invoice-twice": 1,
+    "unicode-text": 1
+   },
+   "examples": [
+    {
+     "job": "R1-00463",
+     "detail": "Only reports in review can be returned."
+    },
+    {
+     "job": "R1-00514",
+     "detail": "Only reports in review can be returned."
+    },
+    {
+     "job": "R1-00684",
+     "detail": "Only reports in review can be returned."
+    }
+   ],
+   "rank": 225,
+   "jevUrgency": 1.995
+  },
+  {
+   "sig": "slow-step:job-book",
+   "check": "speed",
+   "jobs": 30,
+   "weight": 1,
+   "twists": {
+    "nz-customer": 2,
+    "tiny-site": 2,
+    "many-findings": 1,
+    "return-resubmit": 3,
+    "quote-zero": 2,
+    "quote-twice": 2,
+    "inspector-approves": 2,
+    "invoice-twice": 2,
+    "book-before-quote": 4,
+    "same-bay-mixed": 3,
+    "red-no-notice": 2,
+    "submit-empty": 3,
+    "finding-before-ack": 2,
+    "not-paid": 2,
+    "invoice-early": 1,
+    "no-travel": 2,
+    "big-site": 1,
+    "book-bad-date": 3,
+    "prestart-partial": 2,
+    "inspector-invoices": 1
+   },
+   "examples": [
+    {
+     "job": "R1-00002",
+     "detail": "1187 ms"
+    },
+    {
+     "job": "R1-00098",
+     "detail": "402 ms"
+    },
+    {
+     "job": "R1-00923",
+     "detail": "772 ms"
+    }
+   ],
+   "rank": 66,
+   "jevUrgency": 1.204
+  },
+  {
+   "sig": "slow-step:job-finding",
+   "check": "speed",
+   "jobs": 26,
+   "weight": 1,
+   "twists": {
+    "rapid-findings": 3,
+    "inspector-approves": 3,
+    "book-bad-date": 1,
+    "sub-quotes": 2,
+    "many-findings": 15,
+    "red-no-notice": 1,
+    "invoice-twice": 1,
+    "unicode-text": 1,
+    "customer-approves": 2,
+    "return-resubmit": 4,
+    "nz-customer": 1,
+    "no-travel": 1,
+    "paid-early": 3,
+    "not-paid": 1,
+    "skip-prestart": 2,
+    "hostile-text": 1,
+    "finding-before-ack": 3,
+    "quote-twice": 3,
+    "inspector-invoices": 1,
+    "submit-empty": 2,
+    "quote-zero": 2
+   },
+   "examples": [
+    {
+     "job": "R1-01310",
+     "detail": "655 ms"
+    },
+    {
+     "job": "R1-01611",
+     "detail": "842 ms"
+    },
+    {
+     "job": "R1-01737",
+     "detail": "704 ms"
+    }
+   ],
+   "rank": 66,
+   "jevUrgency": 1.539
+  },
+  {
+   "sig": "invoice-total-inc-gst-wrong",
+   "check": "gst",
+   "jobs": 4,
+   "weight": 4,
+   "twists": {
+    "nz-customer": 4,
+    "submit-empty": 1,
+    "hostile-text": 4,
+    "customer-approves": 1
+   },
+   "examples": [
+    {
+     "job": "R1-03381"
+    },
+    {
+     "job": "R1-04104"
+    },
+    {
+     "job": "R1-08496"
+    }
+   ],
+   "rank": 59,
+   "jevUrgency": 2.694
+  },
+  {
+   "sig": "slow-step:inbox-lead",
+   "check": "speed",
+   "jobs": 11,
+   "weight": 1,
+   "twists": {
+    "nz-customer": 1,
+    "inspector-approves": 2,
+    "tiny-site": 1,
+    "red-no-notice": 1,
+    "submit-empty": 2,
+    "skip-prestart": 1,
+    "hostile-text": 1,
+    "finding-before-ack": 1,
+    "rapid-findings": 1,
+    "prestart-partial": 2,
+    "not-paid": 1,
+    "same-bay-mixed": 1,
+    "invoice-twice": 1,
+    "sub-quotes": 1,
+    "paid-early": 1,
+    "invoice-early": 1,
+    "customer-approves": 2,
+    "unicode-text": 1
+   },
+   "examples": [
+    {
+     "job": "R1-04334",
+     "detail": "769 ms"
+    },
+    {
+     "job": "R1-04309",
+     "detail": "644 ms"
+    },
+    {
+     "job": "R1-04403",
+     "detail": "533 ms"
+    }
+   ],
+   "rank": 26,
+   "jevUrgency": 1.385
+  },
+  {
+   "sig": "slow-step:finding-notice",
+   "check": "speed",
+   "jobs": 9,
+   "weight": 1,
+   "twists": {
+    "submit-empty": 1,
+    "many-findings": 6,
+    "book-bad-date": 1,
+    "invoice-early": 1,
+    "paid-early": 2,
+    "customer-approves": 1,
+    "hostile-text": 1,
+    "prestart-partial": 1,
+    "nz-customer": 1,
+    "no-travel": 1,
+    "inspector-approves": 1
+   },
+   "examples": [
+    {
+     "job": "R1-01261",
+     "detail": "429 ms"
+    },
+    {
+     "job": "R1-01668",
+     "detail": "618 ms"
+    },
+    {
+     "job": "R1-04353",
+     "detail": "3713 ms"
+    }
+   ],
+   "rank": 26,
+   "jevUrgency": 1.854
+  },
+  {
+   "sig": "slow-step:convert-lead",
+   "check": "speed",
+   "jobs": 8,
+   "weight": 1,
+   "twists": {
+    "rapid-findings": 1,
+    "hostile-text": 1,
+    "invoice-early": 1,
+    "quote-twice": 2,
+    "customer-approves": 1,
+    "invoice-twice": 1,
+    "finding-before-ack": 1
+   },
+   "examples": [
+    {
+     "job": "R1-04402",
+     "detail": "437 ms"
+    },
+    {
+     "job": "R1-04378",
+     "detail": "482 ms"
+    },
+    {
+     "job": "R1-04547",
+     "detail": "598 ms"
+    }
+   ],
+   "rank": 17,
+   "jevUrgency": 1.128
+  },
+  {
+   "sig": "slow-step:job-ack",
+   "check": "speed",
+   "jobs": 7,
+   "weight": 1,
+   "twists": {
+    "nz-customer": 3,
+    "skip-prestart": 1,
+    "red-no-notice": 1,
+    "invoice-twice": 1,
+    "finding-before-ack": 1,
+    "rapid-findings": 3,
+    "quote-twice": 1,
+    "book-bad-date": 1,
+    "many-findings": 1
+   },
+   "examples": [
+    {
+     "job": "R1-01288",
+     "detail": "481 ms"
+    },
+    {
+     "job": "R1-01329",
+     "detail": "620 ms"
+    },
+    {
+     "job": "R1-06974",
+     "detail": "1097 ms"
+    }
+   ],
+   "rank": 14,
+   "jevUrgency": 1.044
+  },
+  {
+   "sig": "slow-step:job-quote",
+   "check": "speed",
+   "jobs": 5,
+   "weight": 1,
+   "twists": {
+    "hostile-text": 1,
+    "prestart-partial": 1,
+    "red-no-notice": 1,
+    "book-bad-date": 2,
+    "quote-twice": 1
+   },
+   "examples": [
+    {
+     "job": "R1-01078",
+     "detail": "512 ms"
+    },
+    {
+     "job": "R1-01801",
+     "detail": "668 ms"
+    },
+    {
+     "job": "R1-01872",
+     "detail": "531 ms"
+    }
+   ],
+   "rank": 11,
+   "jevUrgency": 1.29
+  },
+  {
+   "sig": "slow-step:prestart-sign",
+   "check": "speed",
+   "jobs": 4,
+   "weight": 1,
+   "twists": {
+    "quote-zero": 1,
+    "prestart-partial": 1,
+    "red-no-notice": 1,
+    "finding-before-ack": 1,
+    "hostile-text": 1,
+    "invoice-early": 1
+   },
+   "examples": [
+    {
+     "job": "R1-01021",
+     "detail": "485 ms"
+    },
+    {
+     "job": "R1-01249",
+     "detail": "598 ms"
+    },
+    {
+     "job": "R1-01684",
+     "detail": "449 ms"
+    }
+   ],
+   "rank": 11,
+   "jevUrgency": 1.817
+  },
+  {
+   "sig": "slow-step:job-paid",
+   "check": "speed",
+   "jobs": 3,
+   "weight": 1,
+   "twists": {
+    "unicode-text": 2,
+    "skip-prestart": 2,
+    "invoice-early": 1,
+    "rapid-findings": 1
+   },
+   "examples": [
+    {
+     "job": "R1-04589",
+     "detail": "408 ms"
+    },
+    {
+     "job": "R1-07008",
+     "detail": "668 ms"
+    },
+    {
+     "job": "R1-09205",
+     "detail": "831 ms"
+    }
+   ],
+   "rank": 9,
+   "jevUrgency": 2.115
+  },
+  {
+   "sig": "slow-step:job-approve",
+   "check": "speed",
+   "jobs": 3,
+   "weight": 1,
+   "twists": {
+    "inspector-invoices": 1,
+    "red-no-notice": 1
+   },
+   "examples": [
+    {
+     "job": "R1-01056",
+     "detail": "1327 ms"
+    },
+    {
+     "job": "R1-08595",
+     "detail": "584 ms"
+    },
+    {
+     "job": "R1-09187",
+     "detail": "879 ms"
+    }
+   ],
+   "rank": 7,
+   "jevUrgency": 1.21
+  },
+  {
+   "sig": "slow-step:job-invoice",
+   "check": "speed",
+   "jobs": 2,
+   "weight": 1,
+   "twists": {
+    "book-bad-date": 1,
+    "return-resubmit": 1,
+    "tiny-site": 1
+   },
+   "examples": [
+    {
+     "job": "R1-06949",
+     "detail": "1446 ms"
+    },
+    {
+     "job": "R1-08622",
+     "detail": "583 ms"
+    }
+   ],
+   "rank": 4,
+   "jevUrgency": 1.085
+  },
+  {
+   "sig": "slow-step:job-submit",
+   "check": "speed",
+   "jobs": 3,
+   "weight": 1,
+   "twists": {
+    "many-findings": 1,
+    "book-before-quote": 2,
+    "paid-early": 1,
+    "sub-quotes": 1,
+    "customer-approves": 1
+   },
+   "examples": [
+    {
+     "job": "R1-01769",
+     "detail": "419 ms"
+    },
+    {
+     "job": "R1-01809",
+     "detail": "415 ms"
+    },
+    {
+     "job": "R1-04372",
+     "detail": "406 ms"
+    }
+   ],
+   "rank": 3
+  }
+ ],
+ "jev": {
+  "cards": 250,
+  "answered": 250,
+  "unavailable": 0,
+  "unstable": 0,
+  "top": [
+   {
+    "id": "R1-02458",
+    "urgency": 2.895,
+    "spread": 0.009999999999999787,
+    "n": 2
+   },
+   {
+    "id": "R1-00305",
+    "urgency": 2.85,
+    "spread": 0.040000000000000036,
+    "n": 2
+   },
+   {
+    "id": "R1-02206",
+    "urgency": 2.835,
+    "spread": 0.04999999999999982,
+    "n": 2
+   },
+   {
+    "id": "R1-02912",
+    "urgency": 2.8150000000000004,
+    "spread": 0.029999999999999805,
+    "n": 2
+   },
+   {
+    "id": "R1-03243",
+    "urgency": 2.805,
+    "spread": 0.03000000000000025,
+    "n": 2
+   },
+   {
+    "id": "R1-01448",
+    "urgency": 2.8049999999999997,
+    "spread": 0.050000000000000266,
+    "n": 2
+   },
+   {
+    "id": "R1-01493",
+    "urgency": 2.8,
+    "spread": 0.04000000000000048,
+    "n": 2
+   },
+   {
+    "id": "R1-05460",
+    "urgency": 2.8,
+    "spread": 0.12000000000000055,
+    "n": 2
+   },
+   {
+    "id": "R1-06477",
+    "urgency": 2.8,
+    "spread": 0.020000000000000018,
+    "n": 2
+   },
+   {
+    "id": "R1-02616",
+    "urgency": 2.7750000000000004,
+    "spread": 0.1299999999999999,
+    "n": 2
+   }
+  ]
+ },
+ "nextWeights": {
+  "nz-customer": 1.641,
+  "big-site": 4.499,
+  "tiny-site": 1.483,
+  "hostile-text": 1.813,
+  "unicode-text": 1.805,
+  "quote-zero": 1.716,
+  "quote-twice": 1.615,
+  "book-bad-date": 1.899,
+  "book-before-quote": 1.882,
+  "finding-before-ack": 1.757,
+  "red-no-notice": 1.971,
+  "submit-empty": 1.777,
+  "inspector-approves": 1.784,
+  "inspector-invoices": 1.801,
+  "customer-approves": 1.783,
+  "sub-quotes": 1.662,
+  "invoice-early": 1.718,
+  "invoice-twice": 1.805,
+  "paid-early": 4.501,
+  "return-resubmit": 1.774,
+  "rapid-findings": 1.862,
+  "same-bay-mixed": 4.501,
+  "many-findings": 4.468,
+  "skip-prestart": 1.73,
+  "prestart-partial": 1.74,
+  "no-travel": 1.644,
+  "not-paid": 1.818
+ }
+}
