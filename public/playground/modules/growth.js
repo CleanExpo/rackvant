@@ -611,7 +611,7 @@ export default {
       kit.toast('Booking confirmed. Outlook event updated and confirmation drafted.');
     });
     A['booking-decline'] = el => kit.modal('Decline booking', kit.field('reason', 'Reason (goes in the reply draft)', { value: 'No inspector available in your area on that day' }), 'Decline', v => {
-      kit.staffOnly(); const b = G().bookings.find(x => x.id === el.dataset.id); const l = kit.lead(b.leadId);
+      kit.staffOnly(); const b = G().bookings.find(x => x.id === el.dataset.id); kit.rule(b && b.status !== 'declined', 'This booking is already declined.'); const l = kit.lead(b.leadId);
       b.status = 'declined'; b.reason = v.reason;
       kit.send('Outlook', 'Calendar event', `${staffName(b.staffId)} · shared inspections calendar`, `CANCELLED: ${b.service} · ${l.company}`, `Tentative hold ${b.eventId} removed`, b.id, 'Simulated');
       kit.send('Outlook', 'Email draft', l.email, 'About your online booking', `Hi ${l.name.split(' ')[0]},\n\nSorry, we can't make ${kit.fmtDate(b.date)} ${b.start} work: ${v.reason}. We'll call to find another time.\n\nRACKVANT`, l.id, 'Draft (not sent)');
