@@ -362,7 +362,12 @@ const V = {};
 // ---------- dashboard (DS-02, DS-03): template layout, every figure computed from S ----------
 const FIELD_ROLE = /inspector|installer|apprentice|technician|crew|field|rigger|fitter/i;
 const fieldStaff = () => (kit.api.people?.staff?.() || S.ppl?.staff || []).filter(p => p.status !== 'left' && p.status !== 'inactive' && FIELD_ROLE.test(p.role || ''));
-const bookedDay = j => (j.booking?.at || '').slice(0, 10);
+// The one reader of when a job is on site. A big site is visited over several days: booking.at is day 1, booking.moreDays the rest.
+const visits = j => j?.booking?.at ? [{ date: j.booking.at.slice(0, 10), start: j.booking.at.slice(11, 16), hours: j.booking.hours }, ...(j.booking.moreDays || [])] : [];
+const fmtVisits = (j, from = '') => visits(j).filter(v => v.date >= from).map(v => fmtDateTime(`${v.date}T${v.start}`)).join('; ') || '—';
+// Today's visit, else the next one, else the last one that passed.
+const visitAt = j => { const all = visits(j), v = all.find(x => x.date >= today()) || all.at(-1); return v ? `${v.date}T${v.start}` : ''; };
+const bookedDay = j => visitAt(j).slice(0, 10);
 const jobLead = j => {
   if (j.type === 'repair') return j.subcontractorId ? (sub(j.subcontractorId)?.name || j.subcontractorId) : 'Not assigned';
   const p = j.inspectorId && (kit.api.people?.staff?.() || S.ppl?.staff || []).find(x => x.id === j.inspectorId);
@@ -443,7 +448,7 @@ V.dashboard = () => {
   const newThisWeek = jobs.filter(j => (j.activity || []).some(e => /job created|created from|repair quote drafted/i.test(e.text) && Date.now() - new Date(e.at) < 7 * DAY)).length;
   const alerts = dashAlerts();
   const sortKey = V.dashboard.sort || 'eta';
-  const rows = [...jobs].filter(j => !(j.stage === 'invoiced' && j.invoice?.state === 'PAID')).sort((a, b) => sortKey === 'id' ? b.id.localeCompare(a.id) : sortKey === 'status' ? jobStatus(a)[0].localeCompare(jobStatus(b)[0]) : (a.booking?.at || '9999').localeCompare(b.booking?.at || '9999'));
+  const rows = [...jobs].filter(j => !(j.stage === 'invoiced' && j.invoice?.state === 'PAID')).sort((a, b) => sortKey === 'id' ? b.id.localeCompare(a.id) : sortKey === 'status' ? jobStatus(a)[0].localeCompare(jobStatus(b)[0]) : (visitAt(a) || '9999').localeCompare(visitAt(b) || '9999'));
   const regions = regionStats();
   const hr = new Date().getHours();
   const kpiRow = ui.kpis([
@@ -456,7 +461,7 @@ V.dashboard = () => {
     <label class="dash-find">${ui.icon('search', 16)}<span class="sr-only">Find alerts and delays</span><input id="dash-alert-q" type="search" placeholder="Find alerts and delays" autocomplete="off" value="${esc(V.dashboard.q || '')}"></label>
     <div class="dash-al-list">${alerts.map(a => `<article class="dash-al" data-type="${esc(slug(a.type))}"><span class="ds-status ${a.tone} al-tag">${esc(a.type.toUpperCase())}</span><b>${esc(a.title)}</b><p>${esc(a.detail)}</p><a class="al-act" href="${esc(a.href)}">${ui.icon(a.icon, 15)}${esc(a.action)}</a></article>`).join('') || '<p class="muted">Nothing needs attention. Nice work.</p>'}<p class="muted small dash-none" hidden>No alerts match that search.</p></div></div>`;
   const recent = `<div class="card dash-recent"><div class="between"><div><h3 style="margin:0">Recent activity</h3><p class="small muted dash-sub">There ${rows.length === 1 ? 'is' : 'are'} currently ${rows.length} open job${rows.length === 1 ? '' : 's'}, ${onToday.length} on site today.</p></div><button type="button" class="btn small" data-act="dash-sort" aria-label="Sort recent activity (now by ${esc(DASH_SORTS.find(x => x[0] === sortKey)[1])})">${ui.icon('filter', 14)}Sort: ${esc(DASH_SORTS.find(x => x[0] === sortKey)[1])}</button></div>
-    <div class="table-wrap dash-table"><table><thead><tr><th>Job ID</th><th>Service</th><th>Lead</th><th>ETA</th><th>Status</th></tr></thead><tbody>${rows.slice(0, 8).map(j => { const [st, tone] = jobStatus(j); return `<tr class="click" data-act="nav" data-to="#/job/${esc(j.id)}" data-job="${esc(j.id)}"><td><b>${esc(j.id)}</b></td><td>${esc(j.type === 'repair' ? 'Repair job' : j.title)}<br><span class="small muted">${esc(site(j.siteId)?.name || '')}</span></td><td>${esc(jobLead(j))}</td><td>${esc(etaText(j.booking?.at))}</td><td>${ui.status(st, tone)}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">No open jobs.</td></tr>'}</tbody></table></div>
+    <div class="table-wrap dash-table"><table><thead><tr><th>Job ID</th><th>Service</th><th>Lead</th><th>ETA</th><th>Status</th></tr></thead><tbody>${rows.slice(0, 8).map(j => { const [st, tone] = jobStatus(j); return `<tr class="click" data-act="nav" data-to="#/job/${esc(j.id)}" data-job="${esc(j.id)}"><td><b>${esc(j.id)}</b></td><td>${esc(j.type === 'repair' ? 'Repair job' : j.title)}<br><span class="small muted">${esc(site(j.siteId)?.name || '')}</span></td><td>${esc(jobLead(j))}</td><td>${esc(etaText(visitAt(j)))}</td><td>${ui.status(st, tone)}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">No open jobs.</td></tr>'}</tbody></table></div>
     ${rows.length > 8 ? `<p class="small mt"><a href="#/jobs">View all ${rows.length} jobs</a></p>` : ''}</div>`;
   const map = `<div class="card dash-map"><div class="between"><div><h3 style="margin:0">Crew &amp; site locations</h3><p class="small muted dash-sub">Schematic of the regions we work in: sites on file, open jobs and field staff based there. Not to scale.</p></div><a class="btn small" href="#/customers">${ui.icon('pin', 14)}All sites</a></div>
     <div class="rmap" role="list" aria-label="Regions">${regions.map(r => { const busy = r.sites.length || r.jobs.length || r.crew.length; return `<div role="listitem" class="rg${busy ? ' busy' : ''}${r.jobs.length ? ' hot' : ''}" data-region="${r.k}" style="grid-area:${r.area}" title="${esc(r.sites.map(s => s.name).join(', ') || 'No sites yet')}"><b>${esc(r.k.startsWith('NZ') ? r.label.replace('NZ ', '') : r.k)}</b>${busy ? `<span class="rg-n"><span data-n="sites">${r.sites.length}</span> site${r.sites.length === 1 ? '' : 's'}</span><span class="rg-n"><span data-n="jobs">${r.jobs.length}</span> open · <span data-n="crew">${r.crew.length}</span> crew</span>${r.today ? `<i class="rg-live" title="${r.today} on site today"></i>` : ''}` : '<span class="rg-n muted">—</span>'}</div>`; }).join('')}<span class="rmap-sea" style="grid-area:1 / 7 / 2 / 10">Tasman Sea</span></div>
@@ -570,7 +575,7 @@ V.asset = id => {
 
 function jobsTable(js) {
   if (!js.length) return '<div class="empty">No jobs yet.</div>';
-  return `<div class="table-wrap"><table><thead><tr><th>Job</th><th>Type</th><th>Customer / site</th><th>Stage</th><th>Booked</th><th>Value</th></tr></thead><tbody>${js.map(j => `<tr class="click" data-act="nav" data-to="#/job/${j.id}"><td><b>${j.id}</b></td><td>${j.type}</td><td>${esc(customer(j.customerId).name)}<br><span class="small muted">${esc(site(j.siteId).name)}</span></td><td>${tag(j.stage, stageCls(j.stage))}</td><td>${fmtDateTime(j.booking?.at)}</td><td>${money(j.type === 'repair' ? sum(j.lines || [], l => l.cents) : jobTotal(j))}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="table-wrap"><table><thead><tr><th>Job</th><th>Type</th><th>Customer / site</th><th>Stage</th><th>Booked</th><th>Value</th></tr></thead><tbody>${js.map(j => `<tr class="click" data-act="nav" data-to="#/job/${j.id}"><td><b>${j.id}</b></td><td>${j.type}</td><td>${esc(customer(j.customerId).name)}<br><span class="small muted">${esc(site(j.siteId).name)}</span></td><td>${tag(j.stage, stageCls(j.stage))}</td><td>${fmtDateTime(visitAt(j))}</td><td>${money(j.type === 'repair' ? sum(j.lines || [], l => l.cents) : jobTotal(j))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 // ---------- jobs board (DS-05): filter pills with counts, stage columns, board/list switch remembered ----------
@@ -620,14 +625,14 @@ V.jobs = () => {
   const seg = `<div class="seg" role="group" aria-label="Show jobs as">${[['board', 'columns', 'Board'], ['list', 'list', 'List']].map(([k, ic, l]) => `<button type="button" class="${view === k ? 'on' : ''}" data-act="jobs-view" data-view="${k}" aria-pressed="${view === k}" title="${l} view">${ui.icon(ic, 16)}<span class="sr-only">${l} view</span></button>`).join('')}</div>`;
   const types = new Set(list.map(j => j.type));
   const cols = JOB_COLS.filter(([, , type]) => (fKey === 'all' ? visible : list).some(j => j.type === type) || (fKey === type));
-  const board = cols.length ? `<div class="jb-board">${cols.map(([key, label, , stages]) => { const items = list.filter(j => stages.includes(j.stage) && (j.type === JOB_COLS.find(c => c[0] === key)[2])).sort((a, b) => (a.booking?.at || '9').localeCompare(b.booking?.at || '9')); return `<section class="jb-col" data-col="${key}"><h3>${esc(label)} <span>(${items.length})</span></h3>${items.map(jobCard).join('') || '<p class="small muted jb-empty">Nothing here.</p>'}</section>`; }).join('')}</div>` : '<div class="empty">No jobs match this filter.</div>';
+  const board = cols.length ? `<div class="jb-board">${cols.map(([key, label, , stages]) => { const items = list.filter(j => stages.includes(j.stage) && (j.type === JOB_COLS.find(c => c[0] === key)[2])).sort((a, b) => (visitAt(a) || '9').localeCompare(visitAt(b) || '9')); return `<section class="jb-col" data-col="${key}"><h3>${esc(label)} <span>(${items.length})</span></h3>${items.map(jobCard).join('') || '<p class="small muted jb-empty">Nothing here.</p>'}</section>`; }).join('')}</div>` : '<div class="empty">No jobs match this filter.</div>';
   const table = list.length ? `<div class="table-wrap"><table class="jb-table"><thead><tr><th>Job</th><th>Customer / site</th><th>Stage</th><th>Lead</th><th>Date</th><th>Value</th><th>Priority</th></tr></thead><tbody>${[...list].sort((a, b) => b.id.localeCompare(a.id)).map(j => { const [st, tone] = jobStatus(j), [pri, pt] = jobPriority(j); return `<tr class="click" data-act="nav" data-to="#/job/${esc(j.id)}" data-job="${esc(j.id)}"><td>${ui.idchip('#' + j.id)}<br><span class="small muted">${j.type}</span></td><td>${esc(customer(j.customerId)?.name || '')}<br><span class="small muted">${esc(site(j.siteId)?.name || '')}</span></td><td>${ui.status(st, tone)}</td><td>${esc(jobLead(j))}</td><td>${bookedDay(j) ? fmtDate(bookedDay(j)) : '—'}</td><td>${money(jobValue(j))}</td><td>${ui.status(pri, pt)}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">No jobs match this filter.</div>';
   return ui.pageHead('Jobs', 'Track inspections and repairs from enquiry to paid invoice. Repair jobs come from amber and red findings.', isStaff() && role !== 'inspector' ? ui.primaryBtn('new-job', 'New inspection job') : '') +
     `<div class="jb-bar">${pills}<div class="flex"><span class="small muted">${list.length} job${list.length === 1 ? '' : 's'}${types.size ? '' : ''}</span>${seg}</div></div>` + (view === 'list' ? table : board);
 };
 V.field = () => {
   const mine = S.jobs.filter(j => j.type === 'inspection' && ['booked', 'review'].includes(j.stage));
-  return head('My inspections', 'Field view for inspectors: today and upcoming site visits.') + (mine.length ? mine.map(j => `<div class="card" style="margin-bottom:12px"><div class="between"><div><b>${j.id} · ${esc(site(j.siteId).name)}</b><div class="small muted">${fmtDateTime(j.booking?.at)} · ${esc(site(j.siteId).address)}</div></div><a class="btn primary" href="#/job/${j.id}">Open</a></div><div class="small mt">${j.acknowledgement ? '✓ Site reply recorded' : '✗ Site reply needed before findings'} · ${j.findings.length} findings · ${j.findings.filter(f => !f.photo).length} missing photos</div></div>`).join('') : '<div class="empty">No booked inspections.</div>');
+  return head('My inspections', 'Field view for inspectors: today and upcoming site visits.') + (mine.length ? mine.map(j => `<div class="card" style="margin-bottom:12px"><div class="between"><div><b>${j.id} · ${esc(site(j.siteId).name)}</b><div class="small muted">${fmtVisits(j)} · ${esc(site(j.siteId).address)}</div></div><a class="btn primary" href="#/job/${j.id}">Open</a></div><div class="small mt">${j.acknowledgement ? '✓ Site reply recorded' : '✗ Site reply needed before findings'} · ${j.findings.length} findings · ${j.findings.filter(f => !f.photo).length} missing photos</div></div>`).join('') : '<div class="empty">No booked inspections.</div>');
 };
 
 const INSPECTION_STAGES = ['enquiry', 'quoted', 'booked', 'review', 'approved', 'invoiced'];
@@ -659,7 +664,7 @@ V.job = id => {
   ${hold.map(h => `<div class="gate err"><b>Hold-up</b><p>${esc(h.note)} ${btn('resolve-hold', 'Resolve', 'small', `data-id="${j.id}" data-hold="${h.id}"`)}</p></div>`).join('')}
   <div class="grid g2">
     <div class="card"><h3>Quote ${j.quote ? `<small>${j.quote.id} · ${j.quote.state}</small>` : ''}</h3>${j.quote ? `<ul class="list">${j.quote.lines.map(l => `<li><span>${esc(l.text)}</span><b>${money(l.cents)}</b></li>`).join('')}<li><b>Total ex GST</b><b>${money(jobTotal(j))}</b></li></ul>` : '<p class="muted">No quote yet.</p>'}</div>
-    <div class="card"><h3>Booking & site reply</h3><dl class="kv"><dt>Booked</dt><dd>${fmtDateTime(j.booking?.at)}</dd><dt>Site contact</dt><dd>${esc(c.contacts[0]?.name)}</dd><dt>Written reply</dt><dd>${esc(j.acknowledgement?.reply || 'Not recorded. Findings are locked until the site confirms preparation in writing.')}</dd>${j.approval ? `<dt>Approved by</dt><dd>${esc(j.approval.by)} · ${fmtDateTime(j.approval.at)}</dd>` : ''}${j.invoice ? `<dt>Invoice</dt><dd>${j.invoice.id} · ${money(j.invoice.cents)} · ${tag(j.invoice.state, j.invoice.state === 'PAID' ? 'green' : 'blue')}</dd>` : ''}</dl></div>
+    <div class="card"><h3>Booking & site reply</h3><dl class="kv"><dt>Booked</dt><dd>${fmtVisits(j)}</dd><dt>Site contact</dt><dd>${esc(c.contacts[0]?.name)}</dd><dt>Written reply</dt><dd>${esc(j.acknowledgement?.reply || 'Not recorded. Findings are locked until the site confirms preparation in writing.')}</dd>${j.approval ? `<dt>Approved by</dt><dd>${esc(j.approval.by)} · ${fmtDateTime(j.approval.at)}</dd>` : ''}${j.invoice ? `<dt>Invoice</dt><dd>${j.invoice.id} · ${money(j.invoice.cents)} · ${tag(j.invoice.state, j.invoice.state === 'PAID' ? 'green' : 'blue')}</dd>` : ''}</dl></div>
   </div>
   <div class="card mt"><h3>Findings <small>green / amber / red, each with a photo; red needs a recorded client conversation</small></h3>
   ${j.findings.length ? `<div class="table-wrap"><table><thead><tr><th>Bay</th><th>Risk</th><th>Description</th><th>Photo</th><th>Red: client told</th><th>Repair</th></tr></thead><tbody>${j.findings.map(f => `<tr><td><a href="#/asset/${f.assetId}"><code>${esc(f.assetId)}</code></a></td><td>${riskTag(f.risk)}</td><td>${esc(f.description)}</td><td>${f.photo ? `<img class="photo" src="${esc(f.photo)}" alt="Finding photo">` : (j.stage === 'booked' ? btn('finding-photo', 'Add photo', 'small', `data-id="${j.id}" data-f="${f.id}"`) : '<span class="photo">none</span>')}</td><td>${f.risk === 'red' ? (f.notice ? `<span class="small">${esc(f.notice.text)}</span>` : (j.stage === 'booked' ? btn('finding-notice', 'Record call', 'small danger', `data-id="${j.id}" data-f="${f.id}"`) : 'missing')) : '<span class="muted">n/a</span>'}</td><td>${f.risk === 'green' ? '<span class="muted">monitor</span>' : f.action ? tag(f.action, f.action === 'repaired' ? 'green' : 'blue') : '<span class="muted">after approval</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No findings yet.</p>'}</div>
@@ -710,7 +715,7 @@ function repairView(j, s, c, steps, crumbs) {
   if (j.invoice && j.invoice.state !== 'PAID' && staff) a.push(btn('job-paid', 'Simulate Xero payment', '', `data-id="${j.id}"`));
   return head(`${j.id} · Repair job`, `${esc(s.name)} · from ${esc(j.sourceJob)}`, a.join(''), crumbs) + steps +
   `<div class="grid g2"><div class="card"><h3>Repair quote lines</h3><ul class="list">${j.lines.map(l => `<li><span>${esc(l.text)}</span><b>${money(l.cents)}</b></li>`).join('')}<li><b>Total ex GST</b><b>${money(sum(j.lines, l => l.cents))}</b></li></ul></div>
-  <div class="card"><h3>Delivery</h3><dl class="kv"><dt>Subcontractor</dt><dd>${j.subcontractorId ? esc(sub(j.subcontractorId).name) : 'Not assigned'}</dd><dt>Booked</dt><dd>${fmtDateTime(j.booking?.at)}</dd><dt>Customer approval</dt><dd>${j.customerApproval ? `${esc(j.customerApproval.by)} · ${fmtDateTime(j.customerApproval.at)}` : 'Waiting'}</dd>${j.invoice ? `<dt>Invoice</dt><dd>${j.invoice.id} · ${money(j.invoice.cents)} · ${tag(j.invoice.state, j.invoice.state === 'PAID' ? 'green' : 'blue')}</dd>` : ''}</dl></div></div>
+  <div class="card"><h3>Delivery</h3><dl class="kv"><dt>Subcontractor</dt><dd>${j.subcontractorId ? esc(sub(j.subcontractorId).name) : 'Not assigned'}</dd><dt>Booked</dt><dd>${fmtVisits(j)}</dd><dt>Customer approval</dt><dd>${j.customerApproval ? `${esc(j.customerApproval.by)} · ${fmtDateTime(j.customerApproval.at)}` : 'Waiting'}</dd>${j.invoice ? `<dt>Invoice</dt><dd>${j.invoice.id} · ${money(j.invoice.cents)} · ${tag(j.invoice.state, j.invoice.state === 'PAID' ? 'green' : 'blue')}</dd>` : ''}</dl></div></div>
   <div class="card mt"><h3>Activity</h3><ul class="list feed">${[...j.activity].reverse().map(e => `<li>${esc(e.text)}<time>${fmtDateTime(e.at)} · ${esc(e.by)}</time></li>`).join('')}</ul></div>`;
 }
 
@@ -728,7 +733,7 @@ V.calendar = () => {
   const first = new Date(y, m - 1, 1);
   const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
   const evs = [
-    ...S.jobs.filter(j => j.booking).flatMap(j => [{ date: j.booking.at.slice(0, 10), start: j.booking.at.slice(11, 16) }, ...(j.booking.moreDays || [])].map(v => [j, v])).map(([j, v]) => ({ d: v.date, text: `${v.start} ${j.type === 'repair' ? 'Repair' : 'Inspect'}: ${site(j.siteId).name}`, cls: j.type === 'repair' ? 'repair' : '', to: `#/job/${j.id}` })),
+    ...S.jobs.flatMap(j => visits(j).map(v => [j, v])).map(([j, v]) => ({ d: v.date, text: `${v.start} ${j.type === 'repair' ? 'Repair' : 'Inspect'}: ${site(j.siteId).name}`, cls: j.type === 'repair' ? 'repair' : '', to: `#/job/${j.id}` })),
     ...S.sites.map(s => ({ d: s.nextDue, text: `Due: ${s.name}`, cls: 'due', to: `#/site/${s.id}` })),
   ];
   let cells = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div class="head">${d}</div>`).join('');
@@ -1027,7 +1032,7 @@ A['job-approve'] = el => wrap(() => {
     if (f.risk !== 'green') f.action = 'open';
   }
   for (const a of S.assets.filter(x => x.siteId === s.id && x.status === 'unknown')) a.status = 'green';
-  s.lastInspected = j.booking?.moreDays?.at(-1)?.date || (j.booking?.at || today()).slice(0, 10); s.nextDue = addDays(s.lastInspected, 365);
+  s.lastInspected = visits(j).at(-1)?.date || today(); s.nextDue = addDays(s.lastInspected, 365);
   const c = customer(j.customerId);
   send('Outlook', 'Email draft', c.contacts[0]?.email || c.name, `Racking inspection report ${j.id}`, `Hi ${c.contacts[0]?.name || ''},\n\nYour inspection report for ${s.name} is ready in the RACKVANT portal.\n${j.findings.filter(f => f.risk === 'red').length} red, ${j.findings.filter(f => f.risk === 'amber').length} amber findings. We'll send a repair quote separately.\n\nRACKVANT`, j.id, 'Draft (not sent)');
   jobAct(j, `Report approved by ${who().label}. Next inspection due ${fmtDate(s.nextDue)}`);
@@ -1160,7 +1165,7 @@ const kit = {
   get role() { return role; }, setRole(r) { role = r; localStorage.setItem('rackvant-playground-role', r); }, who, can, isStaff,
   esc, money, fmtDate, fmtDateTime, localDay, ago, today, daysUntil, addDays, sum, $, rule, RuleError, toast, tag, riskTag, stageCls, qr,
   modal, field, head, btn, wrap, save, render, log, send, next, jobAct, staffOnly, route, notFound,
-  customer, site, asset, job, sub, lead, jobTotal, actions, jobStatus, jobLead, jobValue, jobPriority, fieldStaff, insuranceOk, createJob, createSite, gstRate, taxInvoice,
+  customer, site, asset, job, sub, lead, jobTotal, visits, fmtVisits, visitAt, actions, jobStatus, jobLead, jobValue, jobPriority, fieldStaff, insuranceOk, createJob, createSite, gstRate, taxInvoice,
   // Cross-module APIs. Modules set kit.api.<name> in install(); call them at run time, never at install time.
   api: {}, searchProviders: [], ui,
 };

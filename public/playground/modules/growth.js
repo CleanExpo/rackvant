@@ -197,7 +197,7 @@ function mergeContext(target) {
     const cust = kit.customer(j.customerId), s = kit.site(j.siteId), p = cust?.contacts[0];
     Object.assign(c, { 'contact.name': p?.name, 'contact.first': p?.name?.split(' ')[0], 'contact.email': p?.email, company: cust?.name, 'site.name': s?.name, 'site.address': s?.address, 'site.nextDue': kit.fmtDate(s?.nextDue), 'job.id': j.id });
     if (j.type === 'repair') { const t = kit.sum(j.lines || [], l => l.cents); c['quote.id'] = j.id; c['quote.subtotal'] = cents(t); c['quote.total'] = cents(incGst(j.lines, cust)); } else putQuote(j);
-    if (j.booking?.at) c['booking.when'] = kit.fmtDateTime(j.booking.at);
+    if (j.booking?.at) c['booking.when'] = kit.fmtVisits(j);
   } else if (/^L-/.test(target)) {
     const l = kit.lead(target); if (!l) return c;
     Object.assign(c, { 'contact.name': l.name, 'contact.first': (l.name || '').split(' ')[0], 'contact.email': l.email, company: l.company, 'lead.service': (l.service || '').toLowerCase(), 'owner.name': l.owner || me, 'site.address': l.location });
@@ -444,7 +444,7 @@ function viewTemplates() {
 
 function viewCalsync() {
   const out = [
-    ...kit.S.jobs.filter(j => j.booking?.at).map(j => ({ ref: j.id, href: `#/job/${j.id}`, what: `${j.type === 'repair' ? 'Repair' : 'Inspection'}: ${kit.site(j.siteId)?.name}`, when: j.booking.at, who: j.type === 'repair' ? kit.sub(j.subcontractorId)?.name : j.inspector, event: j.booking.calendarId || G().jobEvents[j.id], status: (j.booking.calendarId || G().jobEvents[j.id]) ? 'Synced' : 'Not synced' })),
+    ...kit.S.jobs.flatMap(j => kit.visits(j).map(v => ({ ref: j.id, href: `#/job/${j.id}`, what: `${j.type === 'repair' ? 'Repair' : 'Inspection'}: ${kit.site(j.siteId)?.name}`, when: `${v.date}T${v.start}`, who: j.type === 'repair' ? kit.sub(j.subcontractorId)?.name : j.inspector, event: j.booking.calendarId || G().jobEvents[j.id], status: (j.booking.calendarId || G().jobEvents[j.id]) ? 'Synced' : 'Not synced' }))),
     ...G().bookings.filter(b => b.status !== 'declined').map(b => ({ ref: b.id, href: `#/lead/${b.leadId}`, what: `Online booking: ${kit.lead(b.leadId)?.company}`, when: `${b.date}T${b.start}`, who: staffName(b.staffId), event: b.eventId, status: b.eventId ? (b.status === 'confirmed' ? 'Synced' : 'Synced (tentative)') : 'Not synced' })),
   ].sort((a, b) => b.when.localeCompare(a.when));
   const busy = [...G().busy].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
@@ -711,7 +711,7 @@ export default {
     A['cal-sync'] = () => kit.wrap(() => {
       let n = 0;
       for (const j of kit.S.jobs.filter(x => x.booking?.at && !x.booking.calendarId && !G().jobEvents[x.id])) {
-        const o = kit.send('Outlook', 'Calendar event', 'Shared inspections calendar', `${j.type === 'repair' ? 'Repair' : 'Inspection'}: ${kit.site(j.siteId)?.name}`, `${kit.fmtDateTime(j.booking.at)}\n${kit.site(j.siteId)?.address}`, j.id);
+        const o = kit.send('Outlook', 'Calendar event', 'Shared inspections calendar', `${j.type === 'repair' ? 'Repair' : 'Inspection'}: ${kit.site(j.siteId)?.name}`, `${kit.fmtVisits(j)}\n${kit.site(j.siteId)?.address}`, j.id);
         G().jobEvents[j.id] = `OUT-EVT-${o.id.slice(3)}`; n++;
       }
       for (const b of G().bookings.filter(x => x.status !== 'declined' && !x.eventId)) { const o = kit.send('Outlook', 'Calendar event', staffName(b.staffId), `${b.service}`, `${b.date} ${b.start}`, b.id); b.eventId = `OUT-EVT-${o.id.slice(3)}`; n++; }
