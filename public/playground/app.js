@@ -846,6 +846,7 @@ A['new-lead'] = () => modal('New lead', field('company', 'Company') + `<div clas
 });
 A['lead-stage'] = el => {
   const l = lead(el.dataset.id);
+  if (l.customerId) return toast(`${l.company} is already a customer, so the enquiry stays won.`);
   if (el.dataset.stage === 'lost') return modal('Mark lead lost', field('reason', 'Reason'), 'Mark lost', v => { l.stage = 'lost'; l.lostReason = v.reason; log(`Lead lost: ${l.company}`, l.id); });
   if (el.dataset.stage === 'quoted') return modal('Indicative quote', field('amount', 'Amount ex GST (AUD)', { type: 'number', attrs: 'min="1" step="1"' }), 'Save', v => { l.stage = 'quoted'; l.quoteCents = Math.round(Number(v.amount) * 100); send('Xero', 'Quote draft', l.company, `Indicative quote for ${l.company}`, `Racking inspection: ${money(l.quoteCents)} ex GST`, l.id); log(`Lead quoted: ${l.company}`, l.id); });
   l.stage = el.dataset.stage; log(`Lead ${l.stage}: ${l.company}`, l.id); save(); render();
