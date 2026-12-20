@@ -33,6 +33,26 @@ export const TWISTS = {
   'prestart-partial':   { sev: 3, about: 'Pre-start safety checklist signed with an item unticked' },
   'no-travel':          { sev: 1, about: 'Quote with zero travel line' },
   'not-paid':           { sev: 1, about: 'Customer has not paid yet' },
+  // Harder twists, released from the round in `since`. The benchmark is round 0, so it never
+  // contains them and stays the same 1,000 jobs from the first round to the last.
+  'inspector-books':    { since: 4, sev: 2, about: 'Inspector tries to book the job' },
+  'book-past':          { since: 4, sev: 3, about: 'Booking on a date that has already gone' },
+  'reschedule':         { since: 4, sev: 2, about: 'Site asks for another day after booking' },
+  'reschedule-past':    { since: 4, sev: 3, about: 'Booking moved to a date that has already gone' },
+  'reschedule-late':    { since: 4, sev: 2, about: 'Office moves the booking after the report went to review' },
+  'quote-after-book':   { since: 4, sev: 3, about: 'Office changes the price of a booked job' },
+  'finding-late':       { since: 4, sev: 3, about: 'Inspector adds a finding while the report is in review' },
+  'return-new-red':     { since: 4, sev: 3, about: 'Returned report gains a red finding nobody told the client about' },
+  'inspector-returns':  { since: 4, sev: 2, about: 'Inspector tries to return the report' },
+  'approve-twice':      { since: 4, sev: 2, about: 'Reviewer approves the same report twice' },
+  'customer-pays':      { since: 4, sev: 3, about: 'Customer portal user tries to mark the invoice paid' },
+  'paid-twice':         { since: 4, sev: 3, about: 'Office marks the same invoice paid twice' },
+  'repair':             { since: 4, sev: 2, about: 'Damaged bays go through quote, approval, repair and invoice' },
+  'repair-early-done':  { since: 4, sev: 3, about: 'Repair marked complete before anyone is booked' },
+  'repair-early-bill':  { since: 4, sev: 3, about: 'Repair invoiced before the work is done' },
+  'repair-bill-twice':  { since: 4, sev: 3, about: 'Office clicks repair invoice twice' },
+  'repair-unapproved':  { since: 4, sev: 3, about: 'Subcontractor booked before the customer approved the repair quote' },
+  'repair-other-cust':  { since: 4, sev: 3, about: 'A different customer tries to approve the repair quote' },
 };
 
 export function rng(seed) {
@@ -54,7 +74,7 @@ export function generateJob(round, index, weights, seed) {
   const r = rng(seed ^ (round * 1000003) ^ (index * 7919));
   const twists = new Set();
   const maxTwists = r() < 0.25 ? 0 : 1 + Math.floor(r() * 3);
-  const names = Object.keys(TWISTS);
+  const names = Object.keys(TWISTS).filter(n => (TWISTS[n].since || 0) <= round);
   const total = names.reduce((t, n) => t + (weights[n] ?? 1), 0);
   for (let k = 0; k < maxTwists; k++) {
     let x = r() * total;
@@ -78,6 +98,8 @@ export function generateJob(round, index, weights, seed) {
     findings.push({ bay: Math.floor(r() * nBays), risk: x < 0.15 ? 'red' : x < 0.5 ? 'amber' : 'green', description: pick(r, DAMAGE) });
   }
   if (twists.has('red-no-notice') && !findings.some(f => f.risk === 'red')) findings[0].risk = 'red';
+  const repair = [...twists].some(t => t.startsWith('repair'));
+  if (repair && findings[0].risk === 'green') findings[0].risk = 'amber'; // a repair needs something to repair
   if (twists.has('same-bay-mixed')) { findings.push({ bay: 0, risk: 'red', description: 'Upright split at base' }); findings.push({ bay: 0, risk: 'green', description: 'Bay label checked' }); }
 
   const S = []; // steps
@@ -92,7 +114,12 @@ export function generateJob(round, index, weights, seed) {
   step('owner', 'job-quote', { amount, travel }, 'ok');
   if (twists.has('quote-twice')) step('owner', 'job-quote', { amount: amount + 100, travel }, 'refuse', 'already quoted');
   if (twists.has('book-bad-date')) step('owner', 'job-book', { at: 'not-a-date' }, 'refuse', 'bad date');
+  if (twists.has('inspector-books')) step('inspector', 'job-book', {}, 'refuse', 'inspector cannot book');
+  if (twists.has('book-past')) step('owner', 'job-book', { at: '2020-01-06T09:00' }, 'refuse', 'date already gone');
   step('owner', 'job-book', {}, 'ok'); // take the CRM's suggested free slot and inspector
+  if (twists.has('quote-after-book')) step('owner', 'job-quote', { amount: amount + 100, travel }, 'refuse', 'already booked at the quoted price');
+  if (twists.has('reschedule-past')) step('owner', 'job-reschedule', { date: '2020-01-06', start: '09:00' }, 'refuse', 'date already gone');
+  if (twists.has('reschedule')) step('office', 'job-reschedule', {}, 'ok'); // take the CRM's suggested other day
   if (twists.has('finding-before-ack')) step('inspector', 'job-finding', { bay: 0, risk: 'amber', description: 'Early finding' }, 'refuse', 'no site reply yet');
   step('inspector', 'job-ack', {}, 'ok');
   if (twists.has('skip-prestart')) step('inspector', 'job-finding', { bay: 0, risk: 'green', description: 'No pre-start yet' }, 'refuse', 'no pre-start sign-off');
@@ -107,23 +134,52 @@ export function generateJob(round, index, weights, seed) {
   if (twists.has('invoice-early')) step('owner', 'job-invoice', {}, 'refuse', 'not approved yet');
   if (twists.has('paid-early')) step('owner', 'job-paid', {}, 'refuse', 'no invoice yet');
   step('inspector', 'job-submit', {}, 'ok');
+  if (twists.has('finding-late')) step('inspector', 'job-finding', { bay: 0, risk: 'green', description: 'Late extra' }, 'refuse', 'report is in review');
+  if (twists.has('reschedule-late')) step('owner', 'job-reschedule', {}, 'refuse', 'report is in review');
+  if (twists.has('inspector-returns')) step('inspector', 'job-return', { why: 'Changed my mind' }, 'refuse', 'inspector cannot return');
+  const lateRed = twists.has('return-new-red') && findings.length < 50 ? { bay: 0, risk: 'red', description: 'Upright split, found on the second look' } : null;
+  if (lateRed) {
+    step('office', 'job-return', { why: 'Check bay 1 again' }, 'ok');
+    step('inspector', 'job-finding', lateRed, 'ok');
+    step('inspector', 'job-submit', {}, 'refuse', 'red finding without conversation');
+    step('inspector', 'finding-notice', { k: findings.length }, 'ok');
+    step('inspector', 'job-submit', {}, 'ok');
+    findings.push(lateRed);
+  }
   if (twists.has('return-resubmit')) { step('office', 'job-return', { why: 'Add a photo caption to bay 1' }, 'ok'); step('inspector', 'job-submit', {}, 'ok'); }
   if (twists.has('inspector-approves')) step('inspector', 'job-approve', {}, 'refuse', 'inspector cannot approve');
   if (twists.has('customer-approves')) step('customer', 'job-approve', {}, 'refuse', 'customer cannot approve');
   step(pick(r, ['owner', 'office']), 'job-approve', {}, 'ok');
+  if (twists.has('approve-twice')) step('owner', 'job-approve', {}, 'refuse', 'already approved');
   step('office', 'job-invoice', {}, 'ok');
   if (twists.has('invoice-twice')) step('office', 'job-invoice', {}, 'noop', 'second click');
+  if (twists.has('customer-pays')) step('customer', 'job-paid', {}, 'refuse', 'customer cannot mark paid');
   if (!twists.has('not-paid')) step('office', 'job-paid', {}, 'ok');
+  if (twists.has('paid-twice') && !twists.has('not-paid')) step('office', 'job-paid', {}, 'noop', 'second click');
+  if (repair) {
+    step('office', 'repair-from-actions', {}, 'ok');
+    step('office', 'repair-quote', {}, 'ok');
+    if (twists.has('repair-unapproved')) step('office', 'repair-assign', {}, 'refuse', 'customer has not approved the repair quote');
+    if (twists.has('repair-other-cust')) step('customer', 'repair-customer-approve', {}, 'refuse', 'another customer\'s quote');
+    step('office', 'repair-customer-approve', {}, 'ok');
+    if (twists.has('repair-early-done')) step('office', 'repair-complete', {}, 'refuse', 'nobody is booked yet');
+    step('office', 'repair-assign', {}, 'ok');
+    if (twists.has('repair-early-bill')) step('office', 'repair-invoice', {}, 'refuse', 'work is not done yet');
+    step('office', 'repair-complete', {}, 'ok');
+    step('office', 'repair-invoice', {}, 'ok');
+    if (twists.has('repair-bill-twice')) step('office', 'repair-invoice', {}, 'noop', 'second click');
+  }
 
   const kept = findings.slice(0, 50);
   const worst = {};
   for (const f of kept) { const o = { red: 3, amber: 2, green: 1 }; if (!worst[f.bay] || o[f.risk] > o[worst[f.bay]]) worst[f.bay] = f.risk; }
+  if (repair) for (const b of Object.keys(worst)) worst[b] = 'green'; // every damaged bay was repaired
   return {
     id: `R${round}-${String(index).padStart(5, '0')}`, round, twists: [...twists], lead, nz, runs, bays,
     steps: S,
     expect: {
       finalStage: 'invoiced', paid: !twists.has('not-paid'), totalCents: (amount + travel) * 100,
-      gstPct: nz ? 15 : 10, findings: kept.length, worstByBay: worst,
+      gstPct: nz ? 15 : 10, findings: kept.length, worstByBay: worst, ...(repair ? { repair: true } : {}),
     },
   };
 }

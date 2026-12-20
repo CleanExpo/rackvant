@@ -13,9 +13,9 @@ export async function runBatch(jobs) {
   const out = [];
   for (const spec of jobs) {
     const trace = [];
-    let leadId = null, jobId = null;
+    let leadId = null, jobId = null, repairId = null;
     const t0 = performance.now();
-    const fp = () => { const S = kit.S; const j = jobId && S.jobs.find(x => x.id === jobId); return JSON.stringify([j, S.leads.length, S.customers.length, S.outbox.length, leadId && S.leads.find(l => l.id === leadId)?.stage]); };
+    const fp = () => { const S = kit.S; const j = jobId && S.jobs.find(x => x.id === jobId); return JSON.stringify([j, S.leads.length, S.customers.length, S.outbox.length, leadId && S.leads.find(l => l.id === leadId)?.stage, repairId && S.jobs.find(x => x.id === repairId)]); };
     for (const st of spec.steps) {
       const s0 = performance.now();
       errors.length = 0; toastEl.textContent = '';
@@ -34,11 +34,21 @@ export async function runBatch(jobs) {
           if (st.act === 'finding-notice') el.dataset.f = j?.findings[st.values.k]?.id;
           const fn = kit.A[st.act];
           if (!fn) throw new Error(`no action ${st.act}`);
-          fn(el);
+          if (st.act.startsWith('repair-')) el.dataset.id = repairId;
+          let picks = null;
+          if (st.act === 'repair-from-actions') { // tick this job's open actions, as on the Actions page
+            picks = document.createElement('div');
+            for (const f of (j?.findings || []).filter(x => x.action === 'open')) { const c = document.createElement('input'); c.type = 'checkbox'; c.className = 'act-pick'; c.checked = true; c.value = `${jobId}|${f.id}`; picks.append(c); }
+            document.querySelectorAll('.act-pick').forEach(c => { c.checked = false; });
+            document.body.append(picks);
+          }
+          try { fn(el); } finally { picks?.remove(); }
+          if (st.act === 'repair-from-actions') repairId = kit.S.jobs.find(x => x.type === 'repair' && (x.actionRefs || []).some(a => a[0] === jobId))?.id || null;
           if (dlg.open) {
             const v = { ...st.values };
             if (st.act === 'prestart-sign') { const boxes = [...form.querySelectorAll('input[type=checkbox][name^="c"]')]; boxes.forEach((b, i) => { b.checked = v.tick === 'all' || i < boxes.length - 1; }); delete v.tick; }
             if (st.act === 'job-finding') { const as = kit.S.assets.filter(a => a.siteId === j.siteId); v.asset = as[v.bay % as.length]?.id; delete v.bay; }
+            if (st.act === 'repair-assign') { const s = form.elements.namedItem('sub'); const ok = [...s.options].find(o => !/EXPIRED|not cleared/.test(o.textContent)); if (ok) s.value = ok.value; }
             for (const [k, val] of Object.entries(v)) {
               const f = form.elements.namedItem(k); if (!f) continue;
               if (f.type === 'checkbox') f.checked = !!val; else f.value = String(val);
@@ -67,6 +77,8 @@ export async function runBatch(jobs) {
       customer: cust ? { country: cust.country, name: cust.name } : null,
       assets: site ? S.assets.filter(a => a.siteId === site.id).map(a => ({ id: a.id, status: a.status })) : [],
       outbox: S.outbox.filter(o => o.ref === jobId || o.ref === leadId).map(o => ({ channel: o.channel, kind: o.kind, to: o.to, status: o.status, body: (o.body || '').slice(0, 4000) })),
+      repair: repairId ? JSON.parse(JSON.stringify(S.jobs.find(x => x.id === repairId))) : null,
+      repairOutbox: repairId ? S.outbox.filter(o => o.ref === repairId).map(o => ({ channel: o.channel, kind: o.kind, to: o.to, status: o.status, body: (o.body || '').slice(0, 4000) })) : [],
       viewHasInjectedImg: !!document.querySelector('#view img[src="x"]'),
     });
     window.__xss = false;
