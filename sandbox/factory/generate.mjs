@@ -72,6 +72,11 @@ export const TWISTS = {
   'repair-sub-early':   { since: 7, sev: 3, about: 'Subcontractor bills before the work is complete' },
   'repair-sub-twice':   { since: 7, sev: 3, about: 'Subcontractor bills the same work order twice' },
   'repair-sub-late-no': { since: 7, sev: 2, about: 'Work order declined after it was accepted' },
+  'moved-after-reply':  { since: 8, sev: 3, about: 'Booking moved after the site replied and the safety check was signed' },
+  'return-visit':       { since: 8, sev: 2, about: 'The same site is inspected again; bays not yet repaired keep their rating' },
+  'late-reply':         { since: 8, sev: 2, about: 'Site reply recorded after the report went to review' },
+  'reply-blank':        { since: 8, sev: 3, about: 'Site reply recorded with only spaces' },
+  'quote-text':         { since: 8, sev: 2, about: 'Words typed into the price' },
 };
 
 export function rng(seed) {
@@ -132,6 +137,7 @@ export function generateJob(round, index, weights, seed) {
   if (twists.has('lost-after-won')) step('owner', 'lead-stage', { to: 'lost', reason: 'Clicked the wrong row' }, 'refuse', 'already a customer');
   if (twists.has('book-before-quote')) step('owner', 'job-book', {}, 'refuse', 'no quote yet');
   if (twists.has('sub-quotes')) step('sub', 'job-quote', { amount, travel }, 'refuse', 'subcontractor cannot quote');
+  if (twists.has('quote-text')) step('owner', 'job-quote', { amount: 'about nine hundred', travel }, 'refuse', 'price is not a number');
   if (twists.has('quote-zero')) step('owner', 'job-quote', { amount: 0, travel }, 'refuse', 'zero quote');
   step('owner', 'job-quote', { amount, travel }, 'ok');
   if (twists.has('quote-twice')) step('owner', 'job-quote', { amount: amount + 100, travel }, 'refuse', 'already quoted');
@@ -152,9 +158,17 @@ export function generateJob(round, index, weights, seed) {
   if (twists.has('reschedule')) step('office', 'job-reschedule', {}, 'ok'); // take the CRM's suggested other day
   if (twists.has('finding-before-ack')) step('inspector', 'job-finding', { bay: 0, risk: 'amber', description: 'Early finding' }, 'refuse', 'no site reply yet');
   step('inspector', 'job-ack', {}, 'ok');
+  if (twists.has('reply-blank')) step('inspector', 'job-ack', { reply: '        ' }, 'refuse', 'no reply written down');
   if (twists.has('skip-prestart')) step('inspector', 'job-finding', { bay: 0, risk: 'green', description: 'No pre-start yet' }, 'refuse', 'no pre-start sign-off');
   if (twists.has('prestart-partial')) step('inspector', 'prestart-sign', { tick: 'all-but-one', sign: contact }, 'refuse', 'unticked safety item');
   step('inspector', 'prestart-sign', { tick: 'all', sign: 'Jordan Inspector' }, 'ok');
+  if (twists.has('moved-after-reply')) {
+    step('office', 'job-reschedule', { anotherDay: true }, 'ok'); // a new day, so the old reply and safety check no longer count
+    step('inspector', 'job-finding', { bay: 0, risk: 'green', description: 'Old reply' }, 'refuse', 'site has not confirmed the new day');
+    step('inspector', 'job-ack', {}, 'ok');
+    step('inspector', 'job-finding', { bay: 0, risk: 'green', description: 'Old safety check' }, 'refuse', 'safety check not signed for the new day');
+    step('inspector', 'prestart-sign', { tick: 'all', sign: 'Jordan Inspector' }, 'ok');
+  }
   if (twists.has('submit-empty')) step('inspector', 'job-submit', {}, 'refuse', 'no findings');
   findings.forEach((f, k) => step('inspector', 'job-finding', f, k >= 50 ? 'refuse' : 'ok', k >= 50 ? 'over 50 findings' : undefined));
   const reds = findings.slice(0, 50).map((f, k) => ({ ...f, k })).filter(f => f.risk === 'red');
@@ -165,6 +179,7 @@ export function generateJob(round, index, weights, seed) {
   if (twists.has('invoice-early')) step('owner', 'job-invoice', {}, 'refuse', 'not approved yet');
   if (twists.has('paid-early')) step('owner', 'job-paid', {}, 'refuse', 'no invoice yet');
   step('inspector', 'job-submit', {}, 'ok');
+  if (twists.has('late-reply')) step('inspector', 'job-ack', { reply: 'All clear from 7:30, sorry for the delay.' }, 'refuse', 'report is in review');
   if (twists.has('finding-late')) step('inspector', 'job-finding', { bay: 0, risk: 'green', description: 'Late extra' }, 'refuse', 'report is in review');
   if (twists.has('reschedule-late')) step('owner', 'job-reschedule', {}, 'refuse', 'report is in review');
   if (twists.has('inspector-returns')) step('inspector', 'job-return', { why: 'Changed my mind' }, 'refuse', 'inspector cannot return');
@@ -214,6 +229,15 @@ export function generateJob(round, index, weights, seed) {
     if (twists.has('repair-paid-twice')) { step('office', 'job-paid', {}, 'ok', undefined, 'repair'); step('office', 'job-paid', {}, 'noop', 'second click', 'repair'); }
   }
 
+  const spare = Array.from({ length: nBays }, (_, b) => b).find(b => !findings.some(f => f.bay === b));
+  const second = twists.has('return-visit') && spare !== undefined;
+  if (second) {
+    const on = (role, act, values, expect = 'ok') => step(role, act, values, expect, undefined, 'second');
+    on('office', 'new-job'); on('office', 'job-quote', { amount: 600, travel: 0 }); on('office', 'job-book');
+    on('inspector', 'job-ack'); on('inspector', 'prestart-sign', { tick: 'all', sign: 'Jordan Inspector' });
+    on('inspector', 'job-finding', { bay: spare, risk: 'green', description: 'Second visit, nothing new' });
+    on('inspector', 'job-submit'); on('office', 'job-approve'); on('office', 'job-invoice'); on('office', 'job-paid');
+  }
   const kept = findings.slice(0, 50);
   const worst = {};
   for (const f of kept) { const o = { red: 3, amber: 2, green: 1 }; if (!worst[f.bay] || o[f.risk] > o[worst[f.bay]]) worst[f.bay] = f.risk; }
@@ -223,7 +247,7 @@ export function generateJob(round, index, weights, seed) {
     steps: S,
     expect: {
       finalStage: 'invoiced', paid: !twists.has('not-paid'), totalCents: ((twists.has('requote') ? cheaper : amount) + travel) * 100,
-      gstPct: nz ? 15 : 10, findings: kept.length, worstByBay: worst, ...(repair ? { repair: true } : {}),
+      gstPct: nz ? 15 : 10, findings: kept.length, worstByBay: worst, ...(repair ? { repair: true } : {}), ...(second ? { second: 60000 } : {}),
     },
   };
 }
