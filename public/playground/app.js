@@ -511,7 +511,7 @@ V.leads = () => {
 V.lead = id => {
   const l = lead(id); if (!l) return notFound();
   const stageBtns = ['contacted', 'quoted', 'lost'].filter(s => s !== l.stage && l.stage !== 'won').map(s => btn('lead-stage', `Mark ${s}`, '', `data-id="${l.id}" data-stage="${s}"`)).join('');
-  return head(l.company, `${tag(l.stage, stageCls(l.stage))} · ${esc(l.source)} · received ${fmtDateTime(l.createdAt)}`, (l.stage !== 'won' && l.stage !== 'lost' ? btn('convert-lead', 'Convert to customer + job', 'primary', `data-id="${l.id}"`) : '') + btn('lead-email', 'Draft reply', '', `data-id="${l.id}"`) + stageBtns, '<a href="#/leads">Leads</a> /') +
+  return head(l.company, `${tag(l.stage, stageCls(l.stage))} · ${esc(l.source)} · received ${fmtDateTime(l.createdAt)}`, (l.stage !== 'won' && l.stage !== 'lost' ? btn('convert-lead', l.customerId ? 'Open a job for this customer' : 'Convert to customer + job', 'primary', `data-id="${l.id}"`) : '') + btn('lead-email', 'Draft reply', '', `data-id="${l.id}"`) + stageBtns, '<a href="#/leads">Leads</a> /') +
     `<div class="grid g2"><div class="card"><h3>Enquiry</h3><dl class="kv"><dt>Contact</dt><dd>${esc(l.name)}</dd><dt>Email</dt><dd>${esc(l.email)}</dd><dt>Phone</dt><dd>${esc(l.phone || '—')}</dd><dt>Site</dt><dd>${esc(l.location)}</dd><dt>Service</dt><dd>${esc(l.service)}</dd><dt>Size</dt><dd>${esc(l.size || '—')}</dd><dt>Timing</dt><dd>${esc(l.timing || '—')}</dd><dt>Brief</dt><dd>${esc(l.message || '—')}</dd>${l.lostReason ? `<dt>Lost because</dt><dd>${esc(l.lostReason)}</dd>` : ''}${l.customerId ? `<dt>Customer</dt><dd><a href="#/customer/${l.customerId}">${esc(customer(l.customerId)?.name)}</a></dd>` : ''}</dl></div>
     <div class="card ai"><h3>Assistant suggestion <small>local rules, no AI key needed</small></h3><pre>${esc(leadAdvice(l))}</pre></div></div>`;
 };
@@ -846,7 +846,7 @@ A['new-lead'] = () => modal('New lead', field('company', 'Company') + `<div clas
 });
 A['lead-stage'] = el => {
   const l = lead(el.dataset.id);
-  if (l.customerId) return toast(`${l.company} is already a customer, so the enquiry stays won.`);
+  if (l.stage === 'won') return toast(`${l.company} is already a customer, so the enquiry stays won.`);
   if (el.dataset.stage === 'lost') return modal('Mark lead lost', field('reason', 'Reason'), 'Mark lost', v => { l.stage = 'lost'; l.lostReason = v.reason; log(`Lead lost: ${l.company}`, l.id); });
   if (el.dataset.stage === 'quoted') return modal('Indicative quote', field('amount', 'Amount ex GST (AUD)', { type: 'number', attrs: 'min="1" step="1"' }), 'Save', v => { l.stage = 'quoted'; l.quoteCents = Math.round(Number(v.amount) * 100); send('Xero', 'Quote draft', l.company, `Indicative quote for ${l.company}`, `Racking inspection: ${money(l.quoteCents)} ex GST`, l.id); log(`Lead quoted: ${l.company}`, l.id); });
   l.stage = el.dataset.stage; log(`Lead ${l.stage}: ${l.company}`, l.id); save(); render();
@@ -861,7 +861,14 @@ A['lead-email'] = el => {
 };
 A['convert-lead'] = el => {
   const l = lead(el.dataset.id);
-  if (l.customerId) return toast(`${l.company} is already a customer.`);
+  if (l.stage === 'won') return toast(`${l.company} is already a customer.`);
+  if (l.customerId) return wrap(() => { // an existing customer reporting damage: open a job at their site, never a second customer
+    const s = S.sites.find(x => x.id === l.siteId) || S.sites.find(x => x.customerId === l.customerId && x.name === l.size);
+    rule(s, 'Open the customer and start a job from the right site.');
+    const j = createJob(l.customerId, s.id); j.title = 'Damage inspection';
+    l.stage = 'won'; log(`Damage report from ${l.company}: job ${j.id} created at ${s.name}`, j.id);
+    location.hash = `#/job/${j.id}`;
+  });
   const nz = /new zealand|\bnz\b/i.test(l.location);
   modal('Convert to customer + inspection job', field('cname', 'Customer name', { value: l.company }) + `<div class="row">${field('country', 'Country', { options: [['AU', 'Australia'], ['NZ', 'New Zealand']], value: nz ? 'NZ' : 'AU' })}${field('abn', nz ? 'NZBN (optional)' : 'ABN (optional)', { required: false })}</div>` + field('sname', 'Site name', { value: l.location.split(',')[0] + ' site' }) + field('address', 'Site address', { value: l.location }) + `<div class="row">${field('runs', 'Rack runs', { type: 'number', value: 2, attrs: 'min="1" max="12"' })}${field('bays', 'Bays per run', { type: 'number', value: 6, attrs: 'min="1" max="40"' })}</div>`, 'Create', v => {
     const c = { id: next('customer', 'C-00'), name: v.cname, abn: v.country === 'AU' ? v.abn : '', nzbn: v.country === 'NZ' ? v.abn : '', country: v.country, industry: 'Not recorded', contacts: [{ name: l.name, role: 'Enquirer', email: l.email, phone: l.phone }] };
@@ -1088,7 +1095,7 @@ A['new-sub'] = () => modal('New subcontractor', field('name', 'Business name') +
 A['renew-sub'] = el => modal('Record new insurance certificate', field('expiry', 'New expiry date', { type: 'date', value: addDays(today(), 365) }), 'Save', v => { const s = sub(el.dataset.id); s.insuranceExpiry = v.expiry; s.competence = s.competence.replace('Insurance certificate expired', 'Certificate renewed (sample)'); log(`Insurance renewed: ${s.name}`); });
 A['portal-damage'] = el => modal('Report new damage', field('site', 'Site', { options: S.sites.filter(s => s.customerId === el.dataset.id).map(s => [s.id, s.name]) }) + field('what', 'What happened?', { type: 'textarea', value: 'Forklift struck an upright in Run A this morning. Bay offloaded.' }), 'Send to RACKVANT', v => {
   const s = site(v.site), c = customer(s.customerId);
-  const l = { id: next('lead', 'L-'), name: c.contacts[0]?.name, email: c.contacts[0]?.email, company: c.name, phone: c.contacts[0]?.phone, location: s.address, service: 'Damage report (existing customer)', size: s.name, timing: 'Urgent', message: v.what, source: 'Customer portal', stage: 'new', createdAt: new Date().toISOString(), customerId: c.id };
+  const l = { id: next('lead', 'L-'), name: c.contacts[0]?.name, email: c.contacts[0]?.email, company: c.name, phone: c.contacts[0]?.phone, location: s.address, service: 'Damage report (existing customer)', size: s.name, timing: 'Urgent', message: v.what, source: 'Customer portal', stage: 'new', createdAt: new Date().toISOString(), customerId: c.id, siteId: s.id };
   S.leads.unshift(l); send('Slack', 'Channel post', '#leads', `Damage report: ${c.name}`, v.what, l.id); log(`Damage reported via portal by ${c.name}`, l.id); toast('Sent. It appears in Leads for the office.');
 });
 A['outbox-filter'] = el => { V.outbox.ch = el.dataset.ch; render(); };
