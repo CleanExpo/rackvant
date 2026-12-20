@@ -1,0 +1,1896 @@
+{
+ "base": "http://127.0.0.1:34045",
+ "sweep": "full",
+ "startedAt": "2026-12-20T18:09:27.092Z",
+ "coverage": {
+  "routes": {
+   "owner:dashboard": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:notifications": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:calendar": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:search": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:assistant": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:leads": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:pipeline": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:bookings": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:nurture": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:funnel": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:templates": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:book": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:customers": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:cases": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:inbox": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:agreements": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:feedback": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:docs": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:portal": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:jobs": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:dispatch": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:calsync": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:assets": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:actions": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:reminders": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:technicians": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:team": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:timesheets": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:leave": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:licences": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:training": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:whs": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:orgchart": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:subcontractors": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:sub-onboarding": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:sub-work": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:sub-scorecard": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:subportal": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:growthplan": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:payrules": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:quotebook": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:ar": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:jobcost": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "owner:pricebook": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:cashflow": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:profit": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:xero": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:reports": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:sync": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:suppliers": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:pos": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:bills": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:stock": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:permissions": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:automations": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:integrations": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:outbox": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:audit": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:import": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:privacy": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:sandbox": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:security": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:retention": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:job": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "owner:case": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "owner:site": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "owner:asset": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "owner:lead": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "owner:callback": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:customer": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "owner:quotes": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "owner:person": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "owner:quotev": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "owner:invoice": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "owner:supplier": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "owner:po": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "office:dashboard": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:notifications": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:calendar": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:search": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:assistant": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:leads": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:pipeline": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:bookings": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:nurture": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:funnel": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:templates": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:book": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:customers": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:cases": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:inbox": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:agreements": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:feedback": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:docs": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:portal": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:jobs": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:dispatch": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:calsync": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:assets": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:actions": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:reminders": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:technicians": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:team": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:timesheets": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:leave": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:licences": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:training": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:whs": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:orgchart": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:subcontractors": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:sub-onboarding": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:sub-work": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:sub-scorecard": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:subportal": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:growthplan": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:payrules": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:quotebook": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:ar": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:jobcost": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "office:pricebook": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:cashflow": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:profit": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:xero": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:reports": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:sync": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:suppliers": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:pos": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:bills": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:stock": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:permissions": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:automations": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:integrations": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:outbox": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:audit": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:import": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:privacy": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:sandbox": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:security": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:retention": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:job": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "office:case": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "office:site": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "office:asset": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "office:lead": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "office:callback": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:customer": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "office:quotes": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "office:person": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "office:quotev": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "office:invoice": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "office:supplier": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "office:po": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "inspector:dashboard": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:field": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:calendar": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:today": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:me": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:calsync": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:notifications": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:jobs": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:assets": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:stock": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:search": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:cases": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:docs": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:sandbox": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:job": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "inspector:site": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "inspector:pipeline": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:funnel": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:bookings": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:nurture": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:agreements": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:inbox": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:templates": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:asset": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "inspector:case": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "inspector:leads": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:actions": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "inspector:customer": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "inspector:jobcost": [
+    "desktop",
+    "desktop",
+    "tablet",
+    "tablet",
+    "mobile",
+    "mobile"
+   ],
+   "inspector:customers": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "customer:dashboard": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "customer:portal": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "customer:quotes": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "customer:cases": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "customer:feedback": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "customer:docs": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "customer:notifications": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "customer:sandbox": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "customer:case": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "sub:dashboard": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "sub:subportal": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "sub:sub-work": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "sub:notifications": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ],
+   "sub:sandbox": [
+    "desktop",
+    "tablet",
+    "mobile"
+   ]
+  },
+  "actions": {
+   "goto": [
+    "owner",
+    "office"
+   ],
+   "new-lead": [
+    "owner",
+    "office"
+   ],
+   "dash-sort": [
+    "owner",
+    "office"
+   ],
+   "nav": [
+    "owner",
+    "office",
+    "inspector",
+    "customer"
+   ],
+   "plt-note-all": [
+    "owner",
+    "office",
+    "inspector",
+    "customer",
+    "sub"
+   ],
+   "plt-note-role": [
+    "owner",
+    "office"
+   ],
+   "plt-note-read": [
+    "owner"
+   ],
+   "cal-move": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "open-lead": [
+    "owner",
+    "office"
+   ],
+   "pipe-probs": [
+    "owner",
+    "office"
+   ],
+   "nurture-run": [
+    "owner",
+    "office"
+   ],
+   "nurture-reply": [
+    "owner",
+    "office"
+   ],
+   "tpl-new": [
+    "owner",
+    "office"
+   ],
+   "tpl-use": [
+    "owner",
+    "office"
+   ],
+   "tpl-edit": [
+    "owner",
+    "office"
+   ],
+   "book-slot": [
+    "owner",
+    "office"
+   ],
+   "new-customer": [
+    "owner",
+    "office"
+   ],
+   "plt-case-new": [
+    "owner",
+    "office",
+    "inspector",
+    "customer"
+   ],
+   "plt-case-filter": [
+    "owner",
+    "office",
+    "inspector",
+    "customer"
+   ],
+   "inbox-new": [
+    "owner",
+    "office"
+   ],
+   "inbox-filter": [
+    "owner",
+    "office"
+   ],
+   "inbox-link": [
+    "owner",
+    "office"
+   ],
+   "agreements-run": [
+    "owner",
+    "office"
+   ],
+   "agreement-new": [
+    "owner",
+    "office"
+   ],
+   "plt-nps-answer": [
+    "owner",
+    "office",
+    "customer"
+   ],
+   "plt-doc-add": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "plt-doc-share": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "portal-damage": [
+    "owner",
+    "office",
+    "customer"
+   ],
+   "job-report": [
+    "owner",
+    "office",
+    "customer"
+   ],
+   "new-job": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "jobs-filter": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "jobs-view": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "dispatch-move": [
+    "owner",
+    "office"
+   ],
+   "dispatch-view": [
+    "owner",
+    "office"
+   ],
+   "dispatch-assign": [
+    "owner",
+    "office"
+   ],
+   "job-reschedule": [
+    "owner",
+    "office"
+   ],
+   "cal-sync": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "busy-add": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "busy-remove": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "repair-from-actions": [
+    "owner",
+    "office"
+   ],
+   "remind": [
+    "owner",
+    "office"
+   ],
+   "ppl-new": [
+    "owner",
+    "office"
+   ],
+   "tech-tab": [
+    "owner",
+    "office"
+   ],
+   "ts-new": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "ts-approve-sel": [
+    "owner",
+    "office"
+   ],
+   "ts-payroll": [
+    "owner",
+    "office"
+   ],
+   "ts-approve": [
+    "owner",
+    "office"
+   ],
+   "leave-new": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "leave-approve": [
+    "owner",
+    "office"
+   ],
+   "leave-decline": [
+    "owner",
+    "office"
+   ],
+   "lic-remind": [
+    "owner",
+    "office"
+   ],
+   "ppl-renew": [
+    "owner",
+    "office"
+   ],
+   "ppl-train": [
+    "owner",
+    "office"
+   ],
+   "whs-new": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "whs-action": [
+    "owner",
+    "office"
+   ],
+   "whs-close": [
+    "owner",
+    "office"
+   ],
+   "whs-done": [
+    "owner",
+    "office"
+   ],
+   "new-sub": [
+    "owner",
+    "office"
+   ],
+   "renew-sub": [
+    "owner",
+    "office"
+   ],
+   "onb-new": [
+    "owner",
+    "office"
+   ],
+   "onb-edit": [
+    "owner",
+    "office"
+   ],
+   "onb-activate": [
+    "owner",
+    "office"
+   ],
+   "wo-callback": [
+    "owner",
+    "office"
+   ],
+   "growth-scenario": [
+    "owner",
+    "office"
+   ],
+   "payrule-new": [
+    "owner"
+   ],
+   "payrule-check": [
+    "owner",
+    "office"
+   ],
+   "q-new": [
+    "owner",
+    "office"
+   ],
+   "dun-all": [
+    "owner",
+    "office"
+   ],
+   "dun-draft": [
+    "owner",
+    "office"
+   ],
+   "inv-paid": [
+    "owner",
+    "office"
+   ],
+   "pb-edit": [
+    "owner",
+    "office"
+   ],
+   "cash-settings": [
+    "owner",
+    "office"
+   ],
+   "profit-by": [
+    "owner",
+    "office"
+   ],
+   "xero-sync": [
+    "owner",
+    "office"
+   ],
+   "rep-export": [
+    "owner",
+    "office"
+   ],
+   "sync-process": [
+    "owner",
+    "office"
+   ],
+   "sync-outage": [
+    "owner",
+    "office"
+   ],
+   "wh-xero-paid": [
+    "owner",
+    "office"
+   ],
+   "wh-m365-reply": [
+    "owner",
+    "office"
+   ],
+   "sync-fix": [
+    "owner",
+    "office"
+   ],
+   "sup-new": [
+    "owner",
+    "office"
+   ],
+   "po-new": [
+    "owner",
+    "office"
+   ],
+   "po-from-job": [
+    "owner",
+    "office"
+   ],
+   "bill-expense": [
+    "owner",
+    "office"
+   ],
+   "bill-new": [
+    "owner",
+    "office"
+   ],
+   "bill-paid": [
+    "owner",
+    "office"
+   ],
+   "bill-approve": [
+    "owner",
+    "office"
+   ],
+   "bill-reject": [
+    "owner",
+    "office"
+   ],
+   "stock-reorder": [
+    "owner",
+    "office"
+   ],
+   "stock-transfer": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "inv-cat": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "inv-export": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "inv-page": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "role-new": [
+    "owner"
+   ],
+   "plt-sched-run": [
+    "owner",
+    "office"
+   ],
+   "plt-rule-new": [
+    "owner",
+    "office"
+   ],
+   "au-tab": [
+    "owner",
+    "office"
+   ],
+   "au-view": [
+    "owner",
+    "office"
+   ],
+   "plt-rule-toggle": [
+    "owner",
+    "office"
+   ],
+   "plt-rule-test": [
+    "owner",
+    "office"
+   ],
+   "plt-rule-edit": [
+    "owner",
+    "office"
+   ],
+   "au-more": [
+    "owner",
+    "office"
+   ],
+   "outbox-filter": [
+    "owner",
+    "office"
+   ],
+   "plt-audit-csv": [
+    "owner",
+    "office"
+   ],
+   "plt-audit-clear": [
+    "owner",
+    "office"
+   ],
+   "plt-import-sample": [
+    "owner",
+    "office"
+   ],
+   "plt-import-check": [
+    "owner",
+    "office"
+   ],
+   "plt-priv-find": [
+    "owner",
+    "office"
+   ],
+   "reset": [
+    "owner",
+    "office",
+    "inspector",
+    "customer",
+    "sub"
+   ],
+   "export": [
+    "owner",
+    "office",
+    "inspector",
+    "customer",
+    "sub"
+   ],
+   "job-approve": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "job-return": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "job-update": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "hold": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "plt-case-reply": [
+    "owner",
+    "office",
+    "inspector",
+    "customer"
+   ],
+   "plt-case-note": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "plt-case-status": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "plt-case-resolve": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "plt-case-priority": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "add-run": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "print-tags": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "job-finding": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "job-submit": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "prestart-sign": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "finding-photo": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "convert-lead": [
+    "owner",
+    "office"
+   ],
+   "lead-email": [
+    "owner",
+    "office"
+   ],
+   "lead-stage": [
+    "owner",
+    "office"
+   ],
+   "lead-reassign": [
+    "owner",
+    "office"
+   ],
+   "callback-request": [
+    "owner",
+    "office"
+   ],
+   "new-site": [
+    "owner",
+    "office"
+   ],
+   "abn-check": [
+    "owner",
+    "office"
+   ],
+   "quote-accept": [
+    "owner",
+    "office",
+    "customer"
+   ],
+   "quote-decline": [
+    "owner",
+    "office",
+    "customer"
+   ],
+   "ppl-edit": [
+    "owner",
+    "office"
+   ],
+   "ppl-licence": [
+    "owner",
+    "office"
+   ],
+   "ppl-onb": [
+    "owner",
+    "office"
+   ],
+   "q-line": [
+    "owner",
+    "office"
+   ],
+   "q-send": [
+    "owner",
+    "office"
+   ],
+   "q-revise": [
+    "owner",
+    "office"
+   ],
+   "q-del-line": [
+    "owner",
+    "office"
+   ],
+   "q-tax": [
+    "owner",
+    "office"
+   ],
+   "use-parts": [
+    "owner",
+    "office",
+    "inspector"
+   ],
+   "cost-add": [
+    "owner",
+    "office"
+   ],
+   "sup-contact": [
+    "owner",
+    "office"
+   ],
+   "po-receive": [
+    "owner",
+    "office"
+   ]
+  }
+ },
+ "journeys": [
+  {
+   "step": "Enquiry lands as a lead (website form → CRM inbox)",
+   "ok": true,
+   "ms": 199,
+   "errors": []
+  },
+  {
+   "step": "Lead opens and converts to customer, site and inspection job",
+   "ok": true,
+   "ms": 500,
+   "errors": []
+  },
+  {
+   "step": "inspection J-2006 enquiry: \"Draft quote (Xero)\" as owner",
+   "ok": true,
+   "ms": 514,
+   "errors": []
+  },
+  {
+   "step": "inspection J-2006 quoted: \"Book inspection (Outlook)\" as owner",
+   "ok": true,
+   "ms": 558,
+   "errors": []
+  },
+  {
+   "step": "inspection J-2006 booked: \"Record site reply\" as owner",
+   "ok": true,
+   "ms": 534,
+   "errors": []
+  },
+  {
+   "step": "inspection J-2006 booked: \"+ Finding\" as owner",
+   "ok": true,
+   "ms": 567,
+   "errors": []
+  },
+  {
+   "step": "inspection J-2006 booked: \"Submit for review\" as owner",
+   "ok": true,
+   "ms": 293,
+   "errors": []
+  },
+  {
+   "step": "inspection J-2006 review: \"Approve report\" as owner",
+   "ok": true,
+   "ms": 318,
+   "errors": []
+  },
+  {
+   "step": "inspection J-2006 approved: \"Draft invoice (Xero)\" as owner",
+   "ok": true,
+   "ms": 326,
+   "errors": []
+  },
+  {
+   "step": "inspection J-2006 invoiced: \"Simulate Xero payment\" as owner",
+   "ok": true,
+   "ms": 310,
+   "errors": []
+  },
+  {
+   "step": "Corrective actions from the approved report become a repair quote",
+   "ok": true,
+   "ms": 599,
+   "errors": []
+  },
+  {
+   "step": "repair J-2007 draft: \"Send repair quote to portal\" as owner",
+   "ok": true,
+   "ms": 339,
+   "errors": []
+  },
+  {
+   "step": "repair J-2007 quoted: \"Simulate customer approval\" as owner",
+   "ok": true,
+   "ms": 341,
+   "errors": []
+  },
+  {
+   "step": "repair J-2007 customer approved: \"Assign subcontractor & book\" as owner",
+   "ok": true,
+   "ms": 561,
+   "errors": []
+  },
+  {
+   "step": "repair J-2007 scheduled: \"Mark repair complete\" as owner",
+   "ok": true,
+   "ms": 359,
+   "errors": []
+  },
+  {
+   "step": "repair J-2007 completed: \"Draft invoice (Xero)\" as owner",
+   "ok": true,
+   "ms": 331,
+   "errors": []
+  },
+  {
+   "step": "repair J-2007 invoiced: \"Simulate Xero payment\" as owner",
+   "ok": true,
+   "ms": 312,
+   "errors": []
+  },
+  {
+   "step": "unhappy: new lead with spaces-only fields is refused",
+   "result": "refused",
+   "toast": "Now playing as Mario (owner)"
+  },
+  {
+   "step": "unhappy: script-like and 3,000-character input is stored and shown as text",
+   "result": "saved and escaped",
+   "toast": ""
+  },
+  {
+   "step": "unhappy: double-click on an action does not double-apply",
+   "result": "1 quote draft(s) for J-2001",
+   "toast": ""
+  },
+  {
+   "step": "unhappy: corrupt saved data does not brick the app",
+   "result": "recovered to sample business",
+   "toast": ""
+  }
+ ],
+ "findings": {
+  "errors": [],
+  "badText": [],
+  "overflow": [],
+  "empty": [],
+  "deadButtons": [],
+  "crashes": [],
+  "access": [],
+  "persistence": [],
+  "journey": [],
+  "friction": []
+ },
+ "journeyRefs": {
+  "leadId": "L-1010",
+  "customerId": "C-006",
+  "jobId": "J-2006",
+  "inspectionPaid": true,
+  "repairId": "J-2007",
+  "repairPaid": true,
+  "baysAfterRepair": [
+   "green"
+  ],
+  "outbox": [
+   "Slack:Channel post",
+   "Xero:Invoice draft",
+   "Outlook:Email draft",
+   "Outlook:Calendar event",
+   "Outlook:Email draft",
+   "Xero:Quote draft",
+   "Slack:Channel post",
+   "Xero:Invoice draft",
+   "Outlook:Email draft",
+   "Outlook:Email draft",
+   "Slack:Channel post",
+   "SMS:Day-before reminder (scheduled)",
+   "Outlook:Booking confirmation draft",
+   "Outlook:Calendar event",
+   "Xero:Quote draft"
+  ],
+  "portalShowsJob": true
+ },
+ "finishedAt": "2026-12-20T18:11:00.962Z",
+ "summary": {
+  "errors": 0,
+  "badText": 0,
+  "overflow": 0,
+  "empty": 0,
+  "deadButtons": 0,
+  "crashes": 0,
+  "access": 0,
+  "persistence": 0,
+  "journey": 0,
+  "friction": 0,
+  "routesCovered": 196,
+  "actionsSeen": 146,
+  "journeySteps": 21
+ }
+}

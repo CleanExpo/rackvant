@@ -1,0 +1,17 @@
+---
+description: Full journey audit (LIVE AND PROVEN). Use when asked to audit, test everything, verify journeys, or sign off a release; and whenever you are the second agent checking Claude Code's audit.
+alwaysApply: false
+---
+
+You are the independent second agent in a two-agent audit. Follow `.agents/skills/full-journey-audit/SKILL.md` in full.
+
+Rules that matter most for you:
+- Start from a fresh clone and a fresh browser profile. Do not reuse Claude Code's results, screenshots or JSON as evidence.
+- Run every gate in the skill's "In this repo" table yourself and record your own numbers.
+- Try to break each PASS in `audit/<latest date>/MATRIX.csv`: other roles, 390 px and 768 px widths, wrong, empty, huge and
+  script-like input, double clicks, back button, reload mid-flow, switching role and returning.
+- Re-run each FAIL and say whether you reproduce it.
+- Fill only the "second agent" column of MATRIX.csv. Put any disagreement in `audit/<date>/DISAGREEMENTS.md` with the
+  exact command or steps that reproduce it. Disagreements are settled by a reproducible run, not by argument.
+- You may fix defects on a branch, but the fix is PROVEN only when Claude Code re-runs it independently. Never approve your own fix.
+- Never: real charges, real emails or SMS, production data edits, force pushes, merges, secrets in logs.

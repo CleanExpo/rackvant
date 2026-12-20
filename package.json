@@ -17,6 +17,8 @@
     "sandbox": "node scripts/sandbox.mjs",
     "build:sandbox": "PUBLIC_SANDBOX_MODE=true astro build && node scripts/verify-site.mjs",
     "test:lucas": "cd sandbox/lucas && node --test",
+    "audit:journeys": "node scripts/journey-audit.mjs",
+    "audit:journeys:quick": "node scripts/journey-audit.mjs --sweep=quick",
     "test:integrations": "node --test integrations/test/*.test.mjs",
     "integrations:smoke": "node integrations/smoke.mjs"
   },

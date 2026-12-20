@@ -1,0 +1,1770 @@
+{
+ "base": "http://127.0.0.1:45211",
+ "sweep": "quick",
+ "startedAt": "2026-12-20T18:11:03.879Z",
+ "coverage": {
+  "routes": {
+   "owner:dashboard": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:notifications": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:calendar": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:search": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:assistant": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:leads": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:pipeline": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:bookings": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:nurture": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:funnel": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:templates": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:book": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:customers": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:cases": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:inbox": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:agreements": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:feedback": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:docs": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:portal": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:jobs": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:dispatch": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:calsync": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:assets": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:actions": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:reminders": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:technicians": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:team": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:timesheets": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:leave": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:licences": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:training": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:whs": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:orgchart": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:subcontractors": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:sub-onboarding": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:sub-work": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:sub-scorecard": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:subportal": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:growthplan": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:payrules": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:quotebook": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:ar": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:jobcost": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:pricebook": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:cashflow": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:profit": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:xero": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:reports": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:sync": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:suppliers": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:pos": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:bills": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:stock": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:permissions": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:automations": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:integrations": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:outbox": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:audit": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:import": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:privacy": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:sandbox": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:security": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:retention": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:job": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:case": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:site": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:asset": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:lead": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:callback": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:customer": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:quotes": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:person": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:quotev": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:invoice": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:supplier": [
+    "desktop",
+    "mobile"
+   ],
+   "owner:po": [
+    "desktop",
+    "mobile"
+   ],
+   "office:dashboard": [
+    "desktop",
+    "mobile"
+   ],
+   "office:notifications": [
+    "desktop",
+    "mobile"
+   ],
+   "office:calendar": [
+    "desktop",
+    "mobile"
+   ],
+   "office:search": [
+    "desktop",
+    "mobile"
+   ],
+   "office:assistant": [
+    "desktop",
+    "mobile"
+   ],
+   "office:leads": [
+    "desktop",
+    "mobile"
+   ],
+   "office:pipeline": [
+    "desktop",
+    "mobile"
+   ],
+   "office:bookings": [
+    "desktop",
+    "mobile"
+   ],
+   "office:nurture": [
+    "desktop",
+    "mobile"
+   ],
+   "office:funnel": [
+    "desktop",
+    "mobile"
+   ],
+   "office:templates": [
+    "desktop",
+    "mobile"
+   ],
+   "office:book": [
+    "desktop",
+    "mobile"
+   ],
+   "office:customers": [
+    "desktop",
+    "mobile"
+   ],
+   "office:cases": [
+    "desktop",
+    "mobile"
+   ],
+   "office:inbox": [
+    "desktop",
+    "mobile"
+   ],
+   "office:agreements": [
+    "desktop",
+    "mobile"
+   ],
+   "office:feedback": [
+    "desktop",
+    "mobile"
+   ],
+   "office:docs": [
+    "desktop",
+    "mobile"
+   ],
+   "office:portal": [
+    "desktop",
+    "mobile"
+   ],
+   "office:jobs": [
+    "desktop",
+    "mobile"
+   ],
+   "office:dispatch": [
+    "desktop",
+    "mobile"
+   ],
+   "office:calsync": [
+    "desktop",
+    "mobile"
+   ],
+   "office:assets": [
+    "desktop",
+    "mobile"
+   ],
+   "office:actions": [
+    "desktop",
+    "mobile"
+   ],
+   "office:reminders": [
+    "desktop",
+    "mobile"
+   ],
+   "office:technicians": [
+    "desktop",
+    "mobile"
+   ],
+   "office:team": [
+    "desktop",
+    "mobile"
+   ],
+   "office:timesheets": [
+    "desktop",
+    "mobile"
+   ],
+   "office:leave": [
+    "desktop",
+    "mobile"
+   ],
+   "office:licences": [
+    "desktop",
+    "mobile"
+   ],
+   "office:training": [
+    "desktop",
+    "mobile"
+   ],
+   "office:whs": [
+    "desktop",
+    "mobile"
+   ],
+   "office:orgchart": [
+    "desktop",
+    "mobile"
+   ],
+   "office:subcontractors": [
+    "desktop",
+    "mobile"
+   ],
+   "office:sub-onboarding": [
+    "desktop",
+    "mobile"
+   ],
+   "office:sub-work": [
+    "desktop",
+    "mobile"
+   ],
+   "office:sub-scorecard": [
+    "desktop",
+    "mobile"
+   ],
+   "office:subportal": [
+    "desktop",
+    "mobile"
+   ],
+   "office:growthplan": [
+    "desktop",
+    "mobile"
+   ],
+   "office:payrules": [
+    "desktop",
+    "mobile"
+   ],
+   "office:quotebook": [
+    "desktop",
+    "mobile"
+   ],
+   "office:ar": [
+    "desktop",
+    "mobile"
+   ],
+   "office:jobcost": [
+    "desktop",
+    "mobile"
+   ],
+   "office:pricebook": [
+    "desktop",
+    "mobile"
+   ],
+   "office:cashflow": [
+    "desktop",
+    "mobile"
+   ],
+   "office:profit": [
+    "desktop",
+    "mobile"
+   ],
+   "office:xero": [
+    "desktop",
+    "mobile"
+   ],
+   "office:reports": [
+    "desktop",
+    "mobile"
+   ],
+   "office:sync": [
+    "desktop",
+    "mobile"
+   ],
+   "office:suppliers": [
+    "desktop",
+    "mobile"
+   ],
+   "office:pos": [
+    "desktop",
+    "mobile"
+   ],
+   "office:bills": [
+    "desktop",
+    "mobile"
+   ],
+   "office:stock": [
+    "desktop",
+    "mobile"
+   ],
+   "office:permissions": [
+    "desktop",
+    "mobile"
+   ],
+   "office:automations": [
+    "desktop",
+    "mobile"
+   ],
+   "office:integrations": [
+    "desktop",
+    "mobile"
+   ],
+   "office:outbox": [
+    "desktop",
+    "mobile"
+   ],
+   "office:audit": [
+    "desktop",
+    "mobile"
+   ],
+   "office:import": [
+    "desktop",
+    "mobile"
+   ],
+   "office:privacy": [
+    "desktop",
+    "mobile"
+   ],
+   "office:sandbox": [
+    "desktop",
+    "mobile"
+   ],
+   "office:security": [
+    "desktop",
+    "mobile"
+   ],
+   "office:retention": [
+    "desktop",
+    "mobile"
+   ],
+   "office:job": [
+    "desktop",
+    "mobile"
+   ],
+   "office:case": [
+    "desktop",
+    "mobile"
+   ],
+   "office:site": [
+    "desktop",
+    "mobile"
+   ],
+   "office:asset": [
+    "desktop",
+    "mobile"
+   ],
+   "office:lead": [
+    "desktop",
+    "mobile"
+   ],
+   "office:callback": [
+    "desktop",
+    "mobile"
+   ],
+   "office:customer": [
+    "desktop",
+    "mobile"
+   ],
+   "office:quotes": [
+    "desktop",
+    "mobile"
+   ],
+   "office:person": [
+    "desktop",
+    "mobile"
+   ],
+   "office:quotev": [
+    "desktop",
+    "mobile"
+   ],
+   "office:invoice": [
+    "desktop",
+    "mobile"
+   ],
+   "office:supplier": [
+    "desktop",
+    "mobile"
+   ],
+   "office:po": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:dashboard": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:field": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:calendar": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:today": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:me": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:calsync": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:notifications": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:jobs": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:assets": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:stock": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:search": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:cases": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:docs": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:sandbox": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:job": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:site": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:pipeline": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:funnel": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:bookings": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:nurture": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:agreements": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:inbox": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:templates": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:asset": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:case": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:leads": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:actions": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:customer": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:jobcost": [
+    "desktop",
+    "mobile"
+   ],
+   "inspector:customers": [
+    "desktop",
+    "mobile"
+   ],
+   "customer:dashboard": [
+    "desktop",
+    "mobile"
+   ],
+   "customer:portal": [
+    "desktop",
+    "mobile"
+   ],
+   "customer:quotes": [
+    "desktop",
+    "mobile"
+   ],
+   "customer:cases": [
+    "desktop",
+    "mobile"
+   ],
+   "customer:feedback": [
+    "desktop",
+    "mobile"
+   ],
+   "customer:docs": [
+    "desktop",
+    "mobile"
+   ],
+   "customer:notifications": [
+    "desktop",
+    "mobile"
+   ],
+   "customer:sandbox": [
+    "desktop",
+    "mobile"
+   ],
+   "customer:case": [
+    "desktop",
+    "mobile"
+   ],
+   "sub:dashboard": [
+    "desktop",
+    "mobile"
+   ],
+   "sub:subportal": [
+    "desktop",
+    "mobile"
+   ],
+   "sub:sub-work": [
+    "desktop",
+    "mobile"
+   ],
+   "sub:notifications": [
+    "desktop",
+    "mobile"
+   ],
+   "sub:sandbox": [
+    "desktop",
+    "mobile"
+   ]
+  },
+  "actions": {
+   "goto": [
+    "owner",
+    "office"
+   ],
+   "new-lead": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "dash-sort": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "nav": [
+    "owner",
+    "office",
+    "inspector",
+    "customer",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked",
+    "customer:clicked"
+   ],
+   "plt-note-all": [
+    "owner",
+    "office",
+    "inspector",
+    "customer",
+    "sub",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked",
+    "customer:clicked",
+    "sub:clicked"
+   ],
+   "plt-note-role": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "plt-note-read": [
+    "owner",
+    "owner:clicked"
+   ],
+   "cal-move": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "open-lead": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "pipe-probs": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "nurture-run": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "nurture-reply": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "tpl-new": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "tpl-use": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "tpl-edit": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "book-slot": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "new-customer": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "plt-case-new": [
+    "owner",
+    "office",
+    "inspector",
+    "customer",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked",
+    "customer:clicked"
+   ],
+   "plt-case-filter": [
+    "owner",
+    "office",
+    "inspector",
+    "customer",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked",
+    "customer:clicked"
+   ],
+   "inbox-new": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "inbox-filter": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "inbox-link": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "agreements-run": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "agreement-new": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "plt-nps-answer": [
+    "owner",
+    "office",
+    "customer",
+    "owner:clicked",
+    "office:clicked",
+    "customer:clicked"
+   ],
+   "plt-doc-add": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "plt-doc-share": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "portal-damage": [
+    "owner",
+    "office",
+    "customer",
+    "owner:clicked",
+    "office:clicked",
+    "customer:clicked"
+   ],
+   "job-report": [
+    "owner",
+    "office",
+    "customer",
+    "owner:clicked",
+    "office:clicked",
+    "customer:clicked"
+   ],
+   "new-job": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "jobs-filter": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "jobs-view": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "dispatch-move": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "dispatch-view": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "dispatch-assign": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "job-reschedule": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "cal-sync": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "busy-add": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "busy-remove": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "repair-from-actions": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "remind": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "ppl-new": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "tech-tab": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "ts-new": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "ts-approve-sel": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "ts-payroll": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "ts-approve": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "leave-new": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "leave-approve": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "leave-decline": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "lic-remind": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "ppl-renew": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "ppl-train": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "whs-new": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "whs-action": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "whs-close": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "whs-done": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "new-sub": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "renew-sub": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "onb-new": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "onb-edit": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "onb-activate": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "wo-callback": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "growth-scenario": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "payrule-new": [
+    "owner",
+    "owner:clicked"
+   ],
+   "payrule-check": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "q-new": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "dun-all": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "dun-draft": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "inv-paid": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "pb-edit": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "cash-settings": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "profit-by": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "xero-sync": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "rep-export": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "sync-process": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "sync-outage": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "wh-xero-paid": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "wh-m365-reply": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "sync-fix": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "sup-new": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "po-new": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "po-from-job": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "bill-expense": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "bill-new": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "bill-paid": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "bill-approve": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "bill-reject": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "stock-reorder": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "stock-transfer": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "inv-cat": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "inv-export": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "inv-page": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "role-new": [
+    "owner",
+    "owner:clicked"
+   ],
+   "plt-sched-run": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "plt-rule-new": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "au-tab": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "au-view": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "plt-rule-toggle": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "plt-rule-test": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "plt-rule-edit": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "au-more": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "outbox-filter": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "plt-audit-csv": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "plt-audit-clear": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "plt-import-sample": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "plt-import-check": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "plt-priv-find": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "reset": [
+    "owner",
+    "office",
+    "inspector",
+    "customer",
+    "sub"
+   ],
+   "export": [
+    "owner",
+    "office",
+    "inspector",
+    "customer",
+    "sub",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked",
+    "customer:clicked",
+    "sub:clicked"
+   ],
+   "job-approve": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "job-return": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "job-update": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "hold": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "plt-case-reply": [
+    "owner",
+    "office",
+    "inspector",
+    "customer",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked",
+    "customer:clicked"
+   ],
+   "plt-case-note": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "plt-case-status": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "plt-case-resolve": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "plt-case-priority": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "add-run": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "print-tags": [
+    "owner",
+    "office",
+    "inspector",
+    "owner:clicked",
+    "office:clicked",
+    "inspector:clicked"
+   ],
+   "convert-lead": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "lead-email": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "lead-stage": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "lead-reassign": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "callback-request": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "new-site": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "abn-check": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "quote-accept": [
+    "owner",
+    "office",
+    "customer",
+    "owner:clicked",
+    "office:clicked",
+    "customer:clicked"
+   ],
+   "quote-decline": [
+    "owner",
+    "office",
+    "customer",
+    "owner:clicked",
+    "office:clicked",
+    "customer:clicked"
+   ],
+   "ppl-edit": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "ppl-licence": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "ppl-onb": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "q-line": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "q-send": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "q-revise": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "q-del-line": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "q-tax": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "sup-contact": [
+    "owner",
+    "office",
+    "owner:clicked",
+    "office:clicked"
+   ],
+   "job-finding": [
+    "inspector",
+    "inspector:clicked"
+   ],
+   "job-submit": [
+    "inspector",
+    "inspector:clicked"
+   ],
+   "prestart-sign": [
+    "inspector",
+    "inspector:clicked"
+   ],
+   "finding-photo": [
+    "inspector",
+    "inspector:clicked"
+   ],
+   "use-parts": [
+    "inspector",
+    "inspector:clicked"
+   ]
+  }
+ },
+ "journeys": [
+  {
+   "note": "owner #/dashboard goto navigated to http://127.0.0.1:45211/request-quote/"
+  },
+  {
+   "note": "owner #/leads goto navigated to http://127.0.0.1:45211/request-quote/"
+  },
+  {
+   "note": "office #/dashboard goto navigated to http://127.0.0.1:45211/request-quote/"
+  },
+  {
+   "note": "office #/leads goto navigated to http://127.0.0.1:45211/request-quote/"
+  }
+ ],
+ "findings": {
+  "errors": [],
+  "badText": [],
+  "overflow": [],
+  "empty": [],
+  "deadButtons": [],
+  "crashes": [],
+  "access": [],
+  "persistence": [],
+  "journey": [],
+  "friction": []
+ },
+ "finishedAt": "2026-12-20T18:16:40.866Z",
+ "summary": {
+  "errors": 0,
+  "badText": 0,
+  "overflow": 0,
+  "empty": 0,
+  "deadButtons": 0,
+  "crashes": 0,
+  "access": 0,
+  "persistence": 0,
+  "journey": 0,
+  "friction": 0,
+  "routesCovered": 196,
+  "actionsSeen": 144,
+  "journeySteps": 4
+ }
+}

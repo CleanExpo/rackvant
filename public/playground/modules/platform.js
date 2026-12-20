@@ -622,7 +622,7 @@ function install(k) {
     const f = document.createElement('form');
     f.id = 'plt-side-search'; f.setAttribute('role', 'search');
     f.innerHTML = '<label class="sr-only" for="plt-side-q">Search the CRM</label><input id="plt-side-q" type="search" placeholder="Search everything  ( / )" autocomplete="off">';
-    side.insertBefore(f, navEl);
+    navEl.parentNode.insertBefore(f, navEl);
     f.addEventListener('submit', e => { e.preventDefault(); const q = f.querySelector('input').value.trim(); ui.searchQ = q; location.hash = `#/search/${encodeURIComponent(q)}`; });
   }
   document.addEventListener('keydown', e => {
