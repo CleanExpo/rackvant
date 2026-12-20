@@ -1,0 +1,9 @@
+{
+  "name": "rackvant-cloudflare-functions",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "deploy": "wrangler pages deploy ../dist --project-name rackvant-website"
+  }
+}
