@@ -90,7 +90,7 @@ async function oneRound(k) {
   console.log(`\n== Round ${k} on ${commit}: ${N} jobs + ${BENCH} benchmark`);
   const t0 = Date.now();
   const benchJobs = generateRound(0, BENCH, {}, 777).map(j => ({ ...j, id: j.id.replace(/^R0/, 'B') }));
-  const bench2Jobs = RUN > 1 ? generateRound(99, BENCH, {}, 778).map(j => ({ ...j, id: j.id.replace(/^R99/, 'C') })) : [];
+  const bench2Jobs = RUN > 1 ? generateRound(99, BENCH, {}, 778, 11).map(j => ({ ...j, id: j.id.replace(/^R99/, 'C') })) : [];
   const roundJobs = generateRound(k + OFFSET, N, state.weights);
   const raw = await runAll([...benchJobs, ...bench2Jobs, ...roundJobs], `${TAG}round ${k}`);
   const scored = raw.map(scoreJob);

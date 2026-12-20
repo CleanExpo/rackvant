@@ -105,6 +105,14 @@ export const TWISTS = {
   'timesheet-twice':    { since: 11, sev: 2, about: 'Office approves the same timesheet twice' },
   'timesheet-future':   { since: 11, sev: 2, about: 'Timesheet for a day that has not happened yet' },
   'timesheet-17h':      { since: 11, sev: 2, about: 'Seventeen hours on one day' },
+  // Run 2 wave 2, from run 2 round 3 (generator round 14), after wave 1 ran clean in round 2.
+  'void-part-paid':     { since: 14, sev: 3, about: 'Office tries to void an invoice that is part paid' },
+  'edit-part-paid':     { since: 14, sev: 3, about: 'Office tries to edit an invoice that is part paid' },
+  'reissue':            { since: 14, sev: 2, about: 'Invoice credited in full and reissued with corrected lines' },
+  'reissue-twice':      { since: 14, sev: 3, about: 'The same invoice reissued twice' },
+  'reissue-part-paid':  { since: 14, sev: 3, about: 'Office tries to reissue an invoice that is part paid' },
+  'credit-after-void':  { since: 14, sev: 3, about: 'Credit note raised on a voided invoice' },
+  'pay-after-credit':   { since: 14, sev: 3, about: 'Payment recorded on an invoice already credited in full' },
 };
 
 export function rng(seed) {
@@ -122,11 +130,11 @@ const NZ_PLACES = ['East Tamaki, Auckland 2013', 'Hornby, Christchurch 8042', 'S
 const DAMAGE = ['Upright dented at forklift height', 'Beam lock missing', 'Base plate not anchored', 'Beam deflection visible under load', 'Footplate cracked', 'Bracing bent', 'Load sign missing', 'Pallet overhang on beam'];
 
 // weights: { twist: number } — the learning step raises weights where failures cluster.
-export function generateJob(round, index, weights, seed) {
+export function generateJob(round, index, weights, seed, maxSince = Infinity) {
   const r = rng(seed ^ (round * 1000003) ^ (index * 7919));
   const twists = new Set();
   const maxTwists = r() < 0.25 ? 0 : 1 + Math.floor(r() * 3);
-  const names = Object.keys(TWISTS).filter(n => (TWISTS[n].since || 0) <= round);
+  const names = Object.keys(TWISTS).filter(n => (TWISTS[n].since || 0) <= Math.min(round, maxSince));
   const total = names.reduce((t, n) => t + (weights[n] ?? 1), 0);
   for (let k = 0; k < maxTwists; k++) {
     let x = r() * total;
@@ -246,7 +254,8 @@ export function generateJob(round, index, weights, seed) {
   if (twists.has('customer-pays')) step('customer', 'job-paid', {}, 'refuse', 'customer cannot mark paid');
   // Money (run 2): the invoice ledger. Amounts typed into the forms are dollars; the oracle works in cents
   // inc GST. Quote lines are whole dollars, so GST at 10% or 15% is exact.
-  const MONEY = ['part-pay', 'overpay-refused', 'overpay-credit', 'credit-partial', 'credit-over', 'credit-twice-over', 'credit-full', 'credit-after-paid', 'pay-draft', 'pay-twice', 'void-unpaid', 'void-paid', 'void-then-paid', 'void-sync', 'inspector-pays', 'inspector-voids', 'customer-credits'];
+  const MONEY = ['part-pay', 'overpay-refused', 'overpay-credit', 'credit-partial', 'credit-over', 'credit-twice-over', 'credit-full', 'credit-after-paid', 'pay-draft', 'pay-twice', 'void-unpaid', 'void-paid', 'void-then-paid', 'void-sync', 'inspector-pays', 'inspector-voids', 'customer-credits',
+    'void-part-paid', 'edit-part-paid', 'reissue', 'reissue-twice', 'reissue-part-paid', 'credit-after-void', 'pay-after-credit'];
   let ledger = null;
   if (!MONEY.some(has)) {
     if (!twists.has('not-paid')) step('office', 'job-paid', {}, 'ok');
@@ -262,8 +271,14 @@ export function generateJob(round, index, weights, seed) {
     if (['void-unpaid', 'void-then-paid', 'void-sync'].some(has)) {
       step('office', 'inv-void', { reason: 'Raised against the wrong site' }, 'ok');
       if (has('void-then-paid')) { step('office', 'job-paid', {}, 'refuse', 'invoice is voided'); step('office', 'inv-pay', { amount: d(incC) }, 'refuse', 'invoice is voided'); }
+      if (has('credit-after-void')) step('office', 'inv-credit', { mode: 'partial', amount: '50.00', reason: 'Goodwill' }, 'refuse', 'invoice is voided');
       if (has('void-sync')) step('office', 'sync-process', {}, 'any');
       ledger = { state: 'VOIDED', paid: 0, credited: 0, balance: 0, custCredit: 0 };
+    } else if (has('reissue') || has('reissue-twice')) {
+      // credited in full by a credit note and replaced by a new invoice; the old one is settled by credit
+      step('office', 'inv-reissue', { reason: 'Corrected bay count' }, 'ok');
+      if (has('reissue-twice')) step('office', 'inv-reissue', { reason: 'Corrected again' }, 'refuse', 'already reissued');
+      ledger = { state: 'PAID', paid: 0, credited: incC, balance: 0, custCredit: 0 };
     } else {
       let credited = 0, paid = 0, cust = 0;
       if (has('credit-over')) step('office', 'inv-credit', { mode: 'partial', amount: d(exC + 10000), reason: 'Typed the wrong amount' }, 'refuse', 'more than was invoiced');
@@ -273,12 +288,17 @@ export function generateJob(round, index, weights, seed) {
         step('office', 'inv-credit', { mode: 'partial', amount: d(a), reason: 'Bays not inspected' }, 'ok'); credited += inc(a);
         step('office', 'inv-credit', { mode: 'partial', amount: d(a), reason: 'Bays not inspected' }, 'refuse', 'together more than was invoiced');
       }
-      const full = has('credit-full') && !credited;
+      const full = (has('credit-full') || has('pay-after-credit')) && !credited;
       if (full) { step('office', 'inv-credit', { mode: 'full', reason: 'Inspection cancelled after the fact' }, 'ok'); credited = incC; }
       const bal = incC - credited;
       if (bal > 0) {
         if (has('overpay-refused')) step('office', 'inv-pay', { amount: d(bal + 5000) }, 'refuse', 'more than the balance, extra not held as credit');
-        if (has('part-pay')) { const p1 = Math.floor(bal * 0.4); step('office', 'inv-pay', { amount: d(p1) }, 'ok'); paid += p1; }
+        if (['part-pay', 'void-part-paid', 'edit-part-paid', 'reissue-part-paid'].some(has)) {
+          const p1 = Math.floor(bal * 0.4); step('office', 'inv-pay', { amount: d(p1) }, 'ok'); paid += p1;
+          if (has('void-part-paid')) step('office', 'inv-void', { reason: 'Wrong site' }, 'refuse', 'invoice is part paid');
+          if (has('edit-part-paid')) step('office', 'inv-edit', { ref: 'PO-123' }, 'refuse', 'invoice is part paid');
+          if (has('reissue-part-paid')) step('office', 'inv-reissue', { reason: 'Corrected bay count' }, 'refuse', 'invoice is part paid');
+        }
         if (!has('not-paid')) {
           const rest = bal - paid;
           if (has('overpay-credit')) { step('office', 'inv-pay', { amount: d(rest + 5000), overpay: true }, 'ok'); cust += 5000; }
@@ -293,6 +313,7 @@ export function generateJob(round, index, weights, seed) {
         if (has('credit-after-paid') && !full) { step('office', 'inv-credit', { mode: 'partial', amount: '50.00', reason: 'Goodwill after payment' }, 'ok'); cust += inc(5000); }
         if (has('paid-twice')) step('office', 'job-paid', {}, 'noop', 'second click');
       }
+      if (full && has('pay-after-credit')) step('office', 'inv-pay', { amount: '10.00' }, 'refuse', 'credited in full, nothing to pay');
       if (full) step('office', 'sync-process', {}, 'any');
       ledger = { state: settled ? 'PAID' : 'AUTHORISED', paid, credited, balance: incC - paid - credited, custCredit: cust };
     }
@@ -357,8 +378,9 @@ export function generateJob(round, index, weights, seed) {
   };
 }
 
-export function generateRound(round, n, weights, seed = 20261220) {
+// maxSince caps which twists may appear, so a benchmark keeps the same jobs when later twists are added.
+export function generateRound(round, n, weights, seed = 20261220, maxSince = Infinity) {
   const jobs = [];
-  for (let i = 0; i < n; i++) jobs.push(generateJob(round, i, weights, seed));
+  for (let i = 0; i < n; i++) jobs.push(generateJob(round, i, weights, seed, maxSince));
   return jobs;
 }
