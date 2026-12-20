@@ -48,8 +48,21 @@ export function scoreJob(r) {
       if (a && a.status !== risk) { fail('register', `register-not-worst:${risk}-shown-${a.status}`, a.id); break; }
     }
   }
+  if (e.repair) {
+    const p = r.repair;
+    if (!p) fail('stage', 'repair-not-created');
+    else {
+      if (p.stage !== 'invoiced') fail('stage', `repair-stage:${p.stage}`, 'expected invoiced');
+      const lines = (p.lines || []).reduce((t, l) => t + l.cents, 0);
+      if (p.invoice && p.invoice.cents !== lines) fail('money', 'repair-invoice-not-quote', `${p.invoice.cents} vs ${lines}`);
+      const bills = (r.repairOutbox || []).filter(o => o.kind === 'Invoice draft');
+      if (bills.length > 1) fail('money', 'duplicate-repair-invoice', `${bills.length} drafts`);
+      const rate = bills[0]?.body.match(/GST (\d+)%/);
+      if (bills[0] && Number(rate?.[1]) !== e.gstPct) fail('gst', `repair-gst-rate-wrong:${r.customer?.country}`, rate?.[0] || 'no GST line');
+    }
+  }
   if (r.xss || r.viewHasInjectedImg) fail('xss', 'script-in-customer-name-ran');
-  for (const o of r.outbox) {
+  for (const o of [...r.outbox, ...(r.repairOutbox || [])]) {
     if (!o.to || /undefined|null/.test(o.to)) { fail('outbox', `outbox-no-recipient:${o.kind}`); break; }
     if (/^sent$/i.test(o.status)) { fail('outbox', 'sandbox-sent-for-real'); break; }
   }
