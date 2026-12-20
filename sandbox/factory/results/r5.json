@@ -1,0 +1,2336 @@
+{
+ "round": 5,
+ "commit": "a147d3e",
+ "at": "2026-12-20T13:58:26.540Z",
+ "minutes": 16.7,
+ "round_jobs": {
+  "jobs": 10000,
+  "passed": 8814,
+  "passRate": 0.8814,
+  "meanScore": 98.72,
+  "byTwist": {
+   "quote-twice": {
+    "jobs": 216,
+    "failed": 18,
+    "failRate": 0.0833,
+    "meanScore": 99.08
+   },
+   "(none)": {
+    "jobs": 2541,
+    "failed": 1,
+    "failRate": 0.0004,
+    "meanScore": 100
+   },
+   "repair-bill-twice": {
+    "jobs": 759,
+    "failed": 72,
+    "failRate": 0.0949,
+    "meanScore": 99.04
+   },
+   "quote-zero": {
+    "jobs": 247,
+    "failed": 28,
+    "failRate": 0.1134,
+    "meanScore": 98.67
+   },
+   "repair-early-bill": {
+    "jobs": 792,
+    "failed": 79,
+    "failRate": 0.0997,
+    "meanScore": 98.61
+   },
+   "finding-late": {
+    "jobs": 240,
+    "failed": 27,
+    "failRate": 0.1125,
+    "meanScore": 98.78
+   },
+   "rapid-findings": {
+    "jobs": 231,
+    "failed": 29,
+    "failRate": 0.1255,
+    "meanScore": 98.66
+   },
+   "prestart-partial": {
+    "jobs": 213,
+    "failed": 21,
+    "failRate": 0.0986,
+    "meanScore": 98.85
+   },
+   "blank-notice": {
+    "jobs": 194,
+    "failed": 194,
+    "failRate": 1,
+    "meanScore": 91.73
+   },
+   "approve-twice": {
+    "jobs": 212,
+    "failed": 21,
+    "failRate": 0.0991,
+    "meanScore": 98.96
+   },
+   "return-resubmit": {
+    "jobs": 208,
+    "failed": 23,
+    "failRate": 0.1106,
+    "meanScore": 99.12
+   },
+   "book-bad-date": {
+    "jobs": 253,
+    "failed": 26,
+    "failRate": 0.1028,
+    "meanScore": 98.72
+   },
+   "decline-then-book": {
+    "jobs": 186,
+    "failed": 186,
+    "failRate": 1,
+    "meanScore": 91.56
+   },
+   "return-new-red": {
+    "jobs": 236,
+    "failed": 19,
+    "failRate": 0.0805,
+    "meanScore": 99.36
+   },
+   "paid-twice": {
+    "jobs": 744,
+    "failed": 81,
+    "failRate": 0.1089,
+    "meanScore": 98.92
+   },
+   "repair-other-cust": {
+    "jobs": 268,
+    "failed": 24,
+    "failRate": 0.0896,
+    "meanScore": 98.99
+   },
+   "repair-unapproved": {
+    "jobs": 800,
+    "failed": 88,
+    "failRate": 0.11,
+    "meanScore": 98.48
+   },
+   "invoice-twice": {
+    "jobs": 210,
+    "failed": 17,
+    "failRate": 0.081,
+    "meanScore": 98.98
+   },
+   "hostile-text": {
+    "jobs": 214,
+    "failed": 19,
+    "failRate": 0.0888,
+    "meanScore": 98.93
+   },
+   "book-past": {
+    "jobs": 232,
+    "failed": 20,
+    "failRate": 0.0862,
+    "meanScore": 98.86
+   },
+   "accept-other-cust": {
+    "jobs": 183,
+    "failed": 23,
+    "failRate": 0.1257,
+    "meanScore": 98.78
+   },
+   "submit-empty": {
+    "jobs": 209,
+    "failed": 31,
+    "failRate": 0.1483,
+    "meanScore": 98.56
+   },
+   "tiny-site": {
+    "jobs": 230,
+    "failed": 25,
+    "failRate": 0.1087,
+    "meanScore": 99.07
+   },
+   "inspector-books": {
+    "jobs": 197,
+    "failed": 27,
+    "failRate": 0.1371,
+    "meanScore": 98.57
+   },
+   "skip-prestart": {
+    "jobs": 238,
+    "failed": 29,
+    "failRate": 0.1218,
+    "meanScore": 98.92
+   },
+   "repair-paid-twice": {
+    "jobs": 182,
+    "failed": 25,
+    "failRate": 0.1374,
+    "meanScore": 98.47
+   },
+   "blank-return": {
+    "jobs": 203,
+    "failed": 203,
+    "failRate": 1,
+    "meanScore": 75.67
+   },
+   "convert-twice": {
+    "jobs": 188,
+    "failed": 188,
+    "failRate": 1,
+    "meanScore": 91.93
+   },
+   "book-before-quote": {
+    "jobs": 232,
+    "failed": 22,
+    "failRate": 0.0948,
+    "meanScore": 99.13
+   },
+   "customer-pays": {
+    "jobs": 208,
+    "failed": 21,
+    "failRate": 0.101,
+    "meanScore": 99.07
+   },
+   "repair-early-done": {
+    "jobs": 223,
+    "failed": 27,
+    "failRate": 0.1211,
+    "meanScore": 98.78
+   },
+   "repair-done-twice": {
+    "jobs": 185,
+    "failed": 20,
+    "failRate": 0.1081,
+    "meanScore": 98.71
+   },
+   "repair-paid-early": {
+    "jobs": 198,
+    "failed": 22,
+    "failRate": 0.1111,
+    "meanScore": 98.72
+   },
+   "nz-customer": {
+    "jobs": 211,
+    "failed": 29,
+    "failRate": 0.1374,
+    "meanScore": 98.78
+   },
+   "unicode-text": {
+    "jobs": 230,
+    "failed": 30,
+    "failRate": 0.1304,
+    "meanScore": 98.56
+   },
+   "paid-early": {
+    "jobs": 211,
+    "failed": 29,
+    "failRate": 0.1374,
+    "meanScore": 98.78
+   },
+   "reschedule-late": {
+    "jobs": 185,
+    "failed": 23,
+    "failRate": 0.1243,
+    "meanScore": 98.51
+   },
+   "many-findings": {
+    "jobs": 241,
+    "failed": 27,
+    "failRate": 0.112,
+    "meanScore": 98.82
+   },
+   "customer-approves": {
+    "jobs": 237,
+    "failed": 30,
+    "failRate": 0.1266,
+    "meanScore": 98.82
+   },
+   "quote-after-book": {
+    "jobs": 205,
+    "failed": 22,
+    "failRate": 0.1073,
+    "meanScore": 98.95
+   },
+   "inspector-approves": {
+    "jobs": 250,
+    "failed": 35,
+    "failRate": 0.14,
+    "meanScore": 98.83
+   },
+   "decline-late": {
+    "jobs": 200,
+    "failed": 200,
+    "failRate": 1,
+    "meanScore": 91.87
+   },
+   "not-paid": {
+    "jobs": 186,
+    "failed": 20,
+    "failRate": 0.1075,
+    "meanScore": 98.65
+   },
+   "big-site": {
+    "jobs": 213,
+    "failed": 25,
+    "failRate": 0.1174,
+    "meanScore": 98.57
+   },
+   "lost-after-won": {
+    "jobs": 180,
+    "failed": 180,
+    "failRate": 1,
+    "meanScore": 91.48
+   },
+   "no-travel": {
+    "jobs": 274,
+    "failed": 24,
+    "failRate": 0.0876,
+    "meanScore": 98.97
+   },
+   "accept-twice": {
+    "jobs": 187,
+    "failed": 27,
+    "failRate": 0.1444,
+    "meanScore": 98.36
+   },
+   "reschedule-past": {
+    "jobs": 199,
+    "failed": 24,
+    "failRate": 0.1206,
+    "meanScore": 98.71
+   },
+   "reschedule": {
+    "jobs": 407,
+    "failed": 115,
+    "failRate": 0.2826,
+    "meanScore": 97.45
+   },
+   "same-bay-mixed": {
+    "jobs": 265,
+    "failed": 30,
+    "failRate": 0.1132,
+    "meanScore": 98.65
+   },
+   "sub-quotes": {
+    "jobs": 214,
+    "failed": 34,
+    "failRate": 0.1589,
+    "meanScore": 97.94
+   },
+   "invoice-early": {
+    "jobs": 215,
+    "failed": 29,
+    "failRate": 0.1349,
+    "meanScore": 98.52
+   },
+   "accept-online": {
+    "jobs": 174,
+    "failed": 17,
+    "failRate": 0.0977,
+    "meanScore": 98.95
+   },
+   "inspector-invoices": {
+    "jobs": 221,
+    "failed": 24,
+    "failRate": 0.1086,
+    "meanScore": 98.84
+   },
+   "repair": {
+    "jobs": 207,
+    "failed": 22,
+    "failRate": 0.1063,
+    "meanScore": 98.65
+   },
+   "inspector-returns": {
+    "jobs": 235,
+    "failed": 34,
+    "failRate": 0.1447,
+    "meanScore": 98.51
+   },
+   "finding-before-ack": {
+    "jobs": 242,
+    "failed": 22,
+    "failRate": 0.0909,
+    "meanScore": 98.9
+   },
+   "red-no-notice": {
+    "jobs": 201,
+    "failed": 21,
+    "failRate": 0.1045,
+    "meanScore": 98.84
+   }
+  }
+ },
+ "benchmark": {
+  "jobs": 1000,
+  "passed": 995,
+  "passRate": 0.995,
+  "meanScore": 99.98,
+  "byTwist": {
+   "paid-early": {
+    "jobs": 60,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "inspector-approves": {
+    "jobs": 54,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "inspector-invoices": {
+    "jobs": 54,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "customer-approves": {
+    "jobs": 60,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "(none)": {
+    "jobs": 255,
+    "failed": 1,
+    "failRate": 0.0039,
+    "meanScore": 99.99
+   },
+   "big-site": {
+    "jobs": 64,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "submit-empty": {
+    "jobs": 56,
+    "failed": 2,
+    "failRate": 0.0357,
+    "meanScore": 99.89
+   },
+   "quote-zero": {
+    "jobs": 50,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "rapid-findings": {
+    "jobs": 54,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "book-before-quote": {
+    "jobs": 55,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "unicode-text": {
+    "jobs": 57,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "hostile-text": {
+    "jobs": 55,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "book-bad-date": {
+    "jobs": 62,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "sub-quotes": {
+    "jobs": 55,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "red-no-notice": {
+    "jobs": 62,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "finding-before-ack": {
+    "jobs": 55,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "tiny-site": {
+    "jobs": 53,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "prestart-partial": {
+    "jobs": 54,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "same-bay-mixed": {
+    "jobs": 53,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "invoice-early": {
+    "jobs": 52,
+    "failed": 1,
+    "failRate": 0.0192,
+    "meanScore": 99.94
+   },
+   "invoice-twice": {
+    "jobs": 44,
+    "failed": 1,
+    "failRate": 0.0227,
+    "meanScore": 99.93
+   },
+   "not-paid": {
+    "jobs": 54,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "quote-twice": {
+    "jobs": 60,
+    "failed": 1,
+    "failRate": 0.0167,
+    "meanScore": 99.95
+   },
+   "no-travel": {
+    "jobs": 53,
+    "failed": 1,
+    "failRate": 0.0189,
+    "meanScore": 99.94
+   },
+   "return-resubmit": {
+    "jobs": 52,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "nz-customer": {
+    "jobs": 45,
+    "failed": 1,
+    "failRate": 0.0222,
+    "meanScore": 99.93
+   },
+   "skip-prestart": {
+    "jobs": 45,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "many-findings": {
+    "jobs": 49,
+    "failed": 2,
+    "failRate": 0.0408,
+    "meanScore": 99.88
+   }
+  }
+ },
+ "findings": [
+  {
+   "sig": "final-stage:booked",
+   "check": "stage",
+   "jobs": 197,
+   "weight": 5,
+   "twists": {
+    "blank-return": 197,
+    "quote-zero": 7,
+    "customer-approves": 3,
+    "repair-unapproved": 20,
+    "sub-quotes": 10,
+    "book-before-quote": 2,
+    "finding-late": 6,
+    "inspector-books": 5,
+    "quote-twice": 3,
+    "same-bay-mixed": 9,
+    "invoice-twice": 5,
+    "book-past": 6,
+    "repair-paid-early": 3,
+    "prestart-partial": 5,
+    "repair-early-bill": 18,
+    "no-travel": 5,
+    "quote-after-book": 3,
+    "not-paid": 5,
+    "many-findings": 4,
+    "decline-then-book": 5,
+    "repair-paid-twice": 3,
+    "accept-twice": 5,
+    "blank-notice": 4,
+    "repair-early-done": 2,
+    "book-bad-date": 8,
+    "invoice-early": 7,
+    "paid-early": 2,
+    "reschedule": 6,
+    "submit-empty": 4,
+    "approve-twice": 3,
+    "decline-late": 2,
+    "inspector-returns": 6,
+    "lost-after-won": 5,
+    "reschedule-past": 4,
+    "reschedule-late": 7,
+    "repair-done-twice": 3,
+    "red-no-notice": 4,
+    "accept-online": 3,
+    "big-site": 6,
+    "skip-prestart": 2,
+    "hostile-text": 5,
+    "repair": 4,
+    "rapid-findings": 5,
+    "convert-twice": 1,
+    "repair-other-cust": 3,
+    "customer-pays": 2,
+    "paid-twice": 10,
+    "finding-before-ack": 6,
+    "repair-bill-twice": 6,
+    "tiny-site": 1,
+    "inspector-invoices": 5,
+    "nz-customer": 2,
+    "accept-other-cust": 3,
+    "unicode-text": 4,
+    "inspector-approves": 1
+   },
+   "examples": [
+    {
+     "job": "R5-00001",
+     "detail": "expected invoiced"
+    },
+    {
+     "job": "R5-00066",
+     "detail": "expected invoiced"
+    },
+    {
+     "job": "R5-00168",
+     "detail": "expected invoiced"
+    }
+   ],
+   "rank": 3421,
+   "jevUrgency": 2.473
+  },
+  {
+   "sig": "not-marked-paid",
+   "check": "stage",
+   "jobs": 192,
+   "weight": 5,
+   "twists": {
+    "blank-return": 192,
+    "quote-zero": 7,
+    "customer-approves": 3,
+    "repair-unapproved": 20,
+    "sub-quotes": 10,
+    "book-before-quote": 2,
+    "finding-late": 6,
+    "inspector-books": 5,
+    "quote-twice": 3,
+    "same-bay-mixed": 9,
+    "invoice-twice": 5,
+    "book-past": 6,
+    "repair-paid-early": 3,
+    "prestart-partial": 5,
+    "repair-early-bill": 17,
+    "no-travel": 5,
+    "many-findings": 4,
+    "decline-then-book": 5,
+    "repair-paid-twice": 3,
+    "accept-twice": 5,
+    "blank-notice": 4,
+    "repair-early-done": 2,
+    "book-bad-date": 8,
+    "invoice-early": 7,
+    "paid-early": 2,
+    "reschedule": 6,
+    "submit-empty": 4,
+    "approve-twice": 3,
+    "decline-late": 2,
+    "inspector-returns": 6,
+    "lost-after-won": 5,
+    "reschedule-past": 4,
+    "reschedule-late": 7,
+    "repair-done-twice": 3,
+    "red-no-notice": 4,
+    "accept-online": 3,
+    "big-site": 6,
+    "skip-prestart": 2,
+    "quote-after-book": 2,
+    "hostile-text": 5,
+    "repair": 4,
+    "rapid-findings": 5,
+    "convert-twice": 1,
+    "repair-other-cust": 3,
+    "customer-pays": 2,
+    "paid-twice": 10,
+    "finding-before-ack": 6,
+    "repair-bill-twice": 5,
+    "tiny-site": 1,
+    "inspector-invoices": 5,
+    "nz-customer": 2,
+    "accept-other-cust": 3,
+    "unicode-text": 4,
+    "inspector-approves": 1
+   },
+   "examples": [
+    {
+     "job": "R5-00001",
+     "detail": "no invoice"
+    },
+    {
+     "job": "R5-00066",
+     "detail": "no invoice"
+    },
+    {
+     "job": "R5-00168",
+     "detail": "no invoice"
+    }
+   ],
+   "rank": 3334,
+   "jevUrgency": 2.473
+  },
+  {
+   "sig": "step:job-return:office:refuse-but-changed",
+   "check": "step",
+   "jobs": 203,
+   "weight": 3,
+   "twists": {
+    "blank-return": 203,
+    "quote-zero": 7,
+    "customer-approves": 3,
+    "repair-unapproved": 20,
+    "sub-quotes": 10,
+    "book-before-quote": 2,
+    "finding-late": 6,
+    "inspector-books": 5,
+    "quote-twice": 3,
+    "same-bay-mixed": 9,
+    "invoice-twice": 5,
+    "book-past": 6,
+    "repair-paid-early": 3,
+    "prestart-partial": 5,
+    "repair-early-bill": 18,
+    "no-travel": 5,
+    "quote-after-book": 3,
+    "not-paid": 5,
+    "many-findings": 4,
+    "decline-then-book": 5,
+    "repair-paid-twice": 3,
+    "accept-twice": 5,
+    "blank-notice": 4,
+    "repair-early-done": 2,
+    "book-bad-date": 8,
+    "invoice-early": 7,
+    "paid-early": 2,
+    "reschedule": 7,
+    "tiny-site": 2,
+    "return-resubmit": 3,
+    "submit-empty": 4,
+    "approve-twice": 3,
+    "decline-late": 3,
+    "inspector-returns": 6,
+    "lost-after-won": 5,
+    "reschedule-past": 4,
+    "reschedule-late": 7,
+    "repair-done-twice": 3,
+    "red-no-notice": 4,
+    "accept-online": 3,
+    "big-site": 6,
+    "skip-prestart": 2,
+    "hostile-text": 6,
+    "repair": 4,
+    "rapid-findings": 5,
+    "convert-twice": 1,
+    "repair-other-cust": 3,
+    "customer-pays": 2,
+    "paid-twice": 10,
+    "finding-before-ack": 6,
+    "repair-bill-twice": 7,
+    "inspector-invoices": 5,
+    "return-new-red": 3,
+    "nz-customer": 2,
+    "accept-other-cust": 3,
+    "unicode-text": 4,
+    "inspector-approves": 1
+   },
+   "examples": [
+    {
+     "job": "R5-00001",
+     "detail": "no reason given"
+    },
+    {
+     "job": "R5-00066",
+     "detail": "no reason given"
+    },
+    {
+     "job": "R5-00168",
+     "detail": "no reason given"
+    }
+   ],
+   "rank": 2111,
+   "jevUrgency": 2.466
+  },
+  {
+   "sig": "step:job-invoice:office:ok-but-unchanged",
+   "check": "step",
+   "jobs": 197,
+   "weight": 3,
+   "twists": {
+    "blank-return": 197,
+    "quote-zero": 7,
+    "customer-approves": 3,
+    "repair-unapproved": 20,
+    "sub-quotes": 10,
+    "book-before-quote": 2,
+    "finding-late": 6,
+    "inspector-books": 5,
+    "quote-twice": 3,
+    "same-bay-mixed": 9,
+    "invoice-twice": 5,
+    "book-past": 6,
+    "repair-paid-early": 3,
+    "prestart-partial": 5,
+    "repair-early-bill": 18,
+    "no-travel": 5,
+    "quote-after-book": 3,
+    "not-paid": 5,
+    "many-findings": 4,
+    "decline-then-book": 5,
+    "repair-paid-twice": 3,
+    "accept-twice": 5,
+    "blank-notice": 4,
+    "repair-early-done": 2,
+    "book-bad-date": 8,
+    "invoice-early": 7,
+    "paid-early": 2,
+    "reschedule": 6,
+    "submit-empty": 4,
+    "approve-twice": 3,
+    "decline-late": 2,
+    "inspector-returns": 6,
+    "lost-after-won": 5,
+    "reschedule-past": 4,
+    "reschedule-late": 7,
+    "repair-done-twice": 3,
+    "red-no-notice": 4,
+    "accept-online": 3,
+    "big-site": 6,
+    "skip-prestart": 2,
+    "hostile-text": 5,
+    "repair": 4,
+    "rapid-findings": 5,
+    "convert-twice": 1,
+    "repair-other-cust": 3,
+    "customer-pays": 2,
+    "paid-twice": 10,
+    "finding-before-ack": 6,
+    "repair-bill-twice": 6,
+    "tiny-site": 1,
+    "inspector-invoices": 5,
+    "nz-customer": 2,
+    "accept-other-cust": 3,
+    "unicode-text": 4,
+    "inspector-approves": 1
+   },
+   "examples": [
+    {
+     "job": "R5-00001",
+     "detail": "A human must approve the report before drafting an invoice."
+    },
+    {
+     "job": "R5-00066",
+     "detail": "A human must approve the report before drafting an invoice."
+    },
+    {
+     "job": "R5-00168",
+     "detail": "A human must approve the report before drafting an invoice."
+    }
+   ],
+   "rank": 2053,
+   "jevUrgency": 2.473
+  },
+  {
+   "sig": "step:job-paid:office:ok-but-unchanged",
+   "check": "step",
+   "jobs": 192,
+   "weight": 3,
+   "twists": {
+    "blank-return": 192,
+    "quote-zero": 7,
+    "customer-approves": 3,
+    "repair-unapproved": 20,
+    "sub-quotes": 10,
+    "book-before-quote": 2,
+    "finding-late": 6,
+    "inspector-books": 5,
+    "quote-twice": 3,
+    "same-bay-mixed": 9,
+    "invoice-twice": 5,
+    "book-past": 6,
+    "repair-paid-early": 3,
+    "prestart-partial": 5,
+    "repair-early-bill": 17,
+    "no-travel": 5,
+    "many-findings": 4,
+    "decline-then-book": 5,
+    "repair-paid-twice": 3,
+    "accept-twice": 5,
+    "blank-notice": 4,
+    "repair-early-done": 2,
+    "book-bad-date": 8,
+    "invoice-early": 7,
+    "paid-early": 2,
+    "reschedule": 6,
+    "submit-empty": 4,
+    "approve-twice": 3,
+    "decline-late": 2,
+    "inspector-returns": 6,
+    "lost-after-won": 5,
+    "reschedule-past": 4,
+    "reschedule-late": 7,
+    "repair-done-twice": 3,
+    "red-no-notice": 4,
+    "accept-online": 3,
+    "big-site": 6,
+    "skip-prestart": 2,
+    "quote-after-book": 2,
+    "hostile-text": 5,
+    "repair": 4,
+    "rapid-findings": 5,
+    "convert-twice": 1,
+    "repair-other-cust": 3,
+    "customer-pays": 2,
+    "paid-twice": 10,
+    "finding-before-ack": 6,
+    "repair-bill-twice": 5,
+    "tiny-site": 1,
+    "inspector-invoices": 5,
+    "nz-customer": 2,
+    "accept-other-cust": 3,
+    "unicode-text": 4,
+    "inspector-approves": 1
+   },
+   "examples": [
+    {
+     "job": "R5-00001",
+     "detail": "Draft the invoice before recording a payment."
+    },
+    {
+     "job": "R5-00066",
+     "detail": "Draft the invoice before recording a payment."
+    },
+    {
+     "job": "R5-00168",
+     "detail": "Draft the invoice before recording a payment."
+    }
+   ],
+   "rank": 2000,
+   "jevUrgency": 2.473
+  },
+  {
+   "sig": "step:finding-notice:inspector:refuse-but-changed",
+   "check": "step",
+   "jobs": 194,
+   "weight": 3,
+   "twists": {
+    "prestart-partial": 1,
+    "blank-notice": 194,
+    "many-findings": 6,
+    "customer-approves": 5,
+    "repair-paid-twice": 7,
+    "repair-other-cust": 4,
+    "repair-unapproved": 9,
+    "rapid-findings": 5,
+    "paid-early": 6,
+    "accept-online": 2,
+    "repair-bill-twice": 11,
+    "submit-empty": 8,
+    "same-bay-mixed": 3,
+    "not-paid": 3,
+    "accept-twice": 7,
+    "skip-prestart": 7,
+    "inspector-books": 6,
+    "inspector-returns": 5,
+    "invoice-early": 4,
+    "blank-return": 4,
+    "book-past": 1,
+    "book-bad-date": 3,
+    "return-resubmit": 4,
+    "paid-twice": 10,
+    "sub-quotes": 8,
+    "quote-twice": 2,
+    "book-before-quote": 3,
+    "nz-customer": 7,
+    "inspector-invoices": 5,
+    "tiny-site": 2,
+    "return-new-red": 3,
+    "repair": 6,
+    "repair-early-bill": 10,
+    "quote-zero": 4,
+    "finding-late": 5,
+    "repair-paid-early": 6,
+    "lost-after-won": 5,
+    "customer-pays": 2,
+    "decline-late": 4,
+    "quote-after-book": 2,
+    "big-site": 5,
+    "hostile-text": 2,
+    "reschedule-past": 8,
+    "unicode-text": 6,
+    "red-no-notice": 4,
+    "decline-then-book": 3,
+    "finding-before-ack": 2,
+    "approve-twice": 4,
+    "reschedule": 3,
+    "inspector-approves": 6,
+    "accept-other-cust": 3,
+    "no-travel": 3,
+    "repair-early-done": 3,
+    "invoice-twice": 1,
+    "repair-done-twice": 2,
+    "convert-twice": 2,
+    "reschedule-late": 1
+   },
+   "examples": [
+    {
+     "job": "R5-00032",
+     "detail": "no conversation written down"
+    },
+    {
+     "job": "R5-00017",
+     "detail": "no conversation written down"
+    },
+    {
+     "job": "R5-00144",
+     "detail": "no conversation written down"
+    }
+   ],
+   "rank": 1994,
+   "jevUrgency": 2.426
+  },
+  {
+   "sig": "step:quote-decline:office:refuse-but-changed",
+   "check": "step",
+   "jobs": 200,
+   "weight": 3,
+   "twists": {
+    "inspector-approves": 7,
+    "quote-zero": 4,
+    "decline-late": 200,
+    "repair-early-done": 7,
+    "return-new-red": 5,
+    "repair-unapproved": 14,
+    "repair-early-bill": 9,
+    "paid-twice": 11,
+    "same-bay-mixed": 6,
+    "approve-twice": 6,
+    "skip-prestart": 4,
+    "customer-approves": 4,
+    "repair-bill-twice": 13,
+    "nz-customer": 9,
+    "paid-early": 8,
+    "inspector-returns": 2,
+    "many-findings": 5,
+    "accept-other-cust": 2,
+    "return-resubmit": 7,
+    "reschedule": 7,
+    "no-travel": 3,
+    "convert-twice": 5,
+    "inspector-invoices": 4,
+    "quote-twice": 2,
+    "customer-pays": 5,
+    "accept-twice": 3,
+    "hostile-text": 4,
+    "finding-late": 6,
+    "not-paid": 3,
+    "unicode-text": 3,
+    "lost-after-won": 6,
+    "sub-quotes": 4,
+    "blank-return": 3,
+    "inspector-books": 8,
+    "quote-after-book": 2,
+    "book-before-quote": 6,
+    "invoice-early": 6,
+    "book-past": 3,
+    "submit-empty": 4,
+    "invoice-twice": 2,
+    "blank-notice": 4,
+    "repair-paid-early": 6,
+    "repair-done-twice": 3,
+    "repair-other-cust": 7,
+    "reschedule-past": 2,
+    "tiny-site": 4,
+    "prestart-partial": 4,
+    "finding-before-ack": 3,
+    "repair": 4,
+    "repair-paid-twice": 2,
+    "red-no-notice": 4,
+    "reschedule-late": 2,
+    "rapid-findings": 2,
+    "accept-online": 1,
+    "big-site": 3,
+    "book-bad-date": 1,
+    "decline-then-book": 2
+   },
+   "examples": [
+    {
+     "job": "R5-00021",
+     "detail": "already booked"
+    },
+    {
+     "job": "R5-00073",
+     "detail": "already booked"
+    },
+    {
+     "job": "R5-00166",
+     "detail": "already booked"
+    }
+   ],
+   "rank": 1934,
+   "jevUrgency": 2.224
+  },
+  {
+   "sig": "step:convert-lead:owner:noop-but-changed",
+   "check": "step",
+   "jobs": 188,
+   "weight": 3,
+   "twists": {
+    "convert-twice": 188,
+    "repair-early-bill": 15,
+    "rapid-findings": 10,
+    "accept-other-cust": 5,
+    "nz-customer": 6,
+    "inspector-returns": 9,
+    "repair-done-twice": 4,
+    "reschedule-past": 5,
+    "inspector-approves": 5,
+    "customer-approves": 7,
+    "paid-twice": 10,
+    "same-bay-mixed": 5,
+    "submit-empty": 2,
+    "repair-bill-twice": 10,
+    "customer-pays": 2,
+    "finding-before-ack": 6,
+    "paid-early": 6,
+    "repair-unapproved": 14,
+    "big-site": 2,
+    "invoice-twice": 2,
+    "decline-late": 5,
+    "finding-late": 4,
+    "hostile-text": 3,
+    "quote-zero": 3,
+    "skip-prestart": 7,
+    "decline-then-book": 2,
+    "prestart-partial": 4,
+    "repair-early-done": 5,
+    "unicode-text": 2,
+    "accept-twice": 6,
+    "quote-twice": 5,
+    "return-new-red": 3,
+    "blank-return": 1,
+    "lost-after-won": 3,
+    "many-findings": 4,
+    "tiny-site": 5,
+    "sub-quotes": 3,
+    "quote-after-book": 5,
+    "return-resubmit": 2,
+    "not-paid": 2,
+    "accept-online": 3,
+    "reschedule": 5,
+    "repair-other-cust": 5,
+    "repair-paid-twice": 3,
+    "invoice-early": 2,
+    "no-travel": 2,
+    "book-before-quote": 4,
+    "repair-paid-early": 2,
+    "approve-twice": 2,
+    "red-no-notice": 3,
+    "repair": 1,
+    "inspector-books": 4,
+    "reschedule-late": 2,
+    "inspector-invoices": 3,
+    "blank-notice": 2,
+    "book-past": 2
+   },
+   "examples": [
+    {
+     "job": "R5-00002",
+     "detail": "already a customer"
+    },
+    {
+     "job": "R5-00010",
+     "detail": "already a customer"
+    },
+    {
+     "job": "R5-00165",
+     "detail": "already a customer"
+    }
+   ],
+   "rank": 1862,
+   "jevUrgency": 2.302
+  },
+  {
+   "sig": "step:lead-stage:owner:refuse-but-changed",
+   "check": "step",
+   "jobs": 180,
+   "weight": 3,
+   "twists": {
+    "nz-customer": 4,
+    "lost-after-won": 180,
+    "quote-zero": 4,
+    "customer-approves": 3,
+    "tiny-site": 4,
+    "repair-early-bill": 16,
+    "big-site": 7,
+    "sub-quotes": 5,
+    "repair-bill-twice": 11,
+    "inspector-returns": 5,
+    "book-bad-date": 7,
+    "skip-prestart": 6,
+    "submit-empty": 7,
+    "paid-twice": 17,
+    "decline-then-book": 4,
+    "paid-early": 5,
+    "reschedule": 3,
+    "red-no-notice": 4,
+    "repair-unapproved": 13,
+    "inspector-approves": 5,
+    "repair-paid-twice": 5,
+    "reschedule-past": 2,
+    "accept-other-cust": 4,
+    "many-findings": 3,
+    "rapid-findings": 3,
+    "decline-late": 6,
+    "book-before-quote": 3,
+    "blank-return": 5,
+    "return-resubmit": 3,
+    "repair-paid-early": 1,
+    "quote-after-book": 6,
+    "prestart-partial": 1,
+    "accept-online": 4,
+    "hostile-text": 3,
+    "blank-notice": 5,
+    "customer-pays": 3,
+    "repair-other-cust": 4,
+    "invoice-early": 4,
+    "invoice-twice": 3,
+    "repair": 3,
+    "unicode-text": 7,
+    "convert-twice": 3,
+    "approve-twice": 5,
+    "repair-done-twice": 4,
+    "finding-before-ack": 1,
+    "reschedule-late": 2,
+    "accept-twice": 2,
+    "inspector-books": 1,
+    "no-travel": 3,
+    "not-paid": 3,
+    "inspector-invoices": 1,
+    "quote-twice": 2,
+    "same-bay-mixed": 1,
+    "book-past": 3,
+    "return-new-red": 2,
+    "finding-late": 1,
+    "repair-early-done": 1
+   },
+   "examples": [
+    {
+     "job": "R5-00062",
+     "detail": "already a customer"
+    },
+    {
+     "job": "R5-00063",
+     "detail": "already a customer"
+    },
+    {
+     "job": "R5-00152",
+     "detail": "already a customer"
+    }
+   ],
+   "rank": 1728,
+   "jevUrgency": 2.2
+  },
+  {
+   "sig": "step:job-book:owner:refuse-but-changed",
+   "check": "step",
+   "jobs": 186,
+   "weight": 3,
+   "twists": {
+    "book-bad-date": 3,
+    "decline-then-book": 186,
+    "repair-unapproved": 10,
+    "repair-done-twice": 4,
+    "inspector-approves": 8,
+    "no-travel": 7,
+    "lost-after-won": 4,
+    "paid-early": 1,
+    "many-findings": 5,
+    "finding-late": 4,
+    "reschedule-past": 4,
+    "return-resubmit": 4,
+    "repair-paid-twice": 3,
+    "big-site": 2,
+    "repair-bill-twice": 15,
+    "repair-early-done": 7,
+    "unicode-text": 6,
+    "submit-empty": 5,
+    "customer-approves": 8,
+    "blank-return": 5,
+    "hostile-text": 3,
+    "prestart-partial": 5,
+    "repair-early-bill": 11,
+    "reschedule-late": 7,
+    "tiny-site": 5,
+    "paid-twice": 18,
+    "finding-before-ack": 3,
+    "accept-twice": 5,
+    "inspector-returns": 7,
+    "skip-prestart": 5,
+    "convert-twice": 2,
+    "inspector-books": 2,
+    "invoice-early": 3,
+    "quote-zero": 4,
+    "repair": 3,
+    "sub-quotes": 4,
+    "quote-after-book": 3,
+    "accept-online": 1,
+    "inspector-invoices": 5,
+    "repair-paid-early": 2,
+    "invoice-twice": 2,
+    "reschedule": 6,
+    "same-bay-mixed": 4,
+    "book-before-quote": 4,
+    "quote-twice": 2,
+    "blank-notice": 3,
+    "approve-twice": 2,
+    "book-past": 4,
+    "customer-pays": 5,
+    "nz-customer": 2,
+    "rapid-findings": 4,
+    "not-paid": 2,
+    "accept-other-cust": 1,
+    "return-new-red": 1,
+    "decline-late": 2,
+    "repair-other-cust": 1,
+    "red-no-notice": 1
+   },
+   "examples": [
+    {
+     "job": "R5-00036",
+     "detail": "quote was declined"
+    },
+    {
+     "job": "R5-00170",
+     "detail": "quote was declined"
+    },
+    {
+     "job": "R5-00076",
+     "detail": "quote was declined"
+    }
+   ],
+   "rank": 1711,
+   "jevUrgency": 2.067
+  },
+  {
+   "sig": "step:quote-accept:office:ok-but-unchanged",
+   "check": "step",
+   "jobs": 186,
+   "weight": 3,
+   "twists": {
+    "book-bad-date": 3,
+    "decline-then-book": 186,
+    "repair-unapproved": 10,
+    "repair-done-twice": 4,
+    "inspector-approves": 8,
+    "no-travel": 7,
+    "lost-after-won": 4,
+    "paid-early": 1,
+    "many-findings": 5,
+    "finding-late": 4,
+    "reschedule-past": 4,
+    "return-resubmit": 4,
+    "repair-paid-twice": 3,
+    "big-site": 2,
+    "repair-bill-twice": 15,
+    "repair-early-done": 7,
+    "unicode-text": 6,
+    "submit-empty": 5,
+    "customer-approves": 8,
+    "blank-return": 5,
+    "hostile-text": 3,
+    "prestart-partial": 5,
+    "repair-early-bill": 11,
+    "reschedule-late": 7,
+    "tiny-site": 5,
+    "paid-twice": 18,
+    "finding-before-ack": 3,
+    "accept-twice": 5,
+    "inspector-returns": 7,
+    "skip-prestart": 5,
+    "convert-twice": 2,
+    "inspector-books": 2,
+    "invoice-early": 3,
+    "quote-zero": 4,
+    "repair": 3,
+    "sub-quotes": 4,
+    "quote-after-book": 3,
+    "accept-online": 1,
+    "inspector-invoices": 5,
+    "repair-paid-early": 2,
+    "invoice-twice": 2,
+    "reschedule": 6,
+    "same-bay-mixed": 4,
+    "book-before-quote": 4,
+    "quote-twice": 2,
+    "blank-notice": 3,
+    "approve-twice": 2,
+    "book-past": 4,
+    "customer-pays": 5,
+    "nz-customer": 2,
+    "rapid-findings": 4,
+    "not-paid": 2,
+    "accept-other-cust": 1,
+    "return-new-red": 1,
+    "decline-late": 2,
+    "repair-other-cust": 1,
+    "red-no-notice": 1
+   },
+   "examples": [
+    {
+     "job": "R5-00036",
+     "detail": "This quote is not waiting for acceptance."
+    },
+    {
+     "job": "R5-00170",
+     "detail": "This quote is not waiting for acceptance."
+    },
+    {
+     "job": "R5-00076",
+     "detail": "This quote is not waiting for acceptance."
+    }
+   ],
+   "rank": 1711,
+   "jevUrgency": 2.067
+  },
+  {
+   "sig": "crash:repair-invoice:office",
+   "check": "crash",
+   "jobs": 82,
+   "weight": 5,
+   "twists": {
+    "repair-unapproved": 20,
+    "blank-return": 82,
+    "sub-quotes": 4,
+    "repair-paid-early": 3,
+    "prestart-partial": 2,
+    "repair-early-bill": 37,
+    "no-travel": 3,
+    "repair-paid-twice": 3,
+    "quote-twice": 1,
+    "repair-early-done": 2,
+    "lost-after-won": 3,
+    "repair-done-twice": 4,
+    "red-no-notice": 1,
+    "accept-online": 2,
+    "approve-twice": 1,
+    "hostile-text": 1,
+    "repair": 4,
+    "quote-zero": 2,
+    "book-bad-date": 1,
+    "rapid-findings": 1,
+    "repair-other-cust": 3,
+    "paid-twice": 3,
+    "reschedule": 4,
+    "big-site": 2,
+    "repair-bill-twice": 13,
+    "decline-then-book": 2,
+    "not-paid": 4,
+    "accept-twice": 3,
+    "invoice-twice": 2,
+    "many-findings": 1,
+    "unicode-text": 3,
+    "finding-before-ack": 2,
+    "reschedule-past": 1,
+    "book-past": 2
+   },
+   "examples": [
+    {
+     "job": "R5-00168",
+     "detail": "Cannot read properties of undefined (reading 'invoice')"
+    },
+    {
+     "job": "R5-00212",
+     "detail": "Cannot read properties of undefined (reading 'invoice')"
+    },
+    {
+     "job": "R5-00392",
+     "detail": "Cannot read properties of undefined (reading 'invoice')"
+    }
+   ],
+   "rank": 1438,
+   "jevUrgency": 2.507
+  },
+  {
+   "sig": "crash:repair-assign:office",
+   "check": "crash",
+   "jobs": 78,
+   "weight": 5,
+   "twists": {
+    "repair-unapproved": 40,
+    "blank-return": 78,
+    "sub-quotes": 4,
+    "repair-paid-early": 5,
+    "prestart-partial": 1,
+    "repair-early-bill": 18,
+    "no-travel": 3,
+    "repair-paid-twice": 3,
+    "quote-twice": 1,
+    "repair-early-done": 2,
+    "lost-after-won": 3,
+    "repair-done-twice": 3,
+    "red-no-notice": 1,
+    "accept-online": 1,
+    "approve-twice": 2,
+    "hostile-text": 1,
+    "repair": 4,
+    "quote-zero": 1,
+    "book-bad-date": 1,
+    "rapid-findings": 1,
+    "repair-other-cust": 3,
+    "paid-twice": 3,
+    "reschedule": 4,
+    "big-site": 4,
+    "repair-bill-twice": 6,
+    "decline-then-book": 1,
+    "not-paid": 2,
+    "accept-twice": 2,
+    "invoice-twice": 1,
+    "many-findings": 1,
+    "unicode-text": 5,
+    "finding-before-ack": 1,
+    "reschedule-past": 2,
+    "book-past": 3
+   },
+   "examples": [
+    {
+     "job": "R5-00168",
+     "detail": "Cannot read properties of undefined (reading 'stage')"
+    },
+    {
+     "job": "R5-00168",
+     "detail": "Cannot read properties of undefined (reading 'stage')"
+    },
+    {
+     "job": "R5-00212",
+     "detail": "Cannot read properties of undefined (reading 'stage')"
+    }
+   ],
+   "rank": 1368,
+   "jevUrgency": 2.507
+  },
+  {
+   "sig": "crash:repair-complete:office",
+   "check": "crash",
+   "jobs": 63,
+   "weight": 5,
+   "twists": {
+    "repair-unapproved": 20,
+    "blank-return": 63,
+    "sub-quotes": 4,
+    "repair-paid-early": 3,
+    "prestart-partial": 1,
+    "repair-early-bill": 19,
+    "no-travel": 2,
+    "repair-paid-twice": 3,
+    "quote-twice": 1,
+    "repair-early-done": 4,
+    "lost-after-won": 2,
+    "repair-done-twice": 6,
+    "red-no-notice": 2,
+    "accept-online": 1,
+    "approve-twice": 1,
+    "hostile-text": 1,
+    "repair": 4,
+    "quote-zero": 1,
+    "book-bad-date": 1,
+    "rapid-findings": 1,
+    "repair-other-cust": 3,
+    "paid-twice": 2,
+    "reschedule": 3,
+    "big-site": 2,
+    "repair-bill-twice": 6,
+    "decline-then-book": 1,
+    "not-paid": 2,
+    "accept-twice": 2,
+    "invoice-twice": 1,
+    "many-findings": 1,
+    "unicode-text": 3,
+    "finding-before-ack": 1,
+    "reschedule-past": 1,
+    "book-past": 3
+   },
+   "examples": [
+    {
+     "job": "R5-00168",
+     "detail": "Cannot read properties of undefined (reading 'stage')"
+    },
+    {
+     "job": "R5-00212",
+     "detail": "Cannot read properties of undefined (reading 'stage')"
+    },
+    {
+     "job": "R5-00392",
+     "detail": "Cannot read properties of undefined (reading 'stage')"
+    }
+   ],
+   "rank": 1105,
+   "jevUrgency": 2.507
+  },
+  {
+   "sig": "step:job-approve:owner:ok-but-unchanged",
+   "check": "step",
+   "jobs": 106,
+   "weight": 3,
+   "twists": {
+    "blank-return": 106,
+    "quote-zero": 3,
+    "customer-approves": 2,
+    "repair-unapproved": 12,
+    "sub-quotes": 3,
+    "finding-late": 2,
+    "invoice-twice": 1,
+    "book-past": 4,
+    "repair-paid-early": 1,
+    "prestart-partial": 3,
+    "repair-early-bill": 8,
+    "many-findings": 2,
+    "inspector-books": 3,
+    "decline-then-book": 3,
+    "repair-paid-twice": 3,
+    "quote-twice": 1,
+    "book-bad-date": 3,
+    "invoice-early": 4,
+    "paid-early": 2,
+    "reschedule": 3,
+    "book-before-quote": 1,
+    "approve-twice": 2,
+    "decline-late": 1,
+    "inspector-returns": 4,
+    "lost-after-won": 4,
+    "big-site": 4,
+    "skip-prestart": 2,
+    "quote-after-book": 2,
+    "repair": 3,
+    "hostile-text": 2,
+    "rapid-findings": 2,
+    "convert-twice": 1,
+    "blank-notice": 2,
+    "customer-pays": 1,
+    "not-paid": 3,
+    "reschedule-late": 3,
+    "finding-before-ack": 4,
+    "paid-twice": 5,
+    "repair-bill-twice": 2,
+    "inspector-invoices": 3,
+    "accept-twice": 2,
+    "no-travel": 2,
+    "repair-other-cust": 1,
+    "accept-other-cust": 3,
+    "submit-empty": 1,
+    "accept-online": 1,
+    "same-bay-mixed": 5,
+    "unicode-text": 3,
+    "red-no-notice": 2,
+    "inspector-approves": 1,
+    "reschedule-past": 1,
+    "repair-early-done": 1,
+    "repair-done-twice": 1
+   },
+   "examples": [
+    {
+     "job": "R5-00001",
+     "detail": "Submit the report for review before approval."
+    },
+    {
+     "job": "R5-00066",
+     "detail": "Submit the report for review before approval."
+    },
+    {
+     "job": "R5-00168",
+     "detail": "Submit the report for review before approval."
+    }
+   ],
+   "rank": 1096,
+   "jevUrgency": 2.446
+  },
+  {
+   "sig": "crash:repair-quote:office",
+   "check": "crash",
+   "jobs": 58,
+   "weight": 5,
+   "twists": {
+    "repair-unapproved": 20,
+    "blank-return": 58,
+    "sub-quotes": 3,
+    "repair-paid-early": 3,
+    "prestart-partial": 1,
+    "repair-early-bill": 18,
+    "no-travel": 2,
+    "repair-paid-twice": 3,
+    "quote-twice": 1,
+    "repair-early-done": 2,
+    "lost-after-won": 2,
+    "repair-done-twice": 3,
+    "red-no-notice": 1,
+    "accept-online": 1,
+    "approve-twice": 1,
+    "hostile-text": 1,
+    "repair": 4,
+    "quote-zero": 1,
+    "book-bad-date": 1,
+    "rapid-findings": 1,
+    "repair-other-cust": 3,
+    "paid-twice": 2,
+    "reschedule": 3,
+    "big-site": 2,
+    "repair-bill-twice": 6,
+    "decline-then-book": 1,
+    "not-paid": 2,
+    "accept-twice": 2,
+    "invoice-twice": 1,
+    "many-findings": 1,
+    "unicode-text": 3,
+    "finding-before-ack": 1,
+    "reschedule-past": 1,
+    "book-past": 2
+   },
+   "examples": [
+    {
+     "job": "R5-00168",
+     "detail": "Cannot read properties of undefined (reading 'stage')"
+    },
+    {
+     "job": "R5-00212",
+     "detail": "Cannot read properties of undefined (reading 'stage')"
+    },
+    {
+     "job": "R5-00392",
+     "detail": "Cannot read properties of undefined (reading 'stage')"
+    }
+   ],
+   "rank": 1017,
+   "jevUrgency": 2.507
+  },
+  {
+   "sig": "crash:repair-customer-approve:office",
+   "check": "crash",
+   "jobs": 58,
+   "weight": 5,
+   "twists": {
+    "repair-unapproved": 20,
+    "blank-return": 58,
+    "sub-quotes": 3,
+    "repair-paid-early": 3,
+    "prestart-partial": 1,
+    "repair-early-bill": 18,
+    "no-travel": 2,
+    "repair-paid-twice": 3,
+    "quote-twice": 1,
+    "repair-early-done": 2,
+    "lost-after-won": 2,
+    "repair-done-twice": 3,
+    "red-no-notice": 1,
+    "accept-online": 1,
+    "approve-twice": 1,
+    "hostile-text": 1,
+    "repair": 4,
+    "quote-zero": 1,
+    "book-bad-date": 1,
+    "rapid-findings": 1,
+    "repair-other-cust": 3,
+    "paid-twice": 2,
+    "reschedule": 3,
+    "big-site": 2,
+    "repair-bill-twice": 6,
+    "decline-then-book": 1,
+    "not-paid": 2,
+    "accept-twice": 2,
+    "invoice-twice": 1,
+    "many-findings": 1,
+    "unicode-text": 3,
+    "finding-before-ack": 1,
+    "reschedule-past": 1,
+    "book-past": 2
+   },
+   "examples": [
+    {
+     "job": "R5-00168",
+     "detail": "Cannot read properties of undefined (reading 'stage')"
+    },
+    {
+     "job": "R5-00212",
+     "detail": "Cannot read properties of undefined (reading 'stage')"
+    },
+    {
+     "job": "R5-00392",
+     "detail": "Cannot read properties of undefined (reading 'stage')"
+    }
+   ],
+   "rank": 1017,
+   "jevUrgency": 2.507
+  },
+  {
+   "sig": "repair-not-created",
+   "check": "stage",
+   "jobs": 58,
+   "weight": 5,
+   "twists": {
+    "repair-unapproved": 20,
+    "blank-return": 58,
+    "sub-quotes": 3,
+    "repair-paid-early": 3,
+    "prestart-partial": 1,
+    "repair-early-bill": 18,
+    "no-travel": 2,
+    "repair-paid-twice": 3,
+    "quote-twice": 1,
+    "repair-early-done": 2,
+    "lost-after-won": 2,
+    "repair-done-twice": 3,
+    "red-no-notice": 1,
+    "accept-online": 1,
+    "approve-twice": 1,
+    "hostile-text": 1,
+    "repair": 4,
+    "quote-zero": 1,
+    "book-bad-date": 1,
+    "rapid-findings": 1,
+    "repair-other-cust": 3,
+    "paid-twice": 2,
+    "reschedule": 3,
+    "big-site": 2,
+    "repair-bill-twice": 6,
+    "decline-then-book": 1,
+    "not-paid": 2,
+    "accept-twice": 2,
+    "invoice-twice": 1,
+    "many-findings": 1,
+    "unicode-text": 3,
+    "finding-before-ack": 1,
+    "reschedule-past": 1,
+    "book-past": 2
+   },
+   "examples": [
+    {
+     "job": "R5-00168"
+    },
+    {
+     "job": "R5-00212"
+    },
+    {
+     "job": "R5-00392"
+    }
+   ],
+   "rank": 1017,
+   "jevUrgency": 2.507
+  },
+  {
+   "sig": "step:job-approve:office:ok-but-unchanged",
+   "check": "step",
+   "jobs": 91,
+   "weight": 3,
+   "twists": {
+    "blank-return": 91,
+    "book-before-quote": 1,
+    "inspector-books": 2,
+    "quote-twice": 2,
+    "sub-quotes": 7,
+    "same-bay-mixed": 4,
+    "no-travel": 3,
+    "repair-unapproved": 8,
+    "quote-after-book": 1,
+    "not-paid": 2,
+    "accept-twice": 3,
+    "blank-notice": 2,
+    "repair-early-done": 1,
+    "decline-then-book": 2,
+    "finding-late": 4,
+    "submit-empty": 3,
+    "approve-twice": 1,
+    "prestart-partial": 2,
+    "reschedule-past": 3,
+    "reschedule-late": 4,
+    "repair-done-twice": 2,
+    "red-no-notice": 2,
+    "accept-online": 2,
+    "repair-early-bill": 10,
+    "invoice-twice": 4,
+    "book-past": 2,
+    "hostile-text": 3,
+    "repair-paid-early": 2,
+    "quote-zero": 4,
+    "book-bad-date": 5,
+    "rapid-findings": 3,
+    "repair-other-cust": 2,
+    "many-findings": 2,
+    "paid-twice": 5,
+    "reschedule": 3,
+    "big-site": 2,
+    "tiny-site": 1,
+    "lost-after-won": 1,
+    "repair-bill-twice": 4,
+    "invoice-early": 3,
+    "customer-approves": 1,
+    "nz-customer": 2,
+    "inspector-returns": 2,
+    "repair": 1,
+    "finding-before-ack": 2,
+    "inspector-invoices": 2,
+    "customer-pays": 1,
+    "unicode-text": 1,
+    "decline-late": 1
+   },
+   "examples": [
+    {
+     "job": "R5-00083",
+     "detail": "Submit the report for review before approval."
+    },
+    {
+     "job": "R5-00352",
+     "detail": "Submit the report for review before approval."
+    },
+    {
+     "job": "R5-00374",
+     "detail": "Submit the report for review before approval."
+    }
+   ],
+   "rank": 957,
+   "jevUrgency": 2.506
+  },
+  {
+   "sig": "step:job-reschedule:office:ok-but-unchanged",
+   "check": "step",
+   "jobs": 90,
+   "weight": 3,
+   "twists": {
+    "quote-twice": 3,
+    "reschedule": 90,
+    "paid-twice": 6,
+    "repair-paid-early": 3,
+    "inspector-returns": 3,
+    "invoice-early": 2,
+    "book-bad-date": 4,
+    "inspector-approves": 4,
+    "red-no-notice": 1,
+    "paid-early": 3,
+    "reschedule-late": 3,
+    "repair-early-done": 2,
+    "accept-other-cust": 5,
+    "repair-early-bill": 3,
+    "invoice-twice": 2,
+    "repair-unapproved": 9,
+    "quote-zero": 3,
+    "repair-bill-twice": 6,
+    "return-new-red": 2,
+    "inspector-invoices": 1,
+    "repair-other-cust": 2,
+    "customer-pays": 4,
+    "finding-before-ack": 1,
+    "inspector-books": 1,
+    "not-paid": 3,
+    "decline-then-book": 2,
+    "accept-online": 2,
+    "prestart-partial": 1,
+    "blank-return": 2,
+    "tiny-site": 3,
+    "rapid-findings": 2,
+    "book-past": 1,
+    "same-bay-mixed": 2,
+    "finding-late": 2,
+    "accept-twice": 1,
+    "book-before-quote": 1,
+    "hostile-text": 1,
+    "return-resubmit": 2,
+    "unicode-text": 2,
+    "repair-paid-twice": 2,
+    "no-travel": 1,
+    "lost-after-won": 1,
+    "convert-twice": 1,
+    "submit-empty": 1,
+    "repair": 1,
+    "quote-after-book": 1
+   },
+   "examples": [
+    {
+     "job": "R5-00664",
+     "detail": "That is the booking it already has. Pick a new time or person."
+    },
+    {
+     "job": "R5-00746",
+     "detail": "That is the booking it already has. Pick a new time or person."
+    },
+    {
+     "job": "R5-00891",
+     "detail": "That is the booking it already has. Pick a new time or person."
+    }
+   ],
+   "rank": 698,
+   "jevUrgency": 1.587
+  },
+  {
+   "sig": "step:repair-from-actions:office:ok-but-unchanged",
+   "check": "step",
+   "jobs": 58,
+   "weight": 3,
+   "twists": {
+    "repair-unapproved": 20,
+    "blank-return": 58,
+    "sub-quotes": 3,
+    "repair-paid-early": 3,
+    "prestart-partial": 1,
+    "repair-early-bill": 18,
+    "no-travel": 2,
+    "repair-paid-twice": 3,
+    "quote-twice": 1,
+    "repair-early-done": 2,
+    "lost-after-won": 2,
+    "repair-done-twice": 3,
+    "red-no-notice": 1,
+    "accept-online": 1,
+    "approve-twice": 1,
+    "hostile-text": 1,
+    "repair": 4,
+    "quote-zero": 1,
+    "book-bad-date": 1,
+    "rapid-findings": 1,
+    "repair-other-cust": 3,
+    "paid-twice": 2,
+    "reschedule": 3,
+    "big-site": 2,
+    "repair-bill-twice": 6,
+    "decline-then-book": 1,
+    "not-paid": 2,
+    "accept-twice": 2,
+    "invoice-twice": 1,
+    "many-findings": 1,
+    "unicode-text": 3,
+    "finding-before-ack": 1,
+    "reschedule-past": 1,
+    "book-past": 2
+   },
+   "examples": [
+    {
+     "job": "R5-00168",
+     "detail": "Tick at least one open corrective action."
+    },
+    {
+     "job": "R5-00212",
+     "detail": "Tick at least one open corrective action."
+    },
+    {
+     "job": "R5-00392",
+     "detail": "Tick at least one open corrective action."
+    }
+   ],
+   "rank": 610,
+   "jevUrgency": 2.507
+  },
+  {
+   "sig": "crash:job-paid:office",
+   "check": "crash",
+   "jobs": 9,
+   "weight": 5,
+   "twists": {
+    "repair-paid-early": 3,
+    "repair-unapproved": 2,
+    "blank-return": 9,
+    "repair-paid-twice": 6,
+    "quote-twice": 2,
+    "hostile-text": 1,
+    "book-bad-date": 2,
+    "reschedule": 2
+   },
+   "examples": [
+    {
+     "job": "R5-00392",
+     "detail": "Cannot read properties of undefined (reading 'invoice')"
+    },
+    {
+     "job": "R5-00778",
+     "detail": "Cannot read properties of undefined (reading 'invoice')"
+    },
+    {
+     "job": "R5-00778",
+     "detail": "Cannot read properties of undefined (reading 'invoice')"
+    }
+   ],
+   "rank": 161,
+   "jevUrgency": 2.576
+  },
+  {
+   "sig": "step:job-return:office:ok-but-unchanged",
+   "check": "step",
+   "jobs": 6,
+   "weight": 3,
+   "twists": {
+    "tiny-site": 1,
+    "return-resubmit": 3,
+    "blank-return": 6,
+    "return-new-red": 3,
+    "repair-bill-twice": 1,
+    "decline-late": 1,
+    "hostile-text": 1,
+    "reschedule": 1
+   },
+   "examples": [
+    {
+     "job": "R5-01198",
+     "detail": "Only reports in review can be returned."
+    },
+    {
+     "job": "R5-01867",
+     "detail": "Only reports in review can be returned."
+    },
+    {
+     "job": "R5-04464",
+     "detail": "Only reports in review can be returned."
+    }
+   ],
+   "rank": 55,
+   "jevUrgency": 2.08
+  },
+  {
+   "sig": "crash:repair-customer-approve:customer",
+   "check": "crash",
+   "jobs": 3,
+   "weight": 5,
+   "twists": {
+    "rapid-findings": 1,
+    "repair-other-cust": 3,
+    "blank-return": 3,
+    "accept-twice": 1
+   },
+   "examples": [
+    {
+     "job": "R5-02810",
+     "detail": "Cannot read properties of undefined (reading 'stage')"
+    },
+    {
+     "job": "R5-03483",
+     "detail": "Cannot read properties of undefined (reading 'stage')"
+    },
+    {
+     "job": "R5-05068",
+     "detail": "Cannot read properties of undefined (reading 'stage')"
+    }
+   ],
+   "rank": 51,
+   "jevUrgency": 2.41
+  },
+  {
+   "sig": "slow-step:job-book",
+   "check": "speed",
+   "jobs": 2,
+   "weight": 1,
+   "twists": {
+    "repair-early-done": 1,
+    "decline-then-book": 1,
+    "quote-twice": 1,
+    "invoice-early": 1,
+    "accept-online": 1
+   },
+   "examples": [
+    {
+     "job": "R5-03989",
+     "detail": "413 ms"
+    },
+    {
+     "job": "R5-05649",
+     "detail": "420 ms"
+    }
+   ],
+   "rank": 5,
+   "jevUrgency": 1.357
+  },
+  {
+   "sig": "slow-step:repair-from-actions",
+   "check": "speed",
+   "jobs": 1,
+   "weight": 1,
+   "twists": {
+    "repair-unapproved": 1
+   },
+   "examples": [
+    {
+     "job": "R5-00072",
+     "detail": "487 ms"
+    }
+   ],
+   "rank": 3,
+   "jevUrgency": 1.715
+  },
+  {
+   "sig": "slow-step:job-quote",
+   "check": "speed",
+   "jobs": 1,
+   "weight": 1,
+   "twists": {},
+   "examples": [
+    {
+     "job": "R5-00020",
+     "detail": "459 ms"
+    }
+   ],
+   "rank": 2,
+   "jevUrgency": 0.665
+  },
+  {
+   "sig": "slow-step:job-finding",
+   "check": "speed",
+   "jobs": 1,
+   "weight": 1,
+   "twists": {
+    "many-findings": 1,
+    "lost-after-won": 1
+   },
+   "examples": [
+    {
+     "job": "R5-04042",
+     "detail": "402 ms"
+    }
+   ],
+   "rank": 1
+  }
+ ],
+ "jev": {
+  "cards": 250,
+  "answered": 250,
+  "unavailable": 0,
+  "unstable": 0,
+  "top": [
+   {
+    "id": "R5-09676",
+    "urgency": 2.865,
+    "spread": 0.010000000000000231,
+    "n": 2
+   },
+   {
+    "id": "R5-03611",
+    "urgency": 2.79,
+    "spread": 0.020000000000000018,
+    "n": 2
+   },
+   {
+    "id": "R5-00393",
+    "urgency": 2.7750000000000004,
+    "spread": 0.029999999999999805,
+    "n": 2
+   },
+   {
+    "id": "R5-08337",
+    "urgency": 2.7699999999999996,
+    "spread": 0.01999999999999913,
+    "n": 2
+   },
+   {
+    "id": "R5-08853",
+    "urgency": 2.755,
+    "spread": 0.010000000000000231,
+    "n": 2
+   },
+   {
+    "id": "R5-00717",
+    "urgency": 2.7399999999999998,
+    "spread": 0.05999999999999961,
+    "n": 2
+   },
+   {
+    "id": "R5-08505",
+    "urgency": 2.7350000000000003,
+    "spread": 0.050000000000000266,
+    "n": 2
+   },
+   {
+    "id": "R5-02828",
+    "urgency": 2.715,
+    "spread": 0.009999999999999787,
+    "n": 2
+   },
+   {
+    "id": "R5-06117",
+    "urgency": 2.69,
+    "spread": 0.05999999999999961,
+    "n": 2
+   },
+   {
+    "id": "R5-08628",
+    "urgency": 2.665,
+    "spread": 0.04999999999999982,
+    "n": 2
+   }
+  ]
+ },
+ "nextWeights": {
+  "nz-customer": 1.133,
+  "big-site": 1.052,
+  "tiny-site": 1.01,
+  "hostile-text": 0.937,
+  "unicode-text": 1.097,
+  "quote-zero": 1.022,
+  "quote-twice": 0.914,
+  "book-bad-date": 0.977,
+  "book-before-quote": 0.954,
+  "finding-before-ack": 0.934,
+  "red-no-notice": 1.006,
+  "submit-empty": 1.178,
+  "inspector-approves": 1.127,
+  "inspector-invoices": 1.013,
+  "customer-approves": 1.079,
+  "sub-quotes": 1.218,
+  "invoice-early": 1.121,
+  "invoice-twice": 0.908,
+  "paid-early": 1.133,
+  "return-resubmit": 1.027,
+  "rapid-findings": 1.077,
+  "same-bay-mixed": 1.015,
+  "many-findings": 1.019,
+  "skip-prestart": 1.059,
+  "prestart-partial": 0.977,
+  "no-travel": 0.909,
+  "not-paid": 1.026,
+  "inspector-books": 1.139,
+  "book-past": 0.919,
+  "reschedule": 1.652,
+  "reschedule-past": 1.072,
+  "reschedule-late": 1.093,
+  "quote-after-book": 1.015,
+  "finding-late": 1.021,
+  "return-new-red": 0.895,
+  "inspector-returns": 1.152,
+  "approve-twice": 0.979,
+  "customer-pays": 0.989,
+  "paid-twice": 0.908,
+  "repair": 1.011,
+  "repair-early-done": 1.063,
+  "repair-early-bill": 0.866,
+  "repair-bill-twice": 0.85,
+  "repair-unapproved": 0.907,
+  "repair-other-cust": 0.919,
+  "convert-twice": 4.595,
+  "lost-after-won": 4.599,
+  "accept-online": 0.993,
+  "accept-twice": 1.173,
+  "accept-other-cust": 1.1,
+  "decline-then-book": 4.596,
+  "decline-late": 4.589,
+  "blank-notice": 4.592,
+  "blank-return": 4.587,
+  "repair-done-twice": 1.029,
+  "repair-paid-early": 1.034,
+  "repair-paid-twice": 1.147
+ }
+}
