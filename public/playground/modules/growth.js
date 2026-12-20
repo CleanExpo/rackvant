@@ -3,6 +3,7 @@
 // nurture drafts, sales pipeline forecast, online quote acceptance, service agreements, a simulated
 // Microsoft 365 shared inbox, merge-field email templates and an Outlook calendar sync model.
 // Everything is sample data in this browser. Emails and calendar events are outbox drafts/simulations only.
+import { localDay } from '../data.js';
 
 const FALLBACK_ROSTER = [
   { id: 'ST-JORDAN', name: 'Jordan (inspector)', skills: ['inspection', 'repair'] },
@@ -49,7 +50,8 @@ function fallbackSlots(from, days, jobType) {
     for (const s of staff) for (const start of SLOT_STARTS) out.push({ date, start, staffId: s.id });
   }
   // the host's own job bookings block the inspector named on the job
-  return out.filter(s => !kit.S.jobs.some(j => j.booking?.at?.slice(0, 10) === s.date && overlaps(toMin(j.booking.at.slice(11, 16)), toMin(j.booking.at.slice(11, 16)) + SLOT_MINUTES, toMin(s.start), toMin(s.start) + SLOT_MINUTES) && j.inspector === staffName(s.staffId)));
+  const laterDay = (j, s) => (j.booking?.moreDays || []).some(v => v.date === s.date && overlaps(toMin(v.start), toMin(v.start) + v.hours * 60, toMin(s.start), toMin(s.start) + SLOT_MINUTES)) && j.inspector === staffName(s.staffId);
+  return out.filter(s => !kit.S.jobs.some(j => laterDay(j, s)) && !kit.S.jobs.some(j => j.booking?.at?.slice(0, 10) === s.date && overlaps(toMin(j.booking.at.slice(11, 16)), toMin(j.booking.at.slice(11, 16)) + SLOT_MINUTES, toMin(s.start), toMin(s.start) + SLOT_MINUTES) && j.inspector === staffName(s.staffId)));
 }
 function rawSlots(from, days, jobType) {
   try {
@@ -134,7 +136,7 @@ function assign(l) {
 // ---------- nurture ----------
 function scheduleNurture(l) {
   if (G().nurture.some(n => n.leadId === l.id)) return;
-  const base = (l.createdAt || new Date().toISOString()).slice(0, 10);
+  const base = localDay(l.createdAt || new Date());
   for (const d of NURTURE_DAYS) G().nurture.push({ id: kit.next('nurture', 'NU-'), leadId: l.id, day: d, due: kit.addDays(base, d), status: 'scheduled' });
 }
 function repliedSince(l) { return G().emails.some(e => e.match?.type === 'lead' && e.match.id === l.id && e.at >= (l.createdAt || '')); }
@@ -196,7 +198,7 @@ function mergeContext(target) {
     const cust = kit.customer(j.customerId), s = kit.site(j.siteId), p = cust?.contacts[0];
     Object.assign(c, { 'contact.name': p?.name, 'contact.first': p?.name?.split(' ')[0], 'contact.email': p?.email, company: cust?.name, 'site.name': s?.name, 'site.address': s?.address, 'site.nextDue': kit.fmtDate(s?.nextDue), 'job.id': j.id });
     if (j.type === 'repair') { const t = kit.sum(j.lines || [], l => l.cents); c['quote.id'] = j.id; c['quote.subtotal'] = cents(t); c['quote.total'] = cents(incGst(j.lines, cust)); } else putQuote(j);
-    if (j.booking?.at) c['booking.when'] = kit.fmtDateTime(j.booking.at);
+    if (j.booking?.at) c['booking.when'] = kit.fmtVisits(j);
   } else if (/^L-/.test(target)) {
     const l = kit.lead(target); if (!l) return c;
     Object.assign(c, { 'contact.name': l.name, 'contact.first': (l.name || '').split(' ')[0], 'contact.email': l.email, company: l.company, 'lead.service': (l.service || '').toLowerCase(), 'owner.name': l.owner || me, 'site.address': l.location });
@@ -289,7 +291,7 @@ function createProvisional(input = {}) {
 }
 
 // ---------- agreements ----------
-function addMonths(d, n) { const x = new Date(d + 'T12:00'); x.setMonth(x.getMonth() + n); return x.toISOString().slice(0, 10); }
+function addMonths(d, n) { const x = new Date(d + 'T12:00'); x.setMonth(x.getMonth() + n); return localDay(x); }
 function runRenewals(windowDays = 30) {
   const made = [], skipped = [];
   for (const a of G().agreements.filter(x => x.status === 'active')) {
@@ -364,7 +366,7 @@ function viewPipeline() {
   const order = Object.keys(DEFAULT_PROBS);
   const total = kit.sum(ds, d => d.value), weighted = kit.sum(ds, d => d.weighted);
   const months = [];
-  for (let i = 0; i < 6; i++) { const d = new Date(kit.today() + 'T12:00'); d.setDate(1); d.setMonth(d.getMonth() + i); months.push(d.toISOString().slice(0, 7)); }
+  for (let i = 0; i < 6; i++) { const d = new Date(kit.today() + 'T12:00'); d.setDate(1); d.setMonth(d.getMonth() + i); months.push(localDay(d).slice(0, 7)); }
   const byMonth = months.map(m => [m, kit.sum(ds.filter(d => d.close === m), d => d.weighted), kit.sum(ds.filter(d => d.close === m), d => d.value)]);
   const later = kit.sum(ds.filter(d => d.close > months[5]), d => d.weighted);
   const max = Math.max(1, ...byMonth.map(x => x[2]));
@@ -443,7 +445,7 @@ function viewTemplates() {
 
 function viewCalsync() {
   const out = [
-    ...kit.S.jobs.filter(j => j.booking?.at).map(j => ({ ref: j.id, href: `#/job/${j.id}`, what: `${j.type === 'repair' ? 'Repair' : 'Inspection'}: ${kit.site(j.siteId)?.name}`, when: j.booking.at, who: j.type === 'repair' ? kit.sub(j.subcontractorId)?.name : j.inspector, event: j.booking.calendarId || G().jobEvents[j.id], status: (j.booking.calendarId || G().jobEvents[j.id]) ? 'Synced' : 'Not synced' })),
+    ...kit.S.jobs.flatMap(j => kit.visits(j).map(v => ({ ref: j.id, href: `#/job/${j.id}`, what: `${j.type === 'repair' ? 'Repair' : 'Inspection'}: ${kit.site(j.siteId)?.name}`, when: `${v.date}T${v.start}`, who: j.type === 'repair' ? kit.sub(j.subcontractorId)?.name : j.inspector, event: j.booking.calendarId || G().jobEvents[j.id], status: (j.booking.calendarId || G().jobEvents[j.id]) ? 'Synced' : 'Not synced' }))),
     ...G().bookings.filter(b => b.status !== 'declined').map(b => ({ ref: b.id, href: `#/lead/${b.leadId}`, what: `Online booking: ${kit.lead(b.leadId)?.company}`, when: `${b.date}T${b.start}`, who: staffName(b.staffId), event: b.eventId, status: b.eventId ? (b.status === 'confirmed' ? 'Synced' : 'Synced (tentative)') : 'Not synced' })),
   ].sort((a, b) => b.when.localeCompare(a.when));
   const busy = [...G().busy].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
@@ -462,7 +464,7 @@ function viewQuotes() {
   `<div class="portal"><div class="portal-top"><b>RACKVANT · ${esc(c?.name)}</b><span class="small">${esc(c?.contacts[0]?.name)}</span></div><div class="portal-body">${qs.map(j => { const sub = kit.jobTotal(j), gst = Math.round(sub * rate); const accepted = j.quote.state === 'ACCEPTED'; return `<div class="card" data-quote="${j.id}" style="margin-bottom:12px"><div class="between"><div><h3>Quote ${esc(j.quote.id)} · ${esc(kit.site(j.siteId)?.name)}</h3><span class="small muted">Job ${j.id} · ${esc(kit.site(j.siteId)?.address)}</span></div>${accepted ? kit.tag(j.readyToBook ? 'accepted · ready to book' : 'accepted', 'green') : j.quote.state === 'DECLINED' ? kit.tag('declined', 'red') : kit.tag('awaiting your approval', 'amber')}</div>
     <ul class="list">${j.quote.lines.map(l => `<li><span>${esc(l.text)}</span><b>${cents(l.cents)}</b></li>`).join('')}<li><span>Subtotal ex GST</span><b>${cents(sub)}</b></li><li><span>GST ${Math.round(rate * 100)}%</span><b>${cents(gst)}</b></li><li><span><b>Total inc GST</b></span><b>${cents(sub + gst)}</b></li></ul>
     <p class="small muted">A visual inspection record against AS 4084.2. It is not an engineering certification. Valid 30 days.</p>
-    ${accepted ? `<p class="small">Accepted by ${esc(j.quote.acceptedBy)} on ${kit.fmtDateTime(j.quote.acceptedAt)}${j.quote.po ? ` · PO ${esc(j.quote.po)}` : ''}.</p>` : j.quote.state === 'DECLINED' ? `<p class="small">Declined: ${esc(j.quote.declineReason)}</p>` : `<div class="actions">${kit.btn('quote-accept', 'Accept quote', 'primary', `data-id="${j.id}"`)}${kit.btn('quote-decline', 'Decline', '', `data-id="${j.id}"`)}</div>`}</div>`; }).join('') || '<div class="empty">No quotes waiting.</div>'}</div></div>`;
+    ${accepted ? `<p class="small">Accepted by ${esc(j.quote.acceptedBy)} on ${kit.fmtDateTime(j.quote.acceptedAt)}${j.quote.po ? ` · PO ${esc(j.quote.po)}` : ''}.</p>` : j.quote.state === 'DECLINED' ? `<p class="small">Declined: ${esc(j.quote.declineReason)}</p><div class="actions">${kit.btn('quote-accept', 'Accept after all', '', `data-id="${j.id}"`)}</div>` : `<div class="actions">${kit.btn('quote-accept', 'Accept quote', 'primary', `data-id="${j.id}"`)}${kit.btn('quote-decline', 'Decline', '', `data-id="${j.id}"`)}</div>`}</div>`; }).join('') || '<div class="empty">No quotes waiting.</div>'}</div></div>`;
 }
 
 // ---------- module ----------
@@ -475,7 +477,7 @@ export default {
   seed(S, now, k) {
     kit = kit || k;
     const iso = d => new Date(d).toISOString();
-    const dOnly = d => iso(d).slice(0, 10);
+    const dOnly = localDay;
     const DAY = 86400000;
     S.growth = { rr: 0, probs: { ...DEFAULT_PROBS }, bookings: [], busy: [], nurture: [], agreements: [], emails: [], templates: [], jobEvents: {}, lastSync: null };
     // historical attributed leads, for the funnel
@@ -610,7 +612,7 @@ export default {
       kit.toast('Booking confirmed. Outlook event updated and confirmation drafted.');
     });
     A['booking-decline'] = el => kit.modal('Decline booking', kit.field('reason', 'Reason (goes in the reply draft)', { value: 'No inspector available in your area on that day' }), 'Decline', v => {
-      kit.staffOnly(); const b = G().bookings.find(x => x.id === el.dataset.id); const l = kit.lead(b.leadId);
+      kit.staffOnly(); const b = G().bookings.find(x => x.id === el.dataset.id); kit.rule(b, 'That online booking was not found.'); kit.rule(b.status !== 'declined', 'This booking is already declined.'); const l = kit.lead(b.leadId);
       b.status = 'declined'; b.reason = v.reason;
       kit.send('Outlook', 'Calendar event', `${staffName(b.staffId)} · shared inspections calendar`, `CANCELLED: ${b.service} · ${l.company}`, `Tentative hold ${b.eventId} removed`, b.id, 'Simulated');
       kit.send('Outlook', 'Email draft', l.email, 'About your online booking', `Hi ${l.name.split(' ')[0]},\n\nSorry, we can't make ${kit.fmtDate(b.date)} ${b.start} work: ${v.reason}. We'll call to find another time.\n\nRACKVANT`, l.id, 'Draft (not sent)');
@@ -657,6 +659,8 @@ export default {
     };
     A['quote-decline'] = el => kit.modal('Decline quote', kit.field('reason', 'Can you tell us why? (optional)', { required: false }), 'Decline', v => {
       const j = kit.job(el.dataset.id); if (kit.role === 'customer') kit.rule(j.customerId === kit.ROLES.customer.customerId, 'Not your quote.');
+      kit.rule(j.stage === 'quoted' && j.quote, `${j.id} is already ${j.stage}, so its quote can no longer be declined. Call the customer to change or cancel it.`);
+      kit.rule(j.quote.state !== 'DECLINED', `Quote ${j.quote.id} is already declined.`);
       j.quote.state = 'DECLINED'; j.quote.declineReason = v.reason || 'No reason given';
       kit.jobAct(j, `Quote ${j.quote.id} declined online: ${j.quote.declineReason}`);
       kit.send('Slack', 'Channel post', '#sales', `Quote declined: ${kit.customer(j.customerId).name}`, j.quote.declineReason, j.id);
@@ -709,7 +713,7 @@ export default {
     A['cal-sync'] = () => kit.wrap(() => {
       let n = 0;
       for (const j of kit.S.jobs.filter(x => x.booking?.at && !x.booking.calendarId && !G().jobEvents[x.id])) {
-        const o = kit.send('Outlook', 'Calendar event', 'Shared inspections calendar', `${j.type === 'repair' ? 'Repair' : 'Inspection'}: ${kit.site(j.siteId)?.name}`, `${kit.fmtDateTime(j.booking.at)}\n${kit.site(j.siteId)?.address}`, j.id);
+        const o = kit.send('Outlook', 'Calendar event', 'Shared inspections calendar', `${j.type === 'repair' ? 'Repair' : 'Inspection'}: ${kit.site(j.siteId)?.name}`, `${kit.fmtVisits(j)}\n${kit.site(j.siteId)?.address}`, j.id);
         G().jobEvents[j.id] = `OUT-EVT-${o.id.slice(3)}`; n++;
       }
       for (const b of G().bookings.filter(x => x.status !== 'declined' && !x.eventId)) { const o = kit.send('Outlook', 'Calendar event', staffName(b.staffId), `${b.service}`, `${b.date} ${b.start}`, b.id); b.eventId = `OUT-EVT-${o.id.slice(3)}`; n++; }

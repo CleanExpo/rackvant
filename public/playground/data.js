@@ -1,7 +1,9 @@
 // Sample data for the RACKVANT CRM playground. Every business, person and number here is made up.
 const DAY = 86400000;
 const iso = d => new Date(d).toISOString();
-const dateOnly = d => iso(d).slice(0, 10);
+// The calendar date on the person's own clock. The UTC text of a time is still yesterday until 10 am in Brisbane.
+export const localDay = v => { const d = new Date(typeof v === 'string' && v.length === 10 ? `${v}T00:00` : v); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const dateOnly = localDay;
 
 const manufacturers = ['Dexion', 'Colby', 'Apex', 'Schaefer', 'Unknown'];
 
