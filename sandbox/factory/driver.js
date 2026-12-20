@@ -66,7 +66,7 @@ export async function runBatch(jobs) {
       site: site ? { lastInspected: site.lastInspected, nextDue: site.nextDue } : null,
       customer: cust ? { country: cust.country, name: cust.name } : null,
       assets: site ? S.assets.filter(a => a.siteId === site.id).map(a => ({ id: a.id, status: a.status })) : [],
-      outbox: S.outbox.filter(o => o.ref === jobId || o.ref === leadId).map(o => ({ channel: o.channel, kind: o.kind, to: o.to, status: o.status, body: (o.body || '').slice(0, 600) })),
+      outbox: S.outbox.filter(o => o.ref === jobId || o.ref === leadId).map(o => ({ channel: o.channel, kind: o.kind, to: o.to, status: o.status, body: (o.body || '').slice(0, 4000) })),
       viewHasInjectedImg: !!document.querySelector('#view img[src="x"]'),
     });
     window.__xss = false;
