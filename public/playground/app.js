@@ -2,6 +2,7 @@
 // Workflow rules for inspections are ported from the Lucas prototype (CleanExpo/lucas, testing-store.mjs).
 import { seed } from './data.js';
 import { MODULES } from './modules/index.js';
+import { ui } from './ui.js';
 
 const KEY = 'rackvant-playground-v1';
 const INBOX = 'rackvant-sandbox-inbox';
@@ -957,7 +958,7 @@ const kit = {
   modal, field, head, btn, wrap, save, render, log, send, next, jobAct, staffOnly, route, notFound,
   customer, site, asset, job, sub, lead, jobTotal, actions, insuranceOk, createJob, createSite, gstRate, taxInvoice,
   // Cross-module APIs. Modules set kit.api.<name> in install(); call them at run time, never at install time.
-  api: {}, searchProviders: [],
+  api: {}, searchProviders: [], ui,
 };
 for (const m of MODULES) { try { m.install?.(kit); } catch (e) { console.error(`install ${m.id}`, e); } }
 window.RV = kit;
