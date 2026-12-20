@@ -1,5 +1,5 @@
 {
- "version": 3,
+ "version": 4,
  "pinned": "2026-12-20",
  "purpose": "What an Australian/NZ field-service start-up needs in one CRM to grow from 1 to 50 staff with contractors, subcontractors and suppliers. Each capability passes only when its browser check drives the playground UI and the outcome is visible in the UI or the saved state.",
  "domains": {
@@ -16,9 +16,10 @@
   "PLT": "Platform: automation, search, audit, reporting",
   "SEC": "Tenancy and access (proved adversarially)",
   "CMP": "AU/NZ compliance detail",
-  "INT": "Integration reliability",
+  "INT": "Integration reliability and real adapters",
   "UX": "Usability at 50 staff",
-  "DS": "Design system parity with the client templates"
+  "DS": "Design system parity with the client templates",
+  "PAY": "Payroll and HR compliance depth"
  },
  "capabilities": [
   {
@@ -372,8 +373,89 @@
   {
    "id": "DS-09",
    "t": "Reports & analytics: period selector, KPI row with deltas, revenue vs material & labour chart from real job data, revenue by service type bars, crew performance table, CSV export"
+  },
+  {
+   "id": "SEC-03",
+   "t": "Script injection proved safe: hostile text (<img onerror>, <script>, javascript: links) entered through every public and staff form never runs on any view, the report pop-up or CSV export (formula injection neutralised)"
+  },
+  {
+   "id": "SEC-04",
+   "t": "Edge hardening on the Cloudflare functions: per-IP rate limit with 429 and Retry-After, Turnstile required, JSON content-type and body-size limits, origin check, unit-tested"
+  },
+  {
+   "id": "SEC-05",
+   "t": "Safe uploads in the document vault: real file content checked by magic bytes against an allowlist, size limit, sanitised filenames; a renamed executable is refused"
+  },
+  {
+   "id": "SEC-06",
+   "t": "Tamper-evident audit log: hash-chained entries with a verify action that pinpoints an edited or deleted entry"
+  },
+  {
+   "id": "SEC-07",
+   "t": "Security alerting and step-up: repeated denied attempts raise an owner alert and a security incident; sensitive actions (approve invoice write-off, privacy erase, role changes) need re-confirmation and are idle-timed out"
+  },
+  {
+   "id": "SEC-08",
+   "t": "Secrets hygiene: a repo scanner in the gate finds no keys, tokens or real account ids; integration credentials are only read from server-side environment variables"
+  },
+  {
+   "id": "SEC-09",
+   "t": "Security headers for the Cloudflare site (CSP without unsafe-eval, HSTS, frame-ancestors none, Referrer-Policy, Permissions-Policy) in a _headers file, verified by test"
+  },
+  {
+   "id": "INT-03",
+   "t": "Real Xero adapter (server-side Node): OAuth 2.0 token refresh, tenant selection, rate-limit and 429 Retry-After handling, Idempotency-Key header, CRM invoice mapped to Xero Invoice JSON with TaxType, AccountCode and Tracking; contract-tested against a mock that enforces Xero's documented request shapes"
+  },
+  {
+   "id": "INT-04",
+   "t": "Credit notes: full and partial credit notes against an issued invoice, allocated in the CRM and in Xero payloads; receivables and the customer statement update"
+  },
+  {
+   "id": "INT-05",
+   "t": "Part payments, overpayments and write-offs: several payments against one invoice, balance due shown everywhere, overpayment held as credit, small-balance write-off needs owner approval and posts to bad debts"
+  },
+  {
+   "id": "INT-06",
+   "t": "Invoice changes after issue follow the rules: a paid or part-paid invoice cannot be edited or voided; void unpaid, or credit and reissue, with links between them"
+  },
+  {
+   "id": "INT-07",
+   "t": "Real Microsoft Graph adapter: send mail from the shared mailbox, create, update and cancel calendar events with a transactionId for idempotency, change-notification subscription validation and clientState check, inbox delta sync; contract-tested against a mock"
+  },
+  {
+   "id": "INT-08",
+   "t": "Live test-account runner: one command runs the invoice, credit note, part payment and calendar flow against a Xero demo company and a Microsoft 365 developer tenant when credentials are set, refuses any organisation that is not a demo/test one, and reports skipped (not passed) without credentials"
+  },
+  {
+   "id": "PAY-01",
+   "t": "Leave accruals: AU NES annual leave 4 weeks a year pro rata by ordinary hours and personal/carer's 10 days; casuals accrue none and get 25% loading; NZ annual holidays after 12 months and sick leave after 6 months; balances shown, requests deduct, negative balances blocked"
+  },
+  {
+   "id": "PAY-02",
+   "t": "Leave loading and cash-out rules: configurable loading (17.5% where the award says), AU cash-out only by written agreement leaving at least 4 weeks"
+  },
+  {
+   "id": "PAY-03",
+   "t": "Termination pay: NES notice by years of service, unused annual leave paid out, personal leave not paid out, redundancy scale with the small-business (under 15 employees) exemption; NZ final pay with 8% holiday pay when under 12 months"
+  },
+  {
+   "id": "PAY-04",
+   "t": "Single Touch Payroll Phase 2: each AU pay run produces a pay event with disaggregated gross (salary and wages, overtime, allowances, paid leave by type), income type and tax treatment codes, plus a year-end finalisation; validated before lodging through Xero Payroll (simulated)"
+  },
+  {
+   "id": "PAY-05",
+   "t": "NZ payday filing: employment information for each NZ pay run with PAYE, KiwiSaver, ESCT and student loan, due within 2 working days of payday, with overdue flag"
+  },
+  {
+   "id": "PAY-06",
+   "t": "Award overtime and allowances: configurable rules (time and a half, double time, weekend, public holiday, minimum engagement, first-aid and tool allowances) applied from timesheets into pay runs and job cost"
+  },
+  {
+   "id": "PAY-07",
+   "t": "Contractor versus employee guardrail: a classification check (control, own tools and insurance, results-based, can delegate) flags sham-contracting risk and super obligations for mainly-labour contractors before a contractor is engaged"
   }
  ],
  "pinned_v2": "2026-12-20 after round 1 judge (openai/gpt-5.2, 37/50)",
- "pinned_v3": "2026-12-20: client design templates (sandbox/ratchet/design/1-7) become the design system"
+ "pinned_v3": "2026-12-20: client design templates (sandbox/ratchet/design/1-7) become the design system",
+ "pinned_v4": "2026-12-20 evening: steps 2-4 approved (security, real Xero/M365 test accounts with finance edge cases, payroll depth)"
 }
