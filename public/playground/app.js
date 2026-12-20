@@ -870,7 +870,7 @@ A['convert-lead'] = el => {
 };
 function createSite(customerId, name, address, country, runs, bays) {
   const id = next('site', 'S-00');
-  const code = (name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'SIT') + id.slice(-1);
+  const code = (name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'SIT') + id.slice(4); // the whole site number: its last digit alone gave two sites the same bay tags
   const s = { id, customerId, name, address, region: '', country, code, lastInspected: null, nextDue: addDays(today(), 28) };
   S.sites.push(s);
   for (let r = 1; r <= runs; r++) for (let b = 1; b <= bays; b++) S.assets.push({ id: `RV-${code}-R${String(r).padStart(2, '0')}-B${String(b).padStart(2, '0')}`, siteId: id, run: `Run ${String.fromCharCode(64 + r)}`, bay: b, levels: 4, manufacturer: 'Unknown', ratedLoad: 'Not recorded', beam: 'Not recorded', status: 'unknown', history: [] });
