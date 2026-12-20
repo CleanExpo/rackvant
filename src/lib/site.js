@@ -11,7 +11,7 @@ export const site = {
   hasDomain: !!suppliedUrl && origin.startsWith('https://'),
   demo: env.PUBLIC_DEMO_MODE === 'true',
   // Sandbox playground: enquiries go to the in-browser CRM playground, never to email or a real inbox.
-  sandbox: env.PUBLIC_SANDBOX_MODE === 'true',
+  sandbox: env.PUBLIC_SANDBOX_MODE === 'true' || (process.env.VERCEL_GIT_COMMIT_REF === 'sandbox' && process.env.VERCEL_ENV !== 'production'),
   live: env.PUBLIC_DEMO_MODE !== 'true' && env.PUBLIC_SITE_LIVE === 'true' && process.env.VERCEL_ENV !== 'preview',
   serviceReady: env.PUBLIC_DEMO_MODE !== 'true' && env.PUBLIC_SERVICE_READY === 'true',
   legalName: clean(env.PUBLIC_LEGAL_NAME),
