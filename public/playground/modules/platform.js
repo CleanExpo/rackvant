@@ -3,6 +3,7 @@
 // customer CSV import (PLT-05), privacy requests (PLT-06), support cases with SLAs (SVC-02),
 // post-job NPS feedback (SVC-03) and a document vault per customer and site (SVC-04).
 // Owns kit.api.notify(roleKey, text, ref) and kit.api.audit(entry). Everything is sample data in the browser.
+import { localDay } from '../data.js';
 
 const HOUR = 3600000, DAY = 86400000;
 const SLA = {
@@ -408,7 +409,7 @@ function findPerson(email) {
   };
   for (const [k, v] of Object.entries(S)) if (!known.has(k)) walk(v, k, 6);
   const customerIds = [...new Set([...contacts.map(c => c.customerId), ...leads.map(l => l.customerId).filter(Boolean)])];
-  const invoices = S.jobs.filter(j => j.invoice && customerIds.includes(j.customerId)).map(j => { const c = kit.customer(j.customerId); const from = j.invoice.paidAt || j.approval?.at || S.createdAt; const yrs = RETAIN_YEARS[c?.country] || 5; const until = new Date(from); until.setFullYear(until.getFullYear() + yrs); return { invoice: j.invoice.id, job: j.id, customer: c?.name, country: c?.country, keepUntil: kit.localDay(until), years: yrs }; });
+  const invoices = S.jobs.filter(j => j.invoice && customerIds.includes(j.customerId)).map(j => { const c = kit.customer(j.customerId); const from = j.invoice.paidAt || j.approval?.at || S.createdAt; const yrs = RETAIN_YEARS[c?.country] || 5; const until = new Date(from); until.setFullYear(until.getFullYear() + yrs); return { invoice: j.invoice.id, job: j.id, customer: c?.name, country: c?.country, keepUntil: localDay(until), years: yrs }; });
   return { email: e, names, phones, leads, contacts, emails, cases, surveys, events, other, invoices, total: leads.length + contacts.length + emails.length + cases.length + surveys.length + events.length + other.length };
 }
 const digitsOf = x => String(x ?? '').replace(/\D/g, '');
@@ -755,7 +756,7 @@ tr.plt-bad td{background:rgba(220,60,60,.06)}tr.plt-unread td{font-weight:600}.p
   A['plt-priv-access'] = () => modal('Log access request', field('jurisdiction', 'Law', { options: [['AU', 'Australia: Privacy Act 1988, APP 12 (respond within 30 days)'], ['NZ', 'New Zealand: Privacy Act 2020, IPP 6 (respond within 20 working days)']] }) + field('received', 'Request received', { type: 'date', value: kit.today() }), 'Log request', v => {
     officeOnly(); const f = ui.privFound; rule(f, 'Find the person first.');
     const due = v.jurisdiction === 'NZ' ? addBusinessDays(new Date(v.received + 'T09:00'), 20) : new Date(new Date(v.received + 'T09:00').getTime() + 30 * DAY);
-    const pr = { id: kit.next('pltPriv', 'PR-'), type: 'Access', subject: maskEmail(f.email), jurisdiction: v.jurisdiction, reason: `Copy of ${f.total} records prepared`, at: now(), dueBy: kit.localDay(due), by: kit.who().label };
+    const pr = { id: kit.next('pltPriv', 'PR-'), type: 'Access', subject: maskEmail(f.email), jurisdiction: v.jurisdiction, reason: `Copy of ${f.total} records prepared`, at: now(), dueBy: localDay(due), by: kit.who().label };
     P().privacy.unshift(pr); kit.log(`Privacy access request ${pr.id} logged for ${pr.subject}; respond by ${kit.fmtDate(pr.dueBy)}`, pr.id);
   });
   A['plt-priv-erase'] = () => {
@@ -957,7 +958,7 @@ function seed(S, t) {
     sv('NPS-5', 'J-2004', 'C-001', 'Priya Natarajan', 'priya@harbourline.example', 198, null, ''),
   ];
   const doc = (id, customerId, siteId, type, name, expires, ref = '') => ({ id, customerId, siteId, type, name, expires, ref, uploadedAt: iso(t - 30 * DAY), by: 'Sample data', shared: true, file: '' });
-  const d = n => kit.localDay(t + n * DAY);
+  const d = n => localDay(t + n * DAY);
   const docs = [
     doc('DOC-1', 'C-001', 'S-002', 'Inspection report', 'Racking inspection report J-2004 (Eastern Creek overflow)', d(165), 'J-2004'),
     doc('DOC-2', 'C-001', '', 'Insurance certificate', 'RACKVANT public liability certificate of currency ($20m)', d(190)),

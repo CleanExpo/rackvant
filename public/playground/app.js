@@ -1163,7 +1163,7 @@ function init() {
 const kit = {
   get S() { return S; }, V, A, ROLES, MODULES, DASH, on, emit,
   get role() { return role; }, setRole(r) { role = r; localStorage.setItem('rackvant-playground-role', r); }, who, can, isStaff,
-  esc, money, fmtDate, fmtDateTime, localDay, ago, today, daysUntil, addDays, sum, $, rule, RuleError, toast, tag, riskTag, stageCls, qr,
+  esc, money, fmtDate, fmtDateTime, ago, today, daysUntil, addDays, sum, $, rule, RuleError, toast, tag, riskTag, stageCls, qr,
   modal, field, head, btn, wrap, save, render, log, send, next, jobAct, staffOnly, route, notFound,
   customer, site, asset, job, sub, lead, jobTotal, visits, fmtVisits, visitAt, actions, jobStatus, jobLead, jobValue, jobPriority, fieldStaff, insuranceOk, createJob, createSite, gstRate, taxInvoice,
   // Cross-module APIs. Modules set kit.api.<name> in install(); call them at run time, never at install time.

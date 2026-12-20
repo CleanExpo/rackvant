@@ -6,6 +6,7 @@
 //   subcontractor onboarding -> work order (accept/decline in portal) -> sub bill -> Xero bill + job cost
 //   invoices -> AR ageing -> dunning drafts ; everything -> 13-week cash flow, profit by job/customer/region
 // Implements kit.api.money: jobCost(jobId), addCost(jobId, {kind, cents, text}), priceBook().
+import { localDay } from '../data.js';
 const DAY = 86400000;
 const ABN_W = [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19];
 export const abnValid = v => { const d = String(v || '').replace(/\s/g, ''); return /^\d{11}$/.test(d) && d.split('').reduce((t, ch, i) => t + (Number(ch) - (i === 0 ? 1 : 0)) * ABN_W[i], 0) % 89 === 0; };
@@ -117,16 +118,16 @@ function reportHistory(now) {
       const crew = service === 'reinspection' && rnd() < 0.5 ? 'Ana Silva' : CREWS[Math.floor(rnd() * CREWS.length)];
       const date = at();
       const turnaround = 1.5 + rnd() * (service === 'install' ? 9 : 5);
-      jobs.push({ id: `H-${String(id++).padStart(4, '0')}`, sample: true, date: kit.localDay(date), service, crew, revenue, material, labour: hours * 6200, subs: service === 'install' && rnd() < 0.4 ? Math.round(revenue * 0.12) : 0, hours, enquiryAt: new Date(date - (turnaround + 3) * DAY).toISOString(), approvedAt: new Date(date - 3 * DAY).toISOString(), rating: Math.round((4 + rnd()) * 10) / 10 });
+      jobs.push({ id: `H-${String(id++).padStart(4, '0')}`, sample: true, date: localDay(date), service, crew, revenue, material, labour: hours * 6200, subs: service === 'install' && rnd() < 0.4 ? Math.round(revenue * 0.12) : 0, hours, enquiryAt: new Date(date - (turnaround + 3) * DAY).toISOString(), approvedAt: new Date(date - 3 * DAY).toISOString(), rating: Math.round((4 + rnd()) * 10) / 10 });
     }
     const lostN = Math.round((4 + pick(0, 4)) * (span / full));
-    for (let k = 0; k < lostN; k++) lost.push({ id: `HQ-${id++}`, sample: true, date: kit.localDay(at()) });
+    for (let k = 0; k < lostN; k++) lost.push({ id: `HQ-${id++}`, sample: true, date: localDay(at()) });
   }
   return { jobs, lost };
 }
 
 function seed(S, now) {
-  const d = n => kit.localDay(now + n * DAY);
+  const d = n => localDay(now + n * DAY);
   const iso = n => new Date(now + n * DAY).toISOString();
   Object.assign(S.counters, { po: 1004, grn: 2003, bill: 3004, mq: 1004, wo: 506, minv: 306 });
   const suppliers = [
@@ -1052,8 +1053,8 @@ function install(kit) {
     for (const l of M().reportHistory?.lost || []) out.push({ date: l.date, won: false });
     const latest = {};
     for (const q of M().quotes) if (!latest[q.number] || latest[q.number].version < q.version) latest[q.number] = q;
-    for (const q of Object.values(latest)) { const st = qState(q); if (st === 'accepted') out.push({ date: kit.localDay(q.acceptedAt || q.sentAt || q.createdAt), won: true, ref: q.number }); else if (['expired', 'declined'].includes(st)) out.push({ date: (st === 'expired' ? q.expires : kit.localDay(q.declinedAt || q.sentAt || q.createdAt)), won: false, ref: q.number }); }
-    for (const j of kit.S.jobs.filter(x => x.quote?.state === 'ACCEPTED')) out.push({ date: kit.localDay(actAt(j, /accepted/i) || j.activity?.[0]?.at || new Date()), won: true, ref: j.id });
+    for (const q of Object.values(latest)) { const st = qState(q); if (st === 'accepted') out.push({ date: localDay(q.acceptedAt || q.sentAt || q.createdAt), won: true, ref: q.number }); else if (['expired', 'declined'].includes(st)) out.push({ date: (st === 'expired' ? q.expires : localDay(q.declinedAt || q.sentAt || q.createdAt)), won: false, ref: q.number }); }
+    for (const j of kit.S.jobs.filter(x => x.quote?.state === 'ACCEPTED')) out.push({ date: localDay(actAt(j, /accepted/i) || j.activity?.[0]?.at || new Date()), won: true, ref: j.id });
     return out;
   }
   // Periods. Australian financial year runs 1 July to 30 June.
@@ -1229,7 +1230,7 @@ function install(kit) {
   function scorecard(sid) {
     const ws = M().workOrders.filter(w => w.subId === sid);
     const done = ws.filter(w => w.status === 'completed');
-    const onTime = done.filter(w => w.completedAt && kit.localDay(w.completedAt) <= w.due).length;
+    const onTime = done.filter(w => w.completedAt && localDay(w.completedAt) <= w.due).length;
     const rated = done.filter(w => w.rating);
     return { total: ws.length, done: done.length, declined: ws.filter(w => w.status === 'declined').length, onTimePct: done.length ? Math.round(onTime / done.length * 100) : null, callbacks: sum(done, w => w.callbacks || 0), rating: rated.length ? Math.round(sum(rated, w => w.rating) / rated.length * 10) / 10 : null };
   }
