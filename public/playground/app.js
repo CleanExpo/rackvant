@@ -657,7 +657,7 @@ V.job = id => {
   if (j.stage === 'booked' && j.acknowledgement) actionsHtml.push(btn('job-finding', '+ Finding', readyToSubmit ? '' : 'primary', `data-id="${j.id}"`), btn('job-submit', 'Submit for review', readyToSubmit ? 'primary' : '', `data-id="${j.id}"`));
   if (j.stage === 'review') actionsHtml.push(btn('job-approve', 'Approve report', 'primary', `data-id="${j.id}" ${staff ? '' : 'disabled title="Only the owner or office can approve"'}`), btn('job-return', 'Return to inspector', '', `data-id="${j.id}"`));
   if (j.stage === 'approved' && staff) actionsHtml.push(btn('job-invoice', 'Draft invoice (Xero)', 'primary', `data-id="${j.id}"`));
-  if (j.invoice && j.invoice.state !== 'PAID' && staff) actionsHtml.push(btn('job-paid', 'Simulate Xero payment', j.stage === 'invoiced' ? 'primary' : '', `data-id="${j.id}"`));
+  if (invoiceOpen(j.invoice) && staff) actionsHtml.push(btn('job-paid', 'Simulate Xero payment', j.stage === 'invoiced' ? 'primary' : '', `data-id="${j.id}"`));
   if (['approved', 'invoiced'].includes(j.stage)) actionsHtml.push(btn('job-report', 'View report', '', `data-id="${j.id}"`));
   if (isStaff()) actionsHtml.push(btn('job-update', 'Team update', '', `data-id="${j.id}"`));
   const hold = (j.holdUps || []).filter(h => !h.resolvedAt);
@@ -714,7 +714,7 @@ function repairView(j, s, c, steps, crumbs) {
   if (j.stage === 'customer approved' && staff) a.push(btn('repair-assign', 'Assign subcontractor & book', 'primary', `data-id="${j.id}"`));
   if (j.stage === 'scheduled' && (staff || role === 'sub')) a.push(btn('repair-complete', 'Mark repair complete', 'primary', `data-id="${j.id}"`));
   if (j.stage === 'completed' && staff) a.push(btn('repair-invoice', 'Draft invoice (Xero)', 'primary', `data-id="${j.id}"`));
-  if (j.invoice && j.invoice.state !== 'PAID' && staff) a.push(btn('job-paid', 'Simulate Xero payment', j.stage === 'invoiced' ? 'primary' : '', `data-id="${j.id}"`));
+  if (invoiceOpen(j.invoice) && staff) a.push(btn('job-paid', 'Simulate Xero payment', j.stage === 'invoiced' ? 'primary' : '', `data-id="${j.id}"`));
   return head(`${j.id} · Repair job`, `${esc(s.name)} · from ${esc(j.sourceJob)}`, a.join(''), crumbs) + steps +
   `<div class="grid g2"><div class="card"><h3>Repair quote lines</h3><ul class="list">${j.lines.map(l => `<li><span>${esc(l.text)}</span><b>${money(l.cents)}</b></li>`).join('')}<li><b>Total ex GST</b><b>${money(sum(j.lines, l => l.cents))}</b></li></ul></div>
   <div class="card"><h3>Delivery</h3><dl class="kv"><dt>Subcontractor</dt><dd>${j.subcontractorId ? esc(sub(j.subcontractorId).name) : 'Not assigned'}</dd><dt>Booked</dt><dd>${fmtVisits(j)}</dd><dt>Customer approval</dt><dd>${j.customerApproval ? `${esc(j.customerApproval.by)} · ${fmtDateTime(j.customerApproval.at)}` : 'Waiting'}</dd>${j.invoice ? `<dt>Invoice</dt><dd>${j.invoice.id} · ${money(j.invoice.cents)} · ${tag(j.invoice.state, j.invoice.state === 'PAID' ? 'green' : 'blue')}</dd>` : ''}</dl></div></div>
@@ -1048,7 +1048,9 @@ A['job-invoice'] = el => wrap(() => {
   send('Xero', 'Invoice draft', customer(j.customerId).name, `Invoice ${j.invoice.id}`, `${j.quote.lines.map(l => `${l.text}: ${money(l.cents)}`).join('\n')}\n\n${taxInvoice(customer(j.customerId), j.invoice.cents)}`, j.id, 'Draft (not sent)'); emit('invoice:drafted', { job: j, invoice: j.invoice });
   jobAct(j, `Invoice ${j.invoice.id} drafted in Xero`);
 });
-A['job-paid'] = el => wrap(() => { const j = job(el.dataset.id); staffOnly(); rule(j.invoice, 'Draft the invoice before recording a payment.'); if (j.invoice.state === 'PAID') return toast(`Invoice ${j.invoice.id} is already paid.`); j.invoice.state = 'PAID'; j.invoice.paidAt = new Date().toISOString(); emit('invoice:paid', { job: j, invoice: j.invoice }); jobAct(j, `Xero: invoice ${j.invoice.id} paid`); });
+// A voided or deleted invoice is closed: nothing is owed, so Xero can't record a payment on it (factory run 2).
+function invoiceOpen(inv) { return !!inv && !['PAID', 'VOIDED', 'DELETED'].includes(inv.state); }
+A['job-paid'] = el => wrap(() => { const j = job(el.dataset.id); staffOnly(); rule(j.invoice, 'Draft the invoice before recording a payment.'); if (j.invoice.state === 'PAID') return toast(`Invoice ${j.invoice.id} is already paid.`); rule(invoiceOpen(j.invoice), `Invoice ${j.invoice.id} is ${String(j.invoice.state).toLowerCase()}. Nothing is owed on it.`); j.invoice.state = 'PAID'; j.invoice.paidAt = new Date().toISOString(); emit('invoice:paid', { job: j, invoice: j.invoice }); jobAct(j, `Xero: invoice ${j.invoice.id} paid`); });
 A['job-update'] = el => {
   const j = job(el.dataset.id);
   modal('Team update', field('channel', 'Channel', { options: ['Slack', 'Outlook'] }) + field('message', 'Message', { type: 'textarea', value: `${j.id} at ${site(j.siteId).name}: ${nextStep(j).text}` }), 'Post (simulated)', v => { send(v.channel, v.channel === 'Slack' ? 'Channel post' : 'Internal email draft', v.channel === 'Slack' ? '#inspections' : 'office@rackvant.example', `${j.id} update`, v.message, j.id); jobAct(j, `${v.channel} update posted (simulated)`); });

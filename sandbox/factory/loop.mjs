@@ -22,8 +22,12 @@ const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v = '
 const repo = resolve('.');
 const N = Number(args.jobs || 10000), WORKERS = Number(args.workers || 4), BATCH = Number(args.batch || 25), BENCH = Number(args.bench || 1000);
 const OUT = resolve(args.out || join(repo, 'sandbox/factory/.out'));
-const RES = join(repo, 'sandbox/factory/results');
-const STATE = join(repo, 'sandbox/factory/state.json');
+// --run=2 (21 Dec 2026) keeps run 1's records untouched: its own results folder, state, training files
+// and Jev cards, generator rounds 11-21 (so the round-4 money and payroll twists are in play), and a
+// second benchmark, seed 778, drawn from every twist. The seed 777 benchmark is unchanged.
+const RUN = Number(args.run || 1), TAG = RUN > 1 ? `run${RUN}-` : '', OFFSET = RUN > 1 ? 11 : 0; // run 2 round 0 (the smoke round) already plays generator round 11
+const RES = join(repo, RUN > 1 ? `sandbox/factory/results-run${RUN}` : 'sandbox/factory/results');
+const STATE = join(repo, RUN > 1 ? `sandbox/factory/state-run${RUN}.json` : 'sandbox/factory/state.json');
 await mkdir(OUT, { recursive: true }); await mkdir(RES, { recursive: true });
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
@@ -86,14 +90,15 @@ async function oneRound(k) {
   console.log(`\n== Round ${k} on ${commit}: ${N} jobs + ${BENCH} benchmark`);
   const t0 = Date.now();
   const benchJobs = generateRound(0, BENCH, {}, 777).map(j => ({ ...j, id: j.id.replace(/^R0/, 'B') }));
-  const roundJobs = generateRound(k, N, state.weights);
-  const raw = await runAll([...benchJobs, ...roundJobs], `round ${k}`);
+  const bench2Jobs = RUN > 1 ? generateRound(99, BENCH, {}, 778, 11).map(j => ({ ...j, id: j.id.replace(/^R99/, 'C') })) : [];
+  const roundJobs = generateRound(k + OFFSET, N, state.weights);
+  const raw = await runAll([...benchJobs, ...bench2Jobs, ...roundJobs], `${TAG}round ${k}`);
   const scored = raw.map(scoreJob);
-  const benchS = scored.filter(s => s.id.startsWith('B-')), roundS = scored.filter(s => !s.id.startsWith('B-'));
+  const benchS = scored.filter(s => s.id.startsWith('B-')), bench2S = scored.filter(s => s.id.startsWith('C-')), roundS = scored.filter(s => !/^[BC]-/.test(s.id));
   const findings = rankFindings(roundS);
-  const summary = summarise(roundS), bench = summarise(benchS);
+  const summary = summarise(roundS), bench = summarise(benchS), bench2 = bench2S.length ? summarise(bench2S) : null;
   // training data: one line per job (spec summary, outcome, score)
-  const tw = createWriteStream(join(OUT, `training-r${k}.jsonl`));
+  const tw = createWriteStream(join(OUT, `training-${TAG}r${k}.jsonl`));
   const rawById = new Map(raw.map(r => [r.id, r]));
   for (const s of scored) tw.write(JSON.stringify({ id: s.id, round: k, commit, twists: s.twists, score: s.score, pass: s.pass, fails: s.fails.map(f => f.sig), trace: rawById.get(s.id)?.trace.map(t => [t.role, t.act, t.expect, t.got]) }) + '\n');
   tw.end();
@@ -101,14 +106,14 @@ async function oneRound(k) {
   let jevResult = null;
   if (args.jev) {
     const sample = jev.pickSample(roundS, Number(args.sample || 250));
-    const prep = await jev.prepare(repo, k, sample, rawById);
-    execFileSync('git', ['add', '.jev-approved.json', `sandbox/factory/jev/r${k}`]);
-    execFileSync('git', ['commit', '-q', '-m', `Factory round ${k}: ${prep.count} fictional job cards approved for Jev ranking`]);
+    const prep = await jev.prepare(repo, `${TAG}r${k}`, sample, rawById);
+    execFileSync('git', ['add', '.jev-approved.json', `sandbox/factory/jev/${TAG}r${k}`]);
+    execFileSync('git', ['commit', '-q', '-m', `Factory ${RUN > 1 ? `run ${RUN} ` : ''}round ${k}: ${prep.count} fictional job cards approved for Jev ranking`]);
     const cmd = process.env.JEV_SCOUT; // e.g. set by run-overnight.sh; prints scout JSON to stdout
     if (!cmd) jevResult = { skipped: 'JEV_SCOUT not set' };
     else {
       try {
-        const outFile = join(OUT, `jev-r${k}.json`);
+        const outFile = join(OUT, `jev-${TAG}r${k}.json`);
         execSync(`${cmd} --repo ${JSON.stringify(repo)} --glob ${JSON.stringify(prep.glob)} --q rv-fix-urgency-a --q rv-fix-urgency-b --max-usd ${args['jev-usd'] || 2} > ${JSON.stringify(outFile)}`, { stdio: ['ignore', 'ignore', 'inherit'], timeout: 3600_000 });
         const ing = jev.ingest([JSON.parse(await readFile(outFile, 'utf8'))]);
         const urg = new Map(ing.ranked.map(r => [r.id, r.urgency]));
@@ -123,11 +128,11 @@ async function oneRound(k) {
   }
 
   const weights = learn(state.weights, summary);
-  const rec = { round: k, commit, at: new Date().toISOString(), minutes: +((Date.now() - t0) / 60000).toFixed(1), round_jobs: summary, benchmark: bench, findings: findings.slice(0, 40), jev: jevResult, nextWeights: weights };
+  const rec = { round: k, commit, at: new Date().toISOString(), minutes: +((Date.now() - t0) / 60000).toFixed(1), run: RUN, round_jobs: summary, benchmark: bench, ...(bench2 ? { benchmark778: bench2 } : {}), findings: findings.slice(0, 40), jev: jevResult, nextWeights: weights };
   await writeFile(join(RES, `r${k}.json`), JSON.stringify(rec, null, 1));
-  state.weights = weights; state.history.push({ round: k, commit, benchPass: bench.passRate, benchScore: bench.meanScore, roundPass: summary.passRate, distinctFaults: findings.length });
+  state.weights = weights; state.history.push({ round: k, commit, benchPass: bench.passRate, benchScore: bench.meanScore, ...(bench2 ? { bench778Pass: bench2.passRate } : {}), roundPass: summary.passRate, distinctFaults: findings.length });
   await writeFile(STATE, JSON.stringify(state, null, 1));
-  console.log(`Round ${k}: benchmark ${(bench.passRate * 100).toFixed(1)}% pass (mean ${bench.meanScore}), round ${(summary.passRate * 100).toFixed(1)}% pass, ${findings.length} distinct faults, ${rec.minutes} min`);
+  console.log(`${TAG}Round ${k}: benchmark ${(bench.passRate * 100).toFixed(1)}% pass (mean ${bench.meanScore}),${bench2 ? ` benchmark 778 ${(bench2.passRate * 100).toFixed(1)}%,` : ''} round ${(summary.passRate * 100).toFixed(1)}% pass, ${findings.length} distinct faults, ${rec.minutes} min`);
   for (const f of findings.slice(0, 8)) console.log(`  ${String(f.rank).padStart(6)}  ${f.sig}  (${f.jobs} jobs${f.jevUrgency !== undefined ? `, Jev urgency ${f.jevUrgency}` : ''})`);
   return rec;
 }

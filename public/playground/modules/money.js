@@ -1778,13 +1778,13 @@ function install(kit) {
   function markPaidInCrm(id, how) {
     const j = invJob(id);
     if (j) {
-      if (j.invoice.state === 'PAID') return false;
+      if (j.invoice.state === 'PAID' || VOID.includes(j.invoice.state)) return false; // a voided invoice is never paid
       j.invoice.state = 'PAID'; j.invoice.paidAt = nowIso();
       kit.emit('invoice:paid', { job: j, invoice: j.invoice });
       kit.jobAct(j, `Xero: invoice ${id} paid (${how})`);
       return true;
     }
-    const i = M().invoices.find(x => x.id === id); if (!i || i.state === 'PAID') return false;
+    const i = M().invoices.find(x => x.id === id); if (!i || i.state === 'PAID' || VOID.includes(i.state)) return false;
     i.state = 'PAID'; i.paidAt = today();
     kit.emit('invoice:paid', { invoice: { id: i.id, cents: i.cents }, ref: i.id });
     kit.log(`Xero: ${i.id} paid (${how})`, i.id);
@@ -1871,7 +1871,7 @@ function install(kit) {
     toast(`${id}: ${FIX_LABEL[fix]}.`);
   });
   A['wh-xero-paid'] = () => {
-    const open = crmInvoices().filter(i => i.status !== 'PAID');
+    const open = crmInvoices().filter(i => !['PAID', 'VOIDED', 'DELETED'].includes(i.status));
     modal('Simulate Xero webhook: invoice paid', field('invoice', 'Invoice paid in Xero', { options: open.map(i => { const r = SY().records[`invoice:${i.id}`]; return [i.id, `${i.id} · ${i.c?.name} · ${money(i.total)}${r ? '' : ' · not in Xero yet'}`]; }) }) + field('eventId', 'Webhook event id', { value: `evt-${Date.now().toString(36)}-${kit.S.counters.whk || 1}` }), 'Deliver webhook', v => {
       staffOnly();
       const r = SY().records[`invoice:${v.invoice}`], pending = SY().items.find(x => x.recKey === `invoice:${v.invoice}` && x.status !== 'done');
