@@ -37,10 +37,12 @@ export default {
         const ws = await link.evaluate(a => a.closest('.ws').dataset.ws);
         await h.page.locator(`#nav [data-ws-toggle="${ws}"]`).click();
       }
-      await link.click(); await h.page.waitForTimeout(25);
+      // Wait for the render instead of a fixed 25 ms, which failed on a loaded machine; still must happen within 2 s.
+      await link.click(); await h.page.waitForFunction(want => location.hash === want, `#/${k}`, { timeout: 2000 }).catch(() => {});
       const at = await h.page.evaluate(() => location.hash);
       h.assert(at === `#/${k}`, `clicking ${k} landed on ${at}`);
-      h.assert(await h.page.locator(`#nav a[href="#/${k}"][aria-current="page"]`).isVisible(), `${k}: its workspace did not stay open with the link marked current`);
+      const current = await h.page.locator(`#nav a[href="#/${k}"][aria-current="page"]`).waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false);
+      h.assert(current, `${k}: its workspace did not stay open with the link marked current`);
     }
 
     // Fresh reload on a deep link: that view's workspace opens by itself.

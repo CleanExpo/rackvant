@@ -179,7 +179,8 @@ export default {
     h.assert(files.length, 'no Cloudflare tests');
     for (const f of ['cloudflare/wrangler.toml', 'cloudflare/functions/api/enquiry.js', 'cloudflare/functions/api/booking.js', 'cloudflare/README.md']) h.assert(readdirSync(f.split('/').slice(0, -1).join('/')).includes(f.split('/').pop()), `${f} missing`);
     let out;
-    try { out = h.node('node', ['--test', ...files]); } catch (e) { throw new Error(`cloudflare tests failed: ${(e.stdout || e.message).split('\n').filter(l => /not ok|fail/.test(l)).slice(0, 3).join(' | ')}`); }
+    // TAP is what is parsed below; Node 24 defaults to spec, so ask for it.
+    try { out = h.node('node', ['--test', '--test-reporter=tap', ...files]); } catch (e) { throw new Error(`cloudflare tests failed: ${(e.stdout || e.message).split('\n').filter(l => /not ok|fail/.test(l)).slice(0, 3).join(' | ')}`); }
     const pass = Number((out.match(/# pass (\d+)/) || [])[1]);
     h.assert(pass >= 8 && /# fail 0/.test(out), `unexpected test summary: pass ${pass}`);
     const toml = h.node('node', ['-e', "process.stdout.write(require('fs').readFileSync('cloudflare/wrangler.toml','utf8'))"]);

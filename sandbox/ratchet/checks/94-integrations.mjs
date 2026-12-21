@@ -16,7 +16,8 @@ const ledgerBal = async (h, id) => h.page.evaluate(x => window.RV.api.money.invo
 const toastHas = async (h, re) => { const t = await h.toastText(); h.assert(re.test(t), `expected a toast matching ${re}, got "${t}"`); };
 async function nodeTests(h, file, mustInclude) {
   let out;
-  try { out = h.node('node', ['--test', file]); } catch (e) { throw new Error(`${file} failed: ${String(e.stdout || e.message).split('\n').filter(l => /^not ok|error:/.test(l.trim())).slice(0, 3).join(' | ')}`); }
+  // TAP is what is parsed below; Node 24 defaults to spec, so ask for it.
+  try { out = h.node('node', ['--test', '--test-reporter=tap', file]); } catch (e) { throw new Error(`${file} failed: ${String(e.stdout || e.message).split('\n').filter(l => /^not ok|error:/.test(l.trim())).slice(0, 3).join(' | ')}`); }
   const pass = Number(out.match(/^# pass (\d+)/m)?.[1] || 0), fail = Number(out.match(/^# fail (\d+)/m)?.[1] || 1);
   h.assert(fail === 0 && pass >= mustInclude.length, `${file}: pass ${pass}, fail ${fail}`);
   for (const name of mustInclude) h.assert(new RegExp(`^ok \\d+ - .*${name}`, 'm').test(out), `${file}: no passing test for "${name}"`);
