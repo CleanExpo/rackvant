@@ -1,0 +1,1662 @@
+{
+ "round": 0,
+ "commit": "1b24807",
+ "at": "2026-12-20T21:03:16.042Z",
+ "minutes": 4.9,
+ "run": 2,
+ "round_jobs": {
+  "jobs": 1000,
+  "passed": 982,
+  "passRate": 0.982,
+  "meanScore": 99.62,
+  "byTwist": {
+   "repair-paid-early": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "void-sync": {
+    "jobs": 18,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "skip-prestart": {
+    "jobs": 14,
+    "failed": 1,
+    "failRate": 0.0714,
+    "meanScore": 98.5
+   },
+   "(none)": {
+    "jobs": 242,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "many-findings": {
+    "jobs": 19,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "no-travel": {
+    "jobs": 20,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "invoice-twice": {
+    "jobs": 18,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "reschedule-late": {
+    "jobs": 12,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "inspector-books": {
+    "jobs": 16,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-other-cust": {
+    "jobs": 10,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "reschedule": {
+    "jobs": 18,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "late-reply": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "credit-after-paid": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "inspector-approves": {
+    "jobs": 22,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-sub-early": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "credit-partial": {
+    "jobs": 21,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "inspector-returns": {
+    "jobs": 13,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "accept-online": {
+    "jobs": 17,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "nz-customer": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "pay-twice": {
+    "jobs": 15,
+    "failed": 1,
+    "failRate": 0.0667,
+    "meanScore": 98.6
+   },
+   "moved-after-reply": {
+    "jobs": 21,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "inspector-pays": {
+    "jobs": 19,
+    "failed": 1,
+    "failRate": 0.0526,
+    "meanScore": 98.89
+   },
+   "rapid-findings": {
+    "jobs": 19,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "red-no-notice": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-sub-flow": {
+    "jobs": 24,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "damage-report": {
+    "jobs": 20,
+    "failed": 1,
+    "failRate": 0.05,
+    "meanScore": 98.95
+   },
+   "inspector-voids": {
+    "jobs": 21,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-sub-declines": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "book-before-quote": {
+    "jobs": 9,
+    "failed": 1,
+    "failRate": 0.1111,
+    "meanScore": 97.67
+   },
+   "blank-return": {
+    "jobs": 16,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "requote": {
+    "jobs": 21,
+    "failed": 1,
+    "failRate": 0.0476,
+    "meanScore": 99
+   },
+   "not-paid": {
+    "jobs": 17,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-early-bill": {
+    "jobs": 20,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "reschedule-past": {
+    "jobs": 12,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "blank-notice": {
+    "jobs": 19,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "convert-twice": {
+    "jobs": 12,
+    "failed": 1,
+    "failRate": 0.0833,
+    "meanScore": 98.25
+   },
+   "decline-late": {
+    "jobs": 13,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "web-decline-twice": {
+    "jobs": 19,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "credit-twice-over": {
+    "jobs": 24,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "web-no-consent": {
+    "jobs": 17,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "sub-quotes": {
+    "jobs": 15,
+    "failed": 1,
+    "failRate": 0.0667,
+    "meanScore": 98.6
+   },
+   "overpay-refused": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "hostile-text": {
+    "jobs": 10,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "invoice-early": {
+    "jobs": 15,
+    "failed": 1,
+    "failRate": 0.0667,
+    "meanScore": 98.6
+   },
+   "approve-twice": {
+    "jobs": 16,
+    "failed": 1,
+    "failRate": 0.0625,
+    "meanScore": 98.69
+   },
+   "overpay-credit": {
+    "jobs": 19,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "unicode-text": {
+    "jobs": 13,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "submit-empty": {
+    "jobs": 23,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "timesheet-self": {
+    "jobs": 17,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "pay-draft": {
+    "jobs": 18,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "void-paid": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "finding-late": {
+    "jobs": 6,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "tiny-site": {
+    "jobs": 18,
+    "failed": 1,
+    "failRate": 0.0556,
+    "meanScore": 98.83
+   },
+   "credit-full": {
+    "jobs": 18,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "quote-after-book": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "void-then-paid": {
+    "jobs": 18,
+    "failed": 18,
+    "failRate": 1,
+    "meanScore": 79
+   },
+   "book-bad-date": {
+    "jobs": 16,
+    "failed": 1,
+    "failRate": 0.0625,
+    "meanScore": 98.69
+   },
+   "customer-pays": {
+    "jobs": 22,
+    "failed": 1,
+    "failRate": 0.0455,
+    "meanScore": 99.05
+   },
+   "timesheet-future": {
+    "jobs": 21,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "return-resubmit": {
+    "jobs": 12,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "credit-over": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-paid-twice": {
+    "jobs": 20,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "finding-before-ack": {
+    "jobs": 13,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-early-done": {
+    "jobs": 17,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "web-booking": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "reply-blank": {
+    "jobs": 16,
+    "failed": 1,
+    "failRate": 0.0625,
+    "meanScore": 98.69
+   },
+   "part-pay": {
+    "jobs": 12,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "quote-text": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "big-site": {
+    "jobs": 23,
+    "failed": 1,
+    "failRate": 0.0435,
+    "meanScore": 99.09
+   },
+   "repair": {
+    "jobs": 19,
+    "failed": 1,
+    "failRate": 0.0526,
+    "meanScore": 98.89
+   },
+   "quote-twice": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "return-visit": {
+    "jobs": 14,
+    "failed": 1,
+    "failRate": 0.0714,
+    "meanScore": 98.5
+   },
+   "accept-twice": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-done-twice": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-sub-twice": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-unapproved": {
+    "jobs": 13,
+    "failed": 1,
+    "failRate": 0.0769,
+    "meanScore": 98.38
+   },
+   "repair-sub-late-no": {
+    "jobs": 18,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "lost-after-won": {
+    "jobs": 19,
+    "failed": 1,
+    "failRate": 0.0526,
+    "meanScore": 98.89
+   },
+   "timesheet-twice": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "void-unpaid": {
+    "jobs": 16,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-sub-skips": {
+    "jobs": 13,
+    "failed": 1,
+    "failRate": 0.0769,
+    "meanScore": 98.38
+   },
+   "repair-bill-twice": {
+    "jobs": 17,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "customer-credits": {
+    "jobs": 16,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "book-past": {
+    "jobs": 18,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "quote-zero": {
+    "jobs": 7,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "timesheet-17h": {
+    "jobs": 13,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "prestart-partial": {
+    "jobs": 23,
+    "failed": 2,
+    "failRate": 0.087,
+    "meanScore": 98.17
+   },
+   "customer-approves": {
+    "jobs": 18,
+    "failed": 1,
+    "failRate": 0.0556,
+    "meanScore": 98.83
+   },
+   "timesheet": {
+    "jobs": 12,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "inspector-invoices": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "paid-twice": {
+    "jobs": 7,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "return-new-red": {
+    "jobs": 11,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "same-bay-mixed": {
+    "jobs": 11,
+    "failed": 1,
+    "failRate": 0.0909,
+    "meanScore": 98.09
+   },
+   "decline-then-book": {
+    "jobs": 9,
+    "failed": 1,
+    "failRate": 0.1111,
+    "meanScore": 97.67
+   },
+   "paid-early": {
+    "jobs": 12,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "accept-other-cust": {
+    "jobs": 5,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   }
+  }
+ },
+ "benchmark": {
+  "jobs": 1000,
+  "passed": 1000,
+  "passRate": 1,
+  "meanScore": 100,
+  "byTwist": {
+   "paid-early": {
+    "jobs": 60,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "inspector-approves": {
+    "jobs": 54,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "inspector-invoices": {
+    "jobs": 54,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "customer-approves": {
+    "jobs": 60,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "(none)": {
+    "jobs": 255,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "big-site": {
+    "jobs": 64,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "submit-empty": {
+    "jobs": 56,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "quote-zero": {
+    "jobs": 50,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "rapid-findings": {
+    "jobs": 54,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "book-before-quote": {
+    "jobs": 55,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "unicode-text": {
+    "jobs": 57,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "hostile-text": {
+    "jobs": 55,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "book-bad-date": {
+    "jobs": 62,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "sub-quotes": {
+    "jobs": 55,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "red-no-notice": {
+    "jobs": 62,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "finding-before-ack": {
+    "jobs": 55,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "tiny-site": {
+    "jobs": 53,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "prestart-partial": {
+    "jobs": 54,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "same-bay-mixed": {
+    "jobs": 53,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "invoice-early": {
+    "jobs": 52,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "invoice-twice": {
+    "jobs": 44,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "not-paid": {
+    "jobs": 54,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "quote-twice": {
+    "jobs": 60,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "no-travel": {
+    "jobs": 53,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "return-resubmit": {
+    "jobs": 52,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "nz-customer": {
+    "jobs": 45,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "skip-prestart": {
+    "jobs": 45,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "many-findings": {
+    "jobs": 49,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   }
+  }
+ },
+ "benchmark778": {
+  "jobs": 1000,
+  "passed": 982,
+  "passRate": 0.982,
+  "meanScore": 99.62,
+  "byTwist": {
+   "tiny-site": {
+    "jobs": 11,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "(none)": {
+    "jobs": 278,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "void-paid": {
+    "jobs": 19,
+    "failed": 1,
+    "failRate": 0.0526,
+    "meanScore": 98.89
+   },
+   "book-before-quote": {
+    "jobs": 11,
+    "failed": 1,
+    "failRate": 0.0909,
+    "meanScore": 98.09
+   },
+   "repair-sub-skips": {
+    "jobs": 17,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "timesheet": {
+    "jobs": 20,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "credit-partial": {
+    "jobs": 22,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "book-bad-date": {
+    "jobs": 17,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "web-decline-twice": {
+    "jobs": 21,
+    "failed": 1,
+    "failRate": 0.0476,
+    "meanScore": 99
+   },
+   "book-past": {
+    "jobs": 11,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "accept-online": {
+    "jobs": 19,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "web-booking": {
+    "jobs": 12,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "overpay-credit": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "damage-report": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "unicode-text": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "no-travel": {
+    "jobs": 13,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-paid-twice": {
+    "jobs": 11,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair": {
+    "jobs": 17,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "requote": {
+    "jobs": 19,
+    "failed": 1,
+    "failRate": 0.0526,
+    "meanScore": 98.89
+   },
+   "submit-empty": {
+    "jobs": 17,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "inspector-pays": {
+    "jobs": 17,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-sub-declines": {
+    "jobs": 11,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-bill-twice": {
+    "jobs": 12,
+    "failed": 1,
+    "failRate": 0.0833,
+    "meanScore": 98.25
+   },
+   "inspector-returns": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "reply-blank": {
+    "jobs": 12,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "decline-then-book": {
+    "jobs": 16,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "many-findings": {
+    "jobs": 20,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "quote-after-book": {
+    "jobs": 13,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "invoice-twice": {
+    "jobs": 7,
+    "failed": 1,
+    "failRate": 0.1429,
+    "meanScore": 97
+   },
+   "part-pay": {
+    "jobs": 22,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "quote-twice": {
+    "jobs": 22,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "return-new-red": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "timesheet-future": {
+    "jobs": 17,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "inspector-voids": {
+    "jobs": 16,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "invoice-early": {
+    "jobs": 14,
+    "failed": 1,
+    "failRate": 0.0714,
+    "meanScore": 98.5
+   },
+   "decline-late": {
+    "jobs": 13,
+    "failed": 1,
+    "failRate": 0.0769,
+    "meanScore": 98.38
+   },
+   "finding-late": {
+    "jobs": 17,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "return-visit": {
+    "jobs": 16,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "accept-twice": {
+    "jobs": 18,
+    "failed": 1,
+    "failRate": 0.0556,
+    "meanScore": 98.83
+   },
+   "convert-twice": {
+    "jobs": 22,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-done-twice": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "customer-credits": {
+    "jobs": 11,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-paid-early": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "nz-customer": {
+    "jobs": 13,
+    "failed": 1,
+    "failRate": 0.0769,
+    "meanScore": 98.38
+   },
+   "repair-sub-early": {
+    "jobs": 17,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "rapid-findings": {
+    "jobs": 19,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "overpay-refused": {
+    "jobs": 18,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "inspector-books": {
+    "jobs": 18,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "reschedule-past": {
+    "jobs": 20,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "credit-over": {
+    "jobs": 17,
+    "failed": 1,
+    "failRate": 0.0588,
+    "meanScore": 98.76
+   },
+   "void-unpaid": {
+    "jobs": 16,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-early-done": {
+    "jobs": 16,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "prestart-partial": {
+    "jobs": 17,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "big-site": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-sub-twice": {
+    "jobs": 19,
+    "failed": 1,
+    "failRate": 0.0526,
+    "meanScore": 98.89
+   },
+   "repair-other-cust": {
+    "jobs": 12,
+    "failed": 1,
+    "failRate": 0.0833,
+    "meanScore": 98.25
+   },
+   "timesheet-twice": {
+    "jobs": 12,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "hostile-text": {
+    "jobs": 19,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "reschedule-late": {
+    "jobs": 16,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "accept-other-cust": {
+    "jobs": 18,
+    "failed": 1,
+    "failRate": 0.0556,
+    "meanScore": 98.83
+   },
+   "finding-before-ack": {
+    "jobs": 16,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "quote-zero": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "void-sync": {
+    "jobs": 23,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-early-bill": {
+    "jobs": 12,
+    "failed": 1,
+    "failRate": 0.0833,
+    "meanScore": 98.25
+   },
+   "lost-after-won": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "approve-twice": {
+    "jobs": 23,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "skip-prestart": {
+    "jobs": 13,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "customer-approves": {
+    "jobs": 21,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "timesheet-17h": {
+    "jobs": 18,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "repair-sub-late-no": {
+    "jobs": 13,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "pay-draft": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "inspector-invoices": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "blank-notice": {
+    "jobs": 11,
+    "failed": 1,
+    "failRate": 0.0909,
+    "meanScore": 98.09
+   },
+   "repair-unapproved": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "late-reply": {
+    "jobs": 18,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "blank-return": {
+    "jobs": 13,
+    "failed": 1,
+    "failRate": 0.0769,
+    "meanScore": 98.38
+   },
+   "same-bay-mixed": {
+    "jobs": 13,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "credit-full": {
+    "jobs": 14,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "quote-text": {
+    "jobs": 13,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "moved-after-reply": {
+    "jobs": 22,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "paid-early": {
+    "jobs": 16,
+    "failed": 1,
+    "failRate": 0.0625,
+    "meanScore": 98.69
+   },
+   "inspector-approves": {
+    "jobs": 13,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "void-then-paid": {
+    "jobs": 18,
+    "failed": 18,
+    "failRate": 1,
+    "meanScore": 79
+   },
+   "red-no-notice": {
+    "jobs": 16,
+    "failed": 1,
+    "failRate": 0.0625,
+    "meanScore": 98.69
+   },
+   "reschedule": {
+    "jobs": 10,
+    "failed": 1,
+    "failRate": 0.1,
+    "meanScore": 97.9
+   },
+   "pay-twice": {
+    "jobs": 9,
+    "failed": 1,
+    "failRate": 0.1111,
+    "meanScore": 97.67
+   },
+   "not-paid": {
+    "jobs": 24,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "web-no-consent": {
+    "jobs": 11,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "return-resubmit": {
+    "jobs": 13,
+    "failed": 1,
+    "failRate": 0.0769,
+    "meanScore": 98.38
+   },
+   "credit-after-paid": {
+    "jobs": 13,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "credit-twice-over": {
+    "jobs": 8,
+    "failed": 1,
+    "failRate": 0.125,
+    "meanScore": 97.38
+   },
+   "timesheet-self": {
+    "jobs": 12,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "customer-pays": {
+    "jobs": 10,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "sub-quotes": {
+    "jobs": 15,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   },
+   "paid-twice": {
+    "jobs": 11,
+    "failed": 1,
+    "failRate": 0.0909,
+    "meanScore": 98.09
+   },
+   "repair-sub-flow": {
+    "jobs": 7,
+    "failed": 0,
+    "failRate": 0,
+    "meanScore": 100
+   }
+  }
+ },
+ "findings": [
+  {
+   "sig": "invoice-state:PAID-not-VOIDED",
+   "check": "money",
+   "jobs": 18,
+   "weight": 5,
+   "twists": {
+    "void-then-paid": 18,
+    "sub-quotes": 1,
+    "skip-prestart": 1,
+    "prestart-partial": 2,
+    "pay-twice": 1,
+    "customer-pays": 1,
+    "same-bay-mixed": 1,
+    "requote": 1,
+    "tiny-site": 1,
+    "repair-sub-skips": 1,
+    "repair-unapproved": 1,
+    "lost-after-won": 1,
+    "approve-twice": 1,
+    "reply-blank": 1,
+    "book-bad-date": 1,
+    "convert-twice": 1,
+    "book-before-quote": 1,
+    "customer-approves": 1,
+    "inspector-pays": 1,
+    "repair": 1,
+    "damage-report": 1,
+    "decline-then-book": 1,
+    "return-visit": 1,
+    "invoice-early": 1,
+    "big-site": 1
+   },
+   "examples": [
+    {
+     "job": "R11-00092",
+     "detail": "PAID vs VOIDED"
+    },
+    {
+     "job": "R11-00141",
+     "detail": "PAID vs VOIDED"
+    },
+    {
+     "job": "R11-00191",
+     "detail": "PAID vs VOIDED"
+    }
+   ],
+   "rank": 340,
+   "jevUrgency": 2.777
+  },
+  {
+   "sig": "voided-invoice-xero-status:PAID",
+   "check": "money",
+   "jobs": 18,
+   "weight": 5,
+   "twists": {
+    "void-then-paid": 18,
+    "sub-quotes": 1,
+    "skip-prestart": 1,
+    "prestart-partial": 2,
+    "pay-twice": 1,
+    "customer-pays": 1,
+    "same-bay-mixed": 1,
+    "requote": 1,
+    "tiny-site": 1,
+    "repair-sub-skips": 1,
+    "repair-unapproved": 1,
+    "lost-after-won": 1,
+    "approve-twice": 1,
+    "reply-blank": 1,
+    "book-bad-date": 1,
+    "convert-twice": 1,
+    "book-before-quote": 1,
+    "customer-approves": 1,
+    "inspector-pays": 1,
+    "repair": 1,
+    "damage-report": 1,
+    "decline-then-book": 1,
+    "return-visit": 1,
+    "invoice-early": 1,
+    "big-site": 1
+   },
+   "examples": [
+    {
+     "job": "R11-00092"
+    },
+    {
+     "job": "R11-00141"
+    },
+    {
+     "job": "R11-00191"
+    }
+   ],
+   "rank": 340,
+   "jevUrgency": 2.777
+  },
+  {
+   "sig": "step:job-paid:office:refuse-but-changed",
+   "check": "step",
+   "jobs": 18,
+   "weight": 3,
+   "twists": {
+    "void-then-paid": 18,
+    "sub-quotes": 1,
+    "skip-prestart": 1,
+    "prestart-partial": 2,
+    "pay-twice": 1,
+    "customer-pays": 1,
+    "same-bay-mixed": 1,
+    "requote": 1,
+    "tiny-site": 1,
+    "repair-sub-skips": 1,
+    "repair-unapproved": 1,
+    "lost-after-won": 1,
+    "approve-twice": 1,
+    "reply-blank": 1,
+    "book-bad-date": 1,
+    "convert-twice": 1,
+    "book-before-quote": 1,
+    "customer-approves": 1,
+    "inspector-pays": 1,
+    "repair": 1,
+    "damage-report": 1,
+    "decline-then-book": 1,
+    "return-visit": 1,
+    "invoice-early": 1,
+    "big-site": 1
+   },
+   "examples": [
+    {
+     "job": "R11-00092",
+     "detail": "invoice is voided"
+    },
+    {
+     "job": "R11-00141",
+     "detail": "invoice is voided"
+    },
+    {
+     "job": "R11-00191",
+     "detail": "invoice is voided"
+    }
+   ],
+   "rank": 204,
+   "jevUrgency": 2.777
+  }
+ ],
+ "jev": {
+  "cards": 10,
+  "answered": 10,
+  "unavailable": 0,
+  "unstable": 0,
+  "top": [
+   {
+    "id": "R11-00686",
+    "urgency": 2.8600000000000003,
+    "spread": 0,
+    "n": 2
+   },
+   {
+    "id": "R11-00191",
+    "urgency": 2.85,
+    "spread": 0,
+    "n": 2
+   },
+   {
+    "id": "R11-00141",
+    "urgency": 2.8099999999999996,
+    "spread": 0.019999999999999574,
+    "n": 2
+   },
+   {
+    "id": "R11-00887",
+    "urgency": 2.79,
+    "spread": 4.440892098500626e-16,
+    "n": 2
+   },
+   {
+    "id": "R11-00752",
+    "urgency": 2.7700000000000005,
+    "spread": 4.440892098500626e-16,
+    "n": 2
+   },
+   {
+    "id": "R11-00918",
+    "urgency": 2.7699999999999996,
+    "spread": 0.03999999999999959,
+    "n": 2
+   },
+   {
+    "id": "R11-00539",
+    "urgency": 2.765,
+    "spread": 0.010000000000000675,
+    "n": 2
+   },
+   {
+    "id": "R11-00787",
+    "urgency": 2.74,
+    "spread": 0.03999999999999959,
+    "n": 2
+   },
+   {
+    "id": "R11-00864",
+    "urgency": 2.735,
+    "spread": 0.04999999999999982,
+    "n": 2
+   },
+   {
+    "id": "R11-00272",
+    "urgency": 2.6799999999999997,
+    "spread": 0.020000000000000018,
+    "n": 2
+   }
+  ]
+ },
+ "nextWeights": {
+  "nz-customer": 0.766,
+  "big-site": 0.925,
+  "tiny-site": 0.983,
+  "hostile-text": 0.777,
+  "unicode-text": 0.77,
+  "quote-zero": 0.783,
+  "quote-twice": 0.768,
+  "book-bad-date": 1.014,
+  "book-before-quote": 1.223,
+  "finding-before-ack": 0.77,
+  "red-no-notice": 0.768,
+  "submit-empty": 0.751,
+  "inspector-approves": 0.753,
+  "inspector-invoices": 0.768,
+  "customer-approves": 0.983,
+  "sub-quotes": 1.033,
+  "invoice-early": 1.033,
+  "invoice-twice": 0.76,
+  "paid-early": 0.772,
+  "return-resubmit": 0.772,
+  "rapid-findings": 0.758,
+  "same-bay-mixed": 1.138,
+  "many-findings": 0.758,
+  "skip-prestart": 1.054,
+  "prestart-partial": 1.099,
+  "no-travel": 0.756,
+  "not-paid": 0.762,
+  "inspector-books": 0.764,
+  "book-past": 0.76,
+  "reschedule": 0.76,
+  "reschedule-past": 0.772,
+  "reschedule-late": 0.772,
+  "quote-after-book": 0.768,
+  "finding-late": 0.786,
+  "return-new-red": 0.775,
+  "inspector-returns": 0.77,
+  "approve-twice": 1.014,
+  "customer-pays": 0.935,
+  "paid-twice": 0.783,
+  "repair": 0.969,
+  "repair-early-done": 0.762,
+  "repair-early-bill": 0.756,
+  "repair-bill-twice": 0.762,
+  "repair-unapproved": 1.078,
+  "repair-other-cust": 0.777,
+  "convert-twice": 1.106,
+  "lost-after-won": 0.969,
+  "accept-online": 0.762,
+  "accept-twice": 0.766,
+  "accept-other-cust": 0.788,
+  "decline-then-book": 1.223,
+  "decline-late": 0.77,
+  "blank-notice": 0.758,
+  "blank-return": 0.764,
+  "repair-done-twice": 0.766,
+  "repair-paid-early": 0.766,
+  "repair-paid-twice": 0.756,
+  "requote": 0.945,
+  "repair-sub-flow": 0.749,
+  "repair-sub-declines": 0.766,
+  "repair-sub-skips": 1.078,
+  "repair-sub-early": 0.766,
+  "repair-sub-twice": 0.766,
+  "repair-sub-late-no": 0.76,
+  "moved-after-reply": 0.755,
+  "return-visit": 1.054,
+  "late-reply": 0.768,
+  "reply-blank": 1.014,
+  "quote-text": 0.766,
+  "damage-report": 0.956,
+  "web-booking": 0.768,
+  "web-decline-twice": 0.758,
+  "web-no-consent": 0.762,
+  "part-pay": 0.772,
+  "overpay-refused": 0.768,
+  "overpay-credit": 0.758,
+  "credit-partial": 0.755,
+  "credit-over": 0.766,
+  "credit-twice-over": 0.749,
+  "credit-full": 0.76,
+  "credit-after-paid": 0.766,
+  "pay-draft": 0.76,
+  "pay-twice": 1.033,
+  "void-unpaid": 0.764,
+  "void-paid": 0.766,
+  "void-then-paid": 4.76,
+  "void-sync": 0.76,
+  "inspector-pays": 0.969,
+  "inspector-voids": 0.755,
+  "customer-credits": 0.764,
+  "timesheet": 0.772,
+  "timesheet-self": 0.762,
+  "timesheet-twice": 0.768,
+  "timesheet-future": 0.755,
+  "timesheet-17h": 0.77
+ }
+}
